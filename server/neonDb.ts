@@ -1,4 +1,4 @@
-import { neonConfig, Pool } from '@neondatabase/serverless';
+import { neon, neonConfig, Pool } from '@neondatabase/serverless';
 import ws from 'ws';
 import type {
   CustomerRecord,
@@ -39,6 +39,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 let poolInstance: DbPoolLike | null = null;
 let poolConnectionUrl: string | null = null;
+let httpPoolInstance: DbPoolLike | null = null;
+let httpPoolConnectionUrl: string | null = null;
 let schemaEnsuredForUrl: string | null = null;
 let schemaEnsurePromise: Promise<void> | null = null;
 
@@ -95,14 +97,66 @@ function sanitizeErrorMessage(err: unknown): string {
   return formatDbErrorMessage(err);
 }
 
+function extractErrorCode(err: unknown): string {
+  if (typeof err === 'object' && err !== null) {
+    if ('code' in err && (err as { code?: unknown }).code) {
+      return String((err as { code?: unknown }).code);
+    }
+    if ('cause' in err) {
+      return extractErrorCode((err as { cause?: unknown }).cause);
+    }
+  }
+  return '';
+}
+
+function isPgSqlError(err: unknown): boolean {
+  const code = extractErrorCode(err);
+  return /^[0-9A-Z]{5}$/.test(code) && code !== 'ETIMEDOUT';
+}
+
+export function describeDbErrorHint(err: unknown): string {
+  const code = extractErrorCode(err);
+  const msg = formatDbErrorMessage(err).toLowerCase();
+  if (code === '28P01' || msg.includes('password authentication failed')) {
+    return 'Database authentication failed. Verify DATABASE_URL username and password.';
+  }
+  if (code === '3D000' || (msg.includes('database') && msg.includes('does not exist'))) {
+    return 'Database name not found. Verify the database path in DATABASE_URL.';
+  }
+  if (code === '42P01' || msg.includes('does not exist')) {
+    return 'Required database tables are missing. Run database/schema.sql in Neon SQL Editor.';
+  }
+  if (code === '42703') {
+    return 'Database schema is missing expected columns. Re-run database/schema.sql in Neon SQL Editor.';
+  }
+  if (code === '42501' || msg.includes('permission denied')) {
+    return 'Database user lacks required permissions on the tables or schema.';
+  }
+  if (
+    code === 'ENOTFOUND' ||
+    code === 'ECONNREFUSED' ||
+    code === 'ETIMEDOUT' ||
+    msg.includes('fetch failed') ||
+    msg.includes('connection error') ||
+    msg.includes('tunnel') ||
+    msg.includes('502') ||
+    msg.includes('503')
+  ) {
+    return 'Unable to reach the Neon database server. Check DATABASE_URL host, SSL settings, and network access.';
+  }
+  if (msg.includes('not configured') || msg.includes('invalid')) {
+    return 'DATABASE_URL is missing or malformed. Set a valid postgresql:// connection string.';
+  }
+  return 'Check server logs and verify DATABASE_URL points to a reachable Neon database.';
+}
+
 function logDbError(context: string, err: unknown): void {
-  const code =
-    typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: unknown }).code || '') : '';
+  const code = extractErrorCode(err);
   console.error(`[neon-db] ${context}${code ? ` (code=${code})` : ''}: ${sanitizeErrorMessage(err)}`);
 }
 
 function isUniqueViolation(err: unknown): boolean {
-  return typeof err === 'object' && err !== null && 'code' in err && (err as { code?: unknown }).code === '23505';
+  return extractErrorCode(err) === '23505';
 }
 
 function isUuid(value: string | undefined | null): value is string {
@@ -140,7 +194,10 @@ function parseJsonArray<T>(val: unknown): T[] {
 }
 
 export function getDatabaseUrl(): string | null {
-  const raw = (process.env.DATABASE_URL || '').trim();
+  let raw = (process.env.DATABASE_URL || '').trim();
+  if ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))) {
+    raw = raw.slice(1, -1).trim();
+  }
   if (!raw) return null;
   try {
     const parsed = new URL(raw);
@@ -155,6 +212,39 @@ export function getDatabaseUrl(): string | null {
 
 export function isNeonConfigured(): boolean {
   return getDatabaseUrl() !== null;
+}
+
+export function getNeonHttpPool(): DbPoolLike {
+  const url = getDatabaseUrl();
+  if (!url) {
+    throw new Error('Neon PostgreSQL DATABASE_URL is not configured or invalid.');
+  }
+  if (!httpPoolInstance || httpPoolConnectionUrl !== url) {
+    const sql = neon(url, { fullResults: true }) as unknown as {
+      query: (text: string, params?: unknown[]) => Promise<{ rows?: unknown[]; rowCount?: number | null }>;
+    };
+    const httpClient: DbClientLike = {
+      async query<T = Record<string, unknown>>(text: string, values?: unknown[]): Promise<QueryResultLike<T>> {
+        const res = await sql.query(text, values ?? []);
+        return {
+          rows: Array.isArray(res?.rows) ? (res.rows as T[]) : [],
+          rowCount: typeof res?.rowCount === 'number' ? res.rowCount : null,
+        };
+      },
+      release() {},
+    };
+    httpPoolInstance = {
+      query: httpClient.query,
+      async connect() {
+        return httpClient;
+      },
+      async end() {},
+    };
+    httpPoolConnectionUrl = url;
+    schemaEnsuredForUrl = null;
+    schemaEnsurePromise = null;
+  }
+  return httpPoolInstance;
 }
 
 export function getNeonPool(): DbPoolLike {
@@ -180,12 +270,14 @@ export function getNeonPool(): DbPoolLike {
 }
 
 export async function closeNeonPool(): Promise<void> {
+  httpPoolInstance = null;
+  httpPoolConnectionUrl = null;
+  schemaEnsuredForUrl = null;
+  schemaEnsurePromise = null;
   if (poolInstance) {
     const current = poolInstance;
     poolInstance = null;
     poolConnectionUrl = null;
-    schemaEnsuredForUrl = null;
-    schemaEnsurePromise = null;
     await current.end().catch(() => {});
   }
 }
@@ -194,6 +286,38 @@ export async function withTransaction<T>(
   pool: DbPoolLike,
   fn: (client: DbClientLike) => Promise<T>
 ): Promise<T> {
+  const isDefaultHttpPool = pool === httpPoolInstance;
+  if (isDefaultHttpPool) {
+    // Prefer an interactive WebSocket Pool transaction when available, but fall back automatically
+    // to Neon's HTTPS fetch driver if WebSockets are blocked or time out (common on restricted networks/serverless).
+    try {
+      const wsPool = getNeonPool();
+      const wsClient = await wsPool.connect();
+      try {
+        await wsClient.query('BEGIN');
+        const result = await fn(wsClient);
+        await wsClient.query('COMMIT');
+        return result;
+      } catch (err) {
+        try {
+          await wsClient.query('ROLLBACK');
+        } catch {
+          // ignore rollback failure if connection is already closed
+        }
+        throw err;
+      } finally {
+        wsClient.release();
+      }
+    } catch (err) {
+      if (isPgSqlError(err)) {
+        throw err;
+      }
+      logDbError('WebSocket Pool transaction unavailable; falling back to Neon HTTP driver', err);
+      const httpClient = await pool.connect();
+      return await fn(httpClient);
+    }
+  }
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -366,14 +490,54 @@ const BOOTSTRAP_SCHEMA_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_email_logs_reference ON email_delivery_logs(reference_number)`,
 ];
 
+async function coreTablesExist(pool: DbPoolLike): Promise<boolean> {
+  try {
+    const res = await pool.query<Record<string, unknown>>(
+      `SELECT
+         to_regclass('public.customers') AS customers,
+         to_regclass('public.submission_counters') AS counters,
+         to_regclass('public.enquiries') AS enquiries,
+         to_regclass('public.quotation_requests') AS quotations,
+         to_regclass('public.quotation_items') AS quotation_items,
+         to_regclass('public.internal_notes') AS internal_notes,
+         to_regclass('public.status_history') AS status_history,
+         to_regclass('public.email_delivery_logs') AS email_logs`
+    );
+    const row = res.rows[0];
+    if (!row) return false;
+    return Boolean(
+      row.customers &&
+        row.counters &&
+        row.enquiries &&
+        row.quotations &&
+        row.quotation_items &&
+        row.internal_notes &&
+        row.status_history &&
+        row.email_logs
+    );
+  } catch (err) {
+    // Re-throw real connection/auth/missing-database errors so callers receive an honest error instead of masking with DDL attempts
+    const code = extractErrorCode(err);
+    if (!code || code === '28P01' || code === '3D000' || !isPgSqlError(err)) {
+      throw err;
+    }
+    return false;
+  }
+}
+
 async function runBootstrapStatements(pool: DbPoolLike): Promise<void> {
   for (const stmt of BOOTSTRAP_SCHEMA_STATEMENTS) {
     if (stmt.startsWith('CREATE EXTENSION')) {
       try {
         await pool.query(stmt);
       } catch (err) {
-        // PostgreSQL 13+ and Neon provide gen_random_uuid() natively even if CREATE EXTENSION is restricted
-        logDbError('Optional pgcrypto extension unavailable; continuing', err);
+        const code = extractErrorCode(err);
+        if (code === '42501' || code === '0A000' || code === '58P01') {
+          // PostgreSQL 13+ and Neon provide gen_random_uuid() natively even if CREATE EXTENSION is restricted
+          logDbError('Optional pgcrypto extension unavailable; continuing', err);
+          continue;
+        }
+        throw err;
       }
       continue;
     }
@@ -392,14 +556,17 @@ export async function ensureSubmissionsSchema(poolOverride?: DbPoolLike): Promis
   if (schemaEnsuredForUrl === url) return;
   if (schemaEnsurePromise) return schemaEnsurePromise;
 
-  const pool = getNeonPool();
+  const pool = getNeonHttpPool();
   schemaEnsurePromise = (async () => {
     try {
-      await runBootstrapStatements(pool);
+      const exists = await coreTablesExist(pool);
+      if (!exists) {
+        await runBootstrapStatements(pool);
+      }
       schemaEnsuredForUrl = url;
     } catch (err) {
       logDbError('ensureSubmissionsSchema failed', err);
-      throw new Error('Unable to initialize database schema.', { cause: err });
+      throw err;
     } finally {
       schemaEnsurePromise = null;
     }
@@ -411,7 +578,7 @@ export async function ensureSubmissionsSchema(poolOverride?: DbPoolLike): Promis
 async function resolvePool(poolOverride?: DbPoolLike): Promise<DbPoolLike> {
   if (poolOverride) return poolOverride;
   await ensureSubmissionsSchema();
-  return getNeonPool();
+  return getNeonHttpPool();
 }
 
 async function nextReferenceNumber(

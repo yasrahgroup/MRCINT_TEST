@@ -1,258 +1,10 @@
-// server/vercelApp.ts
+// server/apiApp.ts
 import "dotenv/config";
+import crypto4 from "crypto";
 import express from "express";
+import fs3 from "fs";
 import path3 from "path";
-
-// shared/defaults.ts
-var DEFAULT_LOGO_URL = "/assets/aistudio/Logo_cd10f2ea.png";
-var DEFAULT_QUICK_CONNECT = {
-  enabled: true,
-  title: "Quick Connect",
-  statusText: "Chris is Online",
-  greeting: "Need pricing or a quick technical answer? Send a note below to speak directly with our team.",
-  whatsappNumber: "971547795472",
-  whatsappDisplay: "+971 54 779 5472",
-  email: "info@mrcint.com",
-  mobile: "+971 50 550 8798",
-  mobileHref: "tel:+971505508798",
-  defaultMessage: "Hello, I would like to connect with MRC International FZE.",
-  topics: [
-    {
-      id: "topic-quote",
-      label: "Request a Quote",
-      text: "Hello, I would like to request a product quotation from MRC International."
-    },
-    {
-      id: "topic-tech",
-      label: "Technical Support",
-      text: "Hello, I would like technical assistance from the MRC International team."
-    },
-    {
-      id: "topic-general",
-      label: "General Enquiry",
-      text: "Hello, I have a general enquiry about your products and services."
-    }
-  ]
-};
-var DEFAULT_FOOTER_CREDIT = "Digital Experience by Azaroth Tech-Hive";
-var DEFAULT_PARTNERS_COPY = {
-  eyebrow: "Leading Supply Partners",
-  headline: "Trusted by 200+ world-class industrial brands and organizations of all sizes.",
-  description: "We proudly supply products from leading names in semiconductors, personal safety equipment, and industrial motors \u2014 ensuring dependable quality across every order."
-};
-var DEFAULT_WHY_CHOOSE_COPY = {
-  eyebrow: "Why Choose Us",
-  headline: "Real People. Real Work. Real Rewards.",
-  description: "Empowering real individuals through hard work and dedication, leading to meaningful and tangible rewards."
-};
-function resolveQuickConnect(input) {
-  if (!input || typeof input !== "object") {
-    return DEFAULT_QUICK_CONNECT;
-  }
-  const topics = Array.isArray(input.topics) ? input.topics.filter(
-    (t) => t && typeof t.label === "string" && t.label.trim().length > 0 && typeof t.text === "string" && t.text.trim().length > 0
-  ) : DEFAULT_QUICK_CONNECT.topics;
-  return {
-    enabled: typeof input.enabled === "boolean" ? input.enabled : DEFAULT_QUICK_CONNECT.enabled,
-    title: typeof input.title === "string" && input.title.trim() ? input.title.trim() : DEFAULT_QUICK_CONNECT.title,
-    statusText: typeof input.statusText === "string" && input.statusText.trim() ? input.statusText.trim() : DEFAULT_QUICK_CONNECT.statusText,
-    greeting: typeof input.greeting === "string" && input.greeting.trim() ? input.greeting.trim() : DEFAULT_QUICK_CONNECT.greeting,
-    whatsappNumber: typeof input.whatsappNumber === "string" ? input.whatsappNumber.replace(/[^\d]/g, "") : DEFAULT_QUICK_CONNECT.whatsappNumber,
-    whatsappDisplay: typeof input.whatsappDisplay === "string" ? input.whatsappDisplay.trim() : DEFAULT_QUICK_CONNECT.whatsappDisplay,
-    email: typeof input.email === "string" ? input.email.trim() : DEFAULT_QUICK_CONNECT.email,
-    mobile: typeof input.mobile === "string" ? input.mobile.trim() : DEFAULT_QUICK_CONNECT.mobile,
-    mobileHref: typeof input.mobileHref === "string" && input.mobileHref.trim() ? input.mobileHref.trim() : DEFAULT_QUICK_CONNECT.mobileHref,
-    defaultMessage: typeof input.defaultMessage === "string" && input.defaultMessage.trim() ? input.defaultMessage.trim() : DEFAULT_QUICK_CONNECT.defaultMessage,
-    topics: topics.length > 0 ? topics : []
-  };
-}
-
-// server/botProtection.ts
-var BLOCKED_AI_USER_AGENTS = [
-  "GPTBot",
-  "OAI-SearchBot",
-  "ChatGPT-User",
-  "ClaudeBot",
-  "Claude-Web",
-  "anthropic-ai",
-  "Google-Extended",
-  "GoogleOther",
-  "Google-CloudVertexBot",
-  "CCBot",
-  "PerplexityBot",
-  "Perplexity-User",
-  "Bytespider",
-  "Amazonbot",
-  "Meta-ExternalAgent",
-  "Meta-ExternalFetcher",
-  "FacebookBot",
-  "Applebot-Extended",
-  "cohere-ai",
-  "Diffbot",
-  "ImagesiftBot",
-  "Omgilibot",
-  "Omgili",
-  "YouBot",
-  "MistralAI-User",
-  "DuckAssistBot",
-  "AI2Bot",
-  "Ai2Bot-Dolma",
-  "Kangaroo Bot",
-  "Timpibot",
-  "Webzio-Extended",
-  "TurnitinBot",
-  "img2dataset",
-  "Scrapy",
-  "DataForSeoBot",
-  "SemrushBot",
-  "AhrefsBot",
-  "MJ12bot",
-  "DotBot",
-  "PetalBot",
-  "BLEXBot",
-  "HTTrack",
-  "WebCopier",
-  "Offline Explorer",
-  "SiteSnagger"
-];
-var EXTRA_SCRAPER_UA_PATTERNS = [
-  /python-requests/i,
-  /python-urllib/i,
-  /\baiohttp\b/i,
-  /\bhttpx\b/i,
-  /\bgo-http-client\b/i,
-  /\blibwww-perl\b/i,
-  /\bapache-httpclient\b/i,
-  /\bscrapy\b/i,
-  /\bseekr\b/i,
-  /\bmeltwater\b/i,
-  /\bcohere-training-data-crawler\b/i,
-  /\bfirecrawl\b/i,
-  /\bcrawl4ai\b/i,
-  /\bjina\.ai\b/i
-];
-function escapeRegex(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-var BLOCKED_UA_REGEXES = [
-  ...BLOCKED_AI_USER_AGENTS.map((ua) => new RegExp(escapeRegex(ua), "i")),
-  ...EXTRA_SCRAPER_UA_PATTERNS
-];
-var X_ROBOTS_TAG_VALUE = "noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai";
-var ANTI_INDEX_HEADERS = {
-  "X-Robots-Tag": X_ROBOTS_TAG_VALUE,
-  "TDM-Reservation": "1"
-};
-function isBlockedBotUserAgent(userAgent) {
-  if (!userAgent) return false;
-  return BLOCKED_UA_REGEXES.some((pattern) => pattern.test(userAgent));
-}
-function isCrossOriginRequest(req) {
-  const originHeader = req.headers.origin;
-  if (!originHeader || typeof originHeader !== "string" || originHeader === "null") {
-    return false;
-  }
-  const forwardedHost = req.headers["x-forwarded-host"];
-  const rawHost = (typeof forwardedHost === "string" ? forwardedHost.split(",")[0] : req.headers.host) || "";
-  const expectedHost = rawHost.trim().toLowerCase();
-  if (!expectedHost) return false;
-  try {
-    const parsedOrigin = new URL(originHeader);
-    return parsedOrigin.host.toLowerCase() !== expectedHost;
-  } catch {
-    return true;
-  }
-}
-function isBotProtectionEnabled() {
-  return process.env.BOT_PROTECTION_ENABLED !== "false";
-}
-function applyAntiIndexHeaders(res) {
-  for (const [key, value] of Object.entries(ANTI_INDEX_HEADERS)) {
-    res.setHeader(key, value);
-  }
-}
-function antiIndexMiddleware(_req, res, next) {
-  applyAntiIndexHeaders(res);
-  next();
-}
-function createBoundedRateLimiter(options) {
-  const { keyPrefix, maxRequests, windowMs, maxBuckets = 5e3 } = options;
-  const buckets = /* @__PURE__ */ new Map();
-  const prune = (now) => {
-    for (const [k, v] of buckets) {
-      if (v.resetAt <= now) {
-        buckets.delete(k);
-      }
-    }
-    if (buckets.size > maxBuckets) {
-      const overflow = buckets.size - maxBuckets;
-      let removed = 0;
-      for (const k of buckets.keys()) {
-        buckets.delete(k);
-        removed += 1;
-        if (removed >= overflow) break;
-      }
-    }
-  };
-  return (req, res, next) => {
-    const ip = req.ip || req.socket?.remoteAddress || "unknown";
-    const key = `${keyPrefix}:${ip}`;
-    const now = Date.now();
-    const existing = buckets.get(key);
-    if (buckets.size > Math.floor(maxBuckets * 0.8)) {
-      prune(now);
-    }
-    if (!existing || existing.resetAt <= now) {
-      buckets.set(key, { count: 1, resetAt: now + windowMs });
-      return next();
-    }
-    if (existing.count >= maxRequests) {
-      const retryAfterSec = Math.max(1, Math.ceil((existing.resetAt - now) / 1e3));
-      res.setHeader("Retry-After", String(retryAfterSec));
-      res.setHeader("Cache-Control", "no-store");
-      return res.status(429).json({
-        error: "Too many requests. Please wait a moment and try again."
-      });
-    }
-    existing.count += 1;
-    return next();
-  };
-}
-function botProtectionMiddleware(req, res, next) {
-  if (!isBotProtectionEnabled()) {
-    return next();
-  }
-  const reqPath = (req.path || "/").toLowerCase();
-  if (reqPath === "/robots.txt" || req.method === "OPTIONS") {
-    return next();
-  }
-  const hasBearerAuth = typeof req.headers.authorization === "string" && req.headers.authorization.startsWith("Bearer ");
-  if (hasBearerAuth) {
-    return next();
-  }
-  const userAgent = typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : "";
-  if (isBlockedBotUserAgent(userAgent)) {
-    res.setHeader("Cache-Control", "no-store");
-    if (reqPath.startsWith("/api/")) {
-      res.status(403).json({ error: "Automated access is not permitted." });
-      return;
-    }
-    res.status(403).type("text/plain").send("Automated access is not permitted.");
-    return;
-  }
-  if (reqPath.startsWith("/api/public/") && isCrossOriginRequest(req)) {
-    res.setHeader("Cache-Control", "no-store");
-    res.status(403).json({ error: "Cross-origin access to this API is not permitted." });
-    return;
-  }
-  return next();
-}
-function publicApiHeadersMiddleware(_req, res, next) {
-  res.setHeader("Cache-Control", "private, no-store, max-age=0");
-  res.setHeader("Pragma", "no-cache");
-  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
-  next();
-}
+import { z as z2 } from "zod";
 
 // server/email.ts
 import nodemailer from "nodemailer";
@@ -889,25 +641,109 @@ function buildEnquiryAcknowledgementEmailLog(enquiry, settings) {
 }
 
 // server/neonDb.ts
-import { neonConfig, Pool } from "@neondatabase/serverless";
+import { neon, neonConfig, Pool } from "@neondatabase/serverless";
 import ws from "ws";
 neonConfig.webSocketConstructor = ws;
 var VALID_PG_PROTOCOLS = /* @__PURE__ */ new Set(["postgres:", "postgresql:"]);
 var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 var poolInstance = null;
 var poolConnectionUrl = null;
+var httpPoolInstance = null;
+var httpPoolConnectionUrl = null;
 var schemaEnsuredForUrl = null;
 var schemaEnsurePromise = null;
+function formatDbErrorMessage(err) {
+  let raw = "";
+  if (err instanceof Error) {
+    raw = err.message || err.name;
+    const nested = err.cause;
+    if (!raw && nested) {
+      raw = formatDbErrorMessage(nested);
+    }
+  } else if (typeof err === "object" && err !== null) {
+    const rec = err;
+    if (typeof rec.message === "string" && rec.message.trim().length > 0) {
+      raw = rec.message;
+    } else if (rec.error && typeof rec.error === "object" && rec.error !== null) {
+      const innerMsg = rec.error.message;
+      if (typeof innerMsg === "string" && innerMsg.trim().length > 0) {
+        raw = innerMsg;
+      }
+    }
+    if (!raw && typeof rec.detail === "string" && rec.detail.trim().length > 0) {
+      raw = rec.detail;
+    }
+    if (!raw && typeof rec.type === "string" && rec.type.trim().length > 0) {
+      const targetUrl = rec.target && typeof rec.target === "object" && rec.target !== null && "url" in rec.target ? ` (${String(rec.target.url || "")})` : "";
+      raw = `Connection ${rec.type}${targetUrl}`;
+    }
+    if (!raw) {
+      try {
+        raw = JSON.stringify(rec);
+      } catch {
+        raw = "Unknown database error";
+      }
+    }
+  } else {
+    raw = String(err ?? "Unknown database error");
+  }
+  let safe = raw.replace(/postgres(?:ql)?:\/\/[^\s'"]+/gi, "postgresql://[redacted]").replace(/wss?:\/\/[^\s'"]+/gi, "wss://[redacted]");
+  const dbUrl = (process.env.DATABASE_URL || "").trim();
+  if (dbUrl.length >= 12) {
+    safe = safe.split(dbUrl).join("postgresql://[redacted]");
+  }
+  return safe || "Unknown database error";
+}
 function sanitizeErrorMessage(err) {
-  const raw = err instanceof Error ? err.message : String(err ?? "Unknown database error");
-  return raw.replace(/postgres(?:ql)?:\/\/[^\s'"]+/gi, "postgresql://[redacted]");
+  return formatDbErrorMessage(err);
+}
+function extractErrorCode(err) {
+  if (typeof err === "object" && err !== null) {
+    if ("code" in err && err.code) {
+      return String(err.code);
+    }
+    if ("cause" in err) {
+      return extractErrorCode(err.cause);
+    }
+  }
+  return "";
+}
+function isPgSqlError(err) {
+  const code = extractErrorCode(err);
+  return /^[0-9A-Z]{5}$/.test(code) && code !== "ETIMEDOUT";
+}
+function describeDbErrorHint(err) {
+  const code = extractErrorCode(err);
+  const msg = formatDbErrorMessage(err).toLowerCase();
+  if (code === "28P01" || msg.includes("password authentication failed")) {
+    return "Database authentication failed. Verify DATABASE_URL username and password.";
+  }
+  if (code === "3D000" || msg.includes("database") && msg.includes("does not exist")) {
+    return "Database name not found. Verify the database path in DATABASE_URL.";
+  }
+  if (code === "42P01" || msg.includes("does not exist")) {
+    return "Required database tables are missing. Run database/schema.sql in Neon SQL Editor.";
+  }
+  if (code === "42703") {
+    return "Database schema is missing expected columns. Re-run database/schema.sql in Neon SQL Editor.";
+  }
+  if (code === "42501" || msg.includes("permission denied")) {
+    return "Database user lacks required permissions on the tables or schema.";
+  }
+  if (code === "ENOTFOUND" || code === "ECONNREFUSED" || code === "ETIMEDOUT" || msg.includes("fetch failed") || msg.includes("connection error") || msg.includes("tunnel") || msg.includes("502") || msg.includes("503")) {
+    return "Unable to reach the Neon database server. Check DATABASE_URL host, SSL settings, and network access.";
+  }
+  if (msg.includes("not configured") || msg.includes("invalid")) {
+    return "DATABASE_URL is missing or malformed. Set a valid postgresql:// connection string.";
+  }
+  return "Check server logs and verify DATABASE_URL points to a reachable Neon database.";
 }
 function logDbError(context, err) {
-  const code = typeof err === "object" && err !== null && "code" in err ? String(err.code || "") : "";
+  const code = extractErrorCode(err);
   console.error(`[neon-db] ${context}${code ? ` (code=${code})` : ""}: ${sanitizeErrorMessage(err)}`);
 }
 function isUniqueViolation(err) {
-  return typeof err === "object" && err !== null && "code" in err && err.code === "23505";
+  return extractErrorCode(err) === "23505";
 }
 function isUuid(value) {
   return typeof value === "string" && UUID_RE.test(value);
@@ -939,7 +775,10 @@ function parseJsonArray(val) {
   return [];
 }
 function getDatabaseUrl() {
-  const raw = (process.env.DATABASE_URL || "").trim();
+  let raw = (process.env.DATABASE_URL || "").trim();
+  if (raw.startsWith('"') && raw.endsWith('"') || raw.startsWith("'") && raw.endsWith("'")) {
+    raw = raw.slice(1, -1).trim();
+  }
   if (!raw) return null;
   try {
     const parsed = new URL(raw);
@@ -953,6 +792,38 @@ function getDatabaseUrl() {
 }
 function isNeonConfigured() {
   return getDatabaseUrl() !== null;
+}
+function getNeonHttpPool() {
+  const url = getDatabaseUrl();
+  if (!url) {
+    throw new Error("Neon PostgreSQL DATABASE_URL is not configured or invalid.");
+  }
+  if (!httpPoolInstance || httpPoolConnectionUrl !== url) {
+    const sql = neon(url, { fullResults: true });
+    const httpClient = {
+      async query(text, values) {
+        const res = await sql.query(text, values ?? []);
+        return {
+          rows: Array.isArray(res?.rows) ? res.rows : [],
+          rowCount: typeof res?.rowCount === "number" ? res.rowCount : null
+        };
+      },
+      release() {
+      }
+    };
+    httpPoolInstance = {
+      query: httpClient.query,
+      async connect() {
+        return httpClient;
+      },
+      async end() {
+      }
+    };
+    httpPoolConnectionUrl = url;
+    schemaEnsuredForUrl = null;
+    schemaEnsurePromise = null;
+  }
+  return httpPoolInstance;
 }
 function getNeonPool() {
   const url = getDatabaseUrl();
@@ -977,6 +848,34 @@ function getNeonPool() {
   return poolInstance;
 }
 async function withTransaction(pool, fn) {
+  const isDefaultHttpPool = pool === httpPoolInstance;
+  if (isDefaultHttpPool) {
+    try {
+      const wsPool = getNeonPool();
+      const wsClient = await wsPool.connect();
+      try {
+        await wsClient.query("BEGIN");
+        const result = await fn(wsClient);
+        await wsClient.query("COMMIT");
+        return result;
+      } catch (err) {
+        try {
+          await wsClient.query("ROLLBACK");
+        } catch {
+        }
+        throw err;
+      } finally {
+        wsClient.release();
+      }
+    } catch (err) {
+      if (isPgSqlError(err)) {
+        throw err;
+      }
+      logDbError("WebSocket Pool transaction unavailable; falling back to Neon HTTP driver", err);
+      const httpClient = await pool.connect();
+      return await fn(httpClient);
+    }
+  }
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -1146,27 +1045,70 @@ var BOOTSTRAP_SCHEMA_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_email_logs_status ON email_delivery_logs(status)`,
   `CREATE INDEX IF NOT EXISTS idx_email_logs_reference ON email_delivery_logs(reference_number)`
 ];
+async function coreTablesExist(pool) {
+  try {
+    const res = await pool.query(
+      `SELECT
+         to_regclass('public.customers') AS customers,
+         to_regclass('public.submission_counters') AS counters,
+         to_regclass('public.enquiries') AS enquiries,
+         to_regclass('public.quotation_requests') AS quotations,
+         to_regclass('public.quotation_items') AS quotation_items,
+         to_regclass('public.internal_notes') AS internal_notes,
+         to_regclass('public.status_history') AS status_history,
+         to_regclass('public.email_delivery_logs') AS email_logs`
+    );
+    const row = res.rows[0];
+    if (!row) return false;
+    return Boolean(
+      row.customers && row.counters && row.enquiries && row.quotations && row.quotation_items && row.internal_notes && row.status_history && row.email_logs
+    );
+  } catch (err) {
+    const code = extractErrorCode(err);
+    if (!code || code === "28P01" || code === "3D000" || !isPgSqlError(err)) {
+      throw err;
+    }
+    return false;
+  }
+}
+async function runBootstrapStatements(pool) {
+  for (const stmt of BOOTSTRAP_SCHEMA_STATEMENTS) {
+    if (stmt.startsWith("CREATE EXTENSION")) {
+      try {
+        await pool.query(stmt);
+      } catch (err) {
+        const code = extractErrorCode(err);
+        if (code === "42501" || code === "0A000" || code === "58P01") {
+          logDbError("Optional pgcrypto extension unavailable; continuing", err);
+          continue;
+        }
+        throw err;
+      }
+      continue;
+    }
+    await pool.query(stmt);
+  }
+}
 async function ensureSubmissionsSchema(poolOverride) {
   if (poolOverride) {
-    for (const stmt of BOOTSTRAP_SCHEMA_STATEMENTS) {
-      await poolOverride.query(stmt);
-    }
+    await runBootstrapStatements(poolOverride);
     return;
   }
   const url = getDatabaseUrl();
   if (!url) return;
   if (schemaEnsuredForUrl === url) return;
   if (schemaEnsurePromise) return schemaEnsurePromise;
-  const pool = getNeonPool();
+  const pool = getNeonHttpPool();
   schemaEnsurePromise = (async () => {
     try {
-      for (const stmt of BOOTSTRAP_SCHEMA_STATEMENTS) {
-        await pool.query(stmt);
+      const exists = await coreTablesExist(pool);
+      if (!exists) {
+        await runBootstrapStatements(pool);
       }
       schemaEnsuredForUrl = url;
     } catch (err) {
       logDbError("ensureSubmissionsSchema failed", err);
-      throw new Error("Unable to initialize database schema.", { cause: err });
+      throw err;
     } finally {
       schemaEnsurePromise = null;
     }
@@ -1176,7 +1118,7 @@ async function ensureSubmissionsSchema(poolOverride) {
 async function resolvePool(poolOverride) {
   if (poolOverride) return poolOverride;
   await ensureSubmissionsSchema();
-  return getNeonPool();
+  return getNeonHttpPool();
 }
 async function nextReferenceNumber(client, kind) {
   const year = (/* @__PURE__ */ new Date()).getFullYear();
@@ -1230,6 +1172,21 @@ async function upsertCustomer(client, params) {
     ]
   );
   return String(res.rows[0].id);
+}
+function mapCustomerRow(row) {
+  return {
+    id: String(row.id),
+    email: String(row.email),
+    fullName: String(row.full_name),
+    companyName: toOptionalString(row.company_name),
+    phone: toOptionalString(row.phone),
+    country: toOptionalString(row.country),
+    enquiryCount: Number(row.enquiry_count ?? 0),
+    quotationCount: Number(row.quotation_count ?? 0),
+    lastSubmissionAt: toOptionalIsoString(row.last_submission_at),
+    createdAt: toIsoString(row.created_at),
+    updatedAt: toIsoString(row.updated_at)
+  };
 }
 function mapNoteRow(row) {
   return {
@@ -1552,13 +1509,21 @@ async function createEnquiryInNeon(input, poolOverride) {
 async function reserveEmailLogInNeon(log, poolOverride) {
   const pool = await resolvePool(poolOverride);
   try {
+    if (log.dedupeKey) {
+      const existing = await pool.query(
+        `SELECT * FROM email_delivery_logs WHERE dedupe_key = $1 LIMIT 1`,
+        [log.dedupeKey]
+      );
+      if (existing.rows[0]) {
+        return { reserved: false, log: mapEmailLogRow(existing.rows[0]) };
+      }
+    }
     const res = await pool.query(
       `INSERT INTO email_delivery_logs (
          related_type, related_id, reference_number, recipient_role, dedupe_key,
          recipients, cc, reply_to, subject, html_body, status, provider_used,
          attempts, created_at, last_attempt_at
        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'QUEUED','pending',0,NOW(),NOW())
-       ON CONFLICT (dedupe_key) DO NOTHING
        RETURNING *`,
       [
         log.relatedType,
@@ -1576,7 +1541,9 @@ async function reserveEmailLogInNeon(log, poolOverride) {
     if (res.rows[0]) {
       return { reserved: true, log: mapEmailLogRow(res.rows[0]) };
     }
-    if (log.dedupeKey) {
+    return { reserved: false, log: null };
+  } catch (err) {
+    if (log.dedupeKey && isUniqueViolation(err)) {
       const existing = await pool.query(
         `SELECT * FROM email_delivery_logs WHERE dedupe_key = $1 LIMIT 1`,
         [log.dedupeKey]
@@ -1584,9 +1551,8 @@ async function reserveEmailLogInNeon(log, poolOverride) {
       if (existing.rows[0]) {
         return { reserved: false, log: mapEmailLogRow(existing.rows[0]) };
       }
+      return { reserved: false, log: null };
     }
-    return { reserved: false, log: null };
-  } catch (err) {
     logDbError("reserveEmailLogInNeon failed", err);
     throw new Error("Unable to record email notification log.", { cause: err });
   }
@@ -1636,6 +1602,229 @@ async function updateEmailLogResultInNeon(params, poolOverride) {
     throw new Error("Unable to update email delivery status.", { cause: err });
   }
 }
+async function listEnquiriesFromNeon(filters, poolOverride) {
+  const pool = await resolvePool(poolOverride);
+  try {
+    const clauses = [];
+    const values = [];
+    if (filters?.type && filters.type !== "ALL") {
+      values.push(filters.type);
+      clauses.push(`enquiry_type = $${values.length}`);
+    }
+    if (filters?.status && filters.status !== "ALL") {
+      values.push(filters.status);
+      clauses.push(`status = $${values.length}`);
+    }
+    if (filters?.search && filters.search.trim().length > 0) {
+      values.push(`%${filters.search.trim()}%`);
+      const p = `$${values.length}`;
+      clauses.push(
+        `(reference_number ILIKE ${p} OR full_name ILIKE ${p} OR COALESCE(company_name,'') ILIKE ${p} OR email ILIKE ${p} OR COALESCE(product_name_snapshot,'') ILIKE ${p} OR COALESCE(service_name_snapshot,'') ILIKE ${p} OR COALESCE(message,'') ILIKE ${p})`
+      );
+    }
+    const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+    const res = await pool.query(
+      `SELECT * FROM enquiries ${where} ORDER BY created_at DESC LIMIT 500`,
+      values
+    );
+    return await Promise.all(res.rows.map((r) => hydrateEnquiry(pool, r)));
+  } catch (err) {
+    logDbError("listEnquiriesFromNeon failed", err);
+    throw new Error("Unable to retrieve enquiries.", { cause: err });
+  }
+}
+async function listQuotationsFromNeon(filters, poolOverride) {
+  const pool = await resolvePool(poolOverride);
+  try {
+    const clauses = [];
+    const values = [];
+    if (filters?.status && filters.status !== "ALL") {
+      values.push(filters.status);
+      clauses.push(`status = $${values.length}`);
+    }
+    if (filters?.search && filters.search.trim().length > 0) {
+      values.push(`%${filters.search.trim()}%`);
+      const p = `$${values.length}`;
+      clauses.push(
+        `(reference_number ILIKE ${p} OR full_name ILIKE ${p} OR COALESCE(company_name,'') ILIKE ${p} OR email ILIKE ${p} OR EXISTS (SELECT 1 FROM quotation_items qi WHERE qi.quotation_id = quotation_requests.id AND qi.product_name_snapshot ILIKE ${p}))`
+      );
+    }
+    const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+    const res = await pool.query(
+      `SELECT * FROM quotation_requests ${where} ORDER BY created_at DESC LIMIT 500`,
+      values
+    );
+    return await Promise.all(res.rows.map((r) => hydrateQuotation(pool, r)));
+  } catch (err) {
+    logDbError("listQuotationsFromNeon failed", err);
+    throw new Error("Unable to retrieve quotations.", { cause: err });
+  }
+}
+async function listCustomersFromNeon(search, poolOverride) {
+  const pool = await resolvePool(poolOverride);
+  try {
+    const hasSearch = Boolean(search && search.trim().length > 0);
+    const res = await pool.query(
+      hasSearch ? `SELECT * FROM customers
+           WHERE email ILIKE $1 OR full_name ILIKE $1 OR COALESCE(company_name,'') ILIKE $1 OR COALESCE(phone,'') ILIKE $1
+           ORDER BY COALESCE(last_submission_at, updated_at) DESC
+           LIMIT 500` : `SELECT * FROM customers
+           ORDER BY COALESCE(last_submission_at, updated_at) DESC
+           LIMIT 500`,
+      hasSearch ? [`%${search.trim()}%`] : []
+    );
+    return res.rows.map(mapCustomerRow);
+  } catch (err) {
+    logDbError("listCustomersFromNeon failed", err);
+    throw new Error("Unable to retrieve customer records.", { cause: err });
+  }
+}
+async function listEmailLogsFromNeon(poolOverride) {
+  const pool = await resolvePool(poolOverride);
+  try {
+    const res = await pool.query(
+      `SELECT * FROM email_delivery_logs ORDER BY created_at DESC LIMIT 500`
+    );
+    return res.rows.map(mapEmailLogRow);
+  } catch (err) {
+    logDbError("listEmailLogsFromNeon failed", err);
+    throw new Error("Unable to retrieve email delivery logs.", { cause: err });
+  }
+}
+async function getEmailLogByIdFromNeon(id, poolOverride) {
+  if (!isUuid(id)) return null;
+  const pool = await resolvePool(poolOverride);
+  try {
+    const res = await pool.query(
+      `SELECT * FROM email_delivery_logs WHERE id = $1 LIMIT 1`,
+      [id]
+    );
+    return res.rows[0] ? mapEmailLogRow(res.rows[0]) : null;
+  } catch (err) {
+    logDbError("getEmailLogByIdFromNeon failed", err);
+    throw new Error("Unable to retrieve email delivery log.", { cause: err });
+  }
+}
+async function findAttachmentInNeon(storedName, poolOverride) {
+  const pool = await resolvePool(poolOverride);
+  try {
+    const pattern = JSON.stringify([{ storedName }]);
+    const [enqRes, qRes] = await Promise.all([
+      pool.query(
+        `SELECT attachments FROM enquiries WHERE attachments @> $1::jsonb LIMIT 1`,
+        [pattern]
+      ),
+      pool.query(
+        `SELECT attachments FROM quotation_requests WHERE attachments @> $1::jsonb LIMIT 1`,
+        [pattern]
+      )
+    ]);
+    for (const row of [...enqRes.rows, ...qRes.rows]) {
+      const match = parseJsonArray(row.attachments).find((a) => a.storedName === storedName);
+      if (match) return match;
+    }
+    return null;
+  } catch (err) {
+    logDbError("findAttachmentInNeon failed", err);
+    return null;
+  }
+}
+async function updateEnquiryInNeon(id, patch, actorName, poolOverride) {
+  if (!isUuid(id)) return null;
+  const pool = await resolvePool(poolOverride);
+  try {
+    return await withTransaction(pool, async (client) => {
+      const existing = await client.query(
+        `SELECT * FROM enquiries WHERE id = $1 LIMIT 1`,
+        [id]
+      );
+      if (!existing.rows[0]) return null;
+      const currentStatus = String(existing.rows[0].status);
+      const nextStatus = patch.status || currentStatus;
+      const nextAssigned = patch.assignedUserId !== void 0 ? isUuid(patch.assignedUserId) ? patch.assignedUserId : null : existing.rows[0].assigned_user_id;
+      const nextFollowUp = patch.followUpDate !== void 0 ? patch.followUpDate || null : existing.rows[0].follow_up_date;
+      const updated = await client.query(
+        `UPDATE enquiries
+         SET status = $2,
+             assigned_user_id = $3,
+             follow_up_date = $4,
+             updated_at = NOW()
+         WHERE id = $1
+         RETURNING *`,
+        [id, nextStatus, nextAssigned, nextFollowUp]
+      );
+      if (patch.status && patch.status !== currentStatus) {
+        await client.query(
+          `INSERT INTO status_history (entity_type, entity_id, from_status, to_status, changed_by, changed_at)
+           VALUES ('ENQUIRY', $1, $2, $3, $4, NOW())`,
+          [id, currentStatus, patch.status, actorName]
+        );
+      }
+      if (patch.noteText) {
+        await client.query(
+          `INSERT INTO internal_notes (entity_type, entity_id, author_name, note_text, created_at)
+           VALUES ('ENQUIRY', $1, $2, $3, NOW())`,
+          [id, actorName, patch.noteText]
+        );
+      }
+      return await hydrateEnquiry(client, updated.rows[0]);
+    });
+  } catch (err) {
+    logDbError("updateEnquiryInNeon failed", err);
+    throw new Error("Unable to update enquiry record.", { cause: err });
+  }
+}
+async function updateQuotationInNeon(id, patch, actorName, poolOverride) {
+  if (!isUuid(id)) return null;
+  const pool = await resolvePool(poolOverride);
+  try {
+    return await withTransaction(pool, async (client) => {
+      const existing = await client.query(
+        `SELECT * FROM quotation_requests WHERE id = $1 LIMIT 1`,
+        [id]
+      );
+      if (!existing.rows[0]) return null;
+      const currentStatus = String(existing.rows[0].status);
+      const nextStatus = patch.status || currentStatus;
+      const nextAssigned = patch.assignedUserId !== void 0 ? isUuid(patch.assignedUserId) ? patch.assignedUserId : null : existing.rows[0].assigned_user_id;
+      const nextFollowUp = patch.followUpDate !== void 0 ? patch.followUpDate || null : existing.rows[0].follow_up_date;
+      const updated = await client.query(
+        `UPDATE quotation_requests
+         SET status = $2,
+             assigned_user_id = $3,
+             follow_up_date = $4,
+             updated_at = NOW()
+         WHERE id = $1
+         RETURNING *`,
+        [id, nextStatus, nextAssigned, nextFollowUp]
+      );
+      if (patch.status && patch.status !== currentStatus) {
+        await client.query(
+          `INSERT INTO status_history (entity_type, entity_id, from_status, to_status, changed_by, changed_at)
+           VALUES ('QUOTATION', $1, $2, $3, $4, NOW())`,
+          [id, currentStatus, patch.status, actorName]
+        );
+      }
+      if (patch.noteText) {
+        await client.query(
+          `INSERT INTO internal_notes (entity_type, entity_id, author_name, note_text, created_at)
+           VALUES ('QUOTATION', $1, $2, $3, NOW())`,
+          [id, actorName, patch.noteText]
+        );
+      }
+      return await hydrateQuotation(client, updated.rows[0]);
+    });
+  } catch (err) {
+    logDbError("updateQuotationInNeon failed", err);
+    throw new Error("Unable to update quotation record.", { cause: err });
+  }
+}
+
+// server/submissionHelpers.ts
+import crypto2 from "crypto";
+import fs2 from "fs";
+import path2 from "path";
+import { z } from "zod";
 
 // server/store.ts
 import crypto from "crypto";
@@ -2910,6 +3099,24 @@ function ensureDirs() {
     throw err;
   }
 }
+function hashPassword(password, existingSalt) {
+  const salt = existingSalt || crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
+  return { hash: derived, salt };
+}
+function verifyPassword(password, expectedHash, salt) {
+  const derived = crypto.scryptSync(password, salt, 64);
+  const expectedBuf = Buffer.from(expectedHash, "hex");
+  if (derived.length !== expectedBuf.length) return false;
+  return crypto.timingSafeEqual(derived, expectedBuf);
+}
+function hashToken(token) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+function sanitizeUser(user) {
+  const { passwordHash: _ph, passwordSalt: _ps, ...safe } = user;
+  return safe;
+}
 function generateId(prefix) {
   return `${prefix}-${crypto.randomUUID().slice(0, 12)}`;
 }
@@ -3044,10 +3251,6 @@ var MrcStore = class {
 var store = new MrcStore();
 
 // server/submissionHelpers.ts
-import crypto2 from "crypto";
-import fs2 from "fs";
-import path2 from "path";
-import { z } from "zod";
 var ATTACHMENT_MAX_FILES = 5;
 var ATTACHMENT_MAX_FILE_BYTES = 4 * 1024 * 1024;
 var ATTACHMENT_MAX_TOTAL_BYTES = 12 * 1024 * 1024;
@@ -3191,8 +3394,19 @@ function saveIncomingAttachments(incoming, attachmentsDir) {
     throw new Error(`You can attach up to ${ATTACHMENT_MAX_FILES} files per submission.`);
   }
   const safeBase = path2.resolve(attachmentsDir);
-  if (!fs2.existsSync(safeBase)) {
-    fs2.mkdirSync(safeBase, { recursive: true });
+  let diskWritable = true;
+  try {
+    if (!fs2.existsSync(safeBase)) {
+      fs2.mkdirSync(safeBase, { recursive: true });
+    }
+  } catch (err) {
+    const code = typeof err === "object" && err !== null && "code" in err ? String(err.code) : "";
+    if (code === "EROFS" || code === "EACCES" || code === "EPERM" || code === "ENOSPC") {
+      diskWritable = false;
+      console.warn(`[attachments] Storage directory is not writable (${code}); continuing with in-memory email attachment delivery.`);
+    } else {
+      throw err;
+    }
   }
   const saved = [];
   const writtenPaths = [];
@@ -3223,19 +3437,33 @@ function saveIncomingAttachments(incoming, attachmentsDir) {
         throw new Error(`Attachment "${displayName}" does not match its declared file format.`);
       }
       const storedName = `att-${Date.now()}-${crypto2.randomBytes(8).toString("hex")}${ext}`;
-      const targetPath = path2.resolve(safeBase, storedName);
-      if (!targetPath.startsWith(safeBase + path2.sep)) {
-        throw new Error("Invalid attachment destination.");
+      let persistedToDisk = false;
+      if (diskWritable) {
+        const targetPath = path2.resolve(safeBase, storedName);
+        if (!targetPath.startsWith(safeBase + path2.sep)) {
+          throw new Error("Invalid attachment destination.");
+        }
+        try {
+          fs2.writeFileSync(targetPath, buf);
+          writtenPaths.push(targetPath);
+          persistedToDisk = true;
+        } catch (err) {
+          const code = typeof err === "object" && err !== null && "code" in err ? String(err.code) : "";
+          if (code === "EROFS" || code === "EACCES" || code === "EPERM" || code === "ENOSPC") {
+            diskWritable = false;
+            console.warn(`[attachments] Unable to write attachment to disk (${code}); continuing with in-memory email attachment delivery.`);
+          } else {
+            throw err;
+          }
+        }
       }
-      fs2.writeFileSync(targetPath, buf);
-      writtenPaths.push(targetPath);
       saved.push({
         id: generateId("att"),
         fileName: displayName,
         mimeType: rule.mime,
         sizeBytes: buf.length,
-        storedName,
-        url: `/api/admin/attachments/${storedName}`
+        storedName: persistedToDisk ? storedName : "",
+        url: persistedToDisk ? `/api/admin/attachments/${storedName}` : ""
       });
       if (totalEmailBytes + buf.length <= EMAIL_ATTACHMENT_MAX_TOTAL_BYTES) {
         totalEmailBytes += buf.length;
@@ -3252,9 +3480,51 @@ function saveIncomingAttachments(incoming, attachmentsDir) {
     throw err;
   }
 }
+function loadSavedEmailAttachments(attachments, attachmentsDir) {
+  if (!attachments || attachments.length === 0) return [];
+  const safeBase = path2.resolve(attachmentsDir);
+  const loaded = [];
+  let totalBytes = 0;
+  for (const att of attachments) {
+    const rawName = path2.basename(att.storedName || "");
+    if (!/^att-[a-zA-Z0-9._-]+$/.test(rawName)) continue;
+    const resolved = path2.resolve(safeBase, rawName);
+    if (!resolved.startsWith(safeBase + path2.sep) || !fs2.existsSync(resolved)) continue;
+    try {
+      const buf = fs2.readFileSync(resolved);
+      if (buf.length === 0 || totalBytes + buf.length > EMAIL_ATTACHMENT_MAX_TOTAL_BYTES) continue;
+      totalBytes += buf.length;
+      loaded.push({
+        filename: sanitizeDisplayFileName(att.fileName || rawName),
+        content: buf,
+        contentType: att.mimeType || "application/octet-stream"
+      });
+    } catch {
+    }
+  }
+  return loaded;
+}
 function redactErrorText(err) {
-  const raw = err instanceof Error ? err.message : String(err ?? "Unknown error");
-  let safe = raw.replace(/postgres(?:ql)?:\/\/[^\s'"]+/gi, "postgresql://[redacted]");
+  let raw = "";
+  if (err instanceof Error) {
+    raw = err.message || err.name;
+  } else if (typeof err === "object" && err !== null) {
+    const rec = err;
+    if (typeof rec.message === "string" && rec.message.trim().length > 0) {
+      raw = rec.message;
+    } else if (typeof rec.type === "string" && rec.type.trim().length > 0) {
+      raw = `ErrorEvent (${rec.type})`;
+    } else {
+      try {
+        raw = JSON.stringify(rec);
+      } catch {
+        raw = "Unknown error";
+      }
+    }
+  } else {
+    raw = String(err ?? "Unknown error");
+  }
+  let safe = raw.replace(/postgres(?:ql)?:\/\/[^\s'"]+/gi, "postgresql://[redacted]").replace(/wss?:\/\/[^\s'"]+/gi, "wss://[redacted]");
   const smtpPass = (process.env.SMTP_PASS || "").trim();
   if (smtpPass.length >= 4) {
     safe = safe.split(smtpPass).join("[redacted]");
@@ -3263,12 +3533,25 @@ function redactErrorText(err) {
   if (resendKey.length >= 4) {
     safe = safe.split(resendKey).join("[redacted]");
   }
-  return safe;
+  const dbUrl = (process.env.DATABASE_URL || "").trim();
+  if (dbUrl.length >= 12) {
+    safe = safe.split(dbUrl).join("postgresql://[redacted]");
+  }
+  return safe || "Unknown error";
 }
 
 // server/submissions.ts
 async function dispatchAndRecordNeon(logDraft, emailSettings, deps, attachments) {
-  const reservation = await reserveEmailLogInNeon(logDraft, deps.pool);
+  let reservation;
+  try {
+    reservation = await reserveEmailLogInNeon(logDraft, deps.pool);
+  } catch (err) {
+    console.error(
+      `[submissions] Email log reservation failed for ${logDraft.referenceNumber} (${logDraft.recipientRole}):`,
+      err instanceof Error ? err.message : "Unknown error"
+    );
+    return { status: "FAILED", skippedDuplicate: false };
+  }
   if (!reservation.reserved || !reservation.log) {
     return {
       status: reservation.log?.status ?? "QUEUED",
@@ -3295,20 +3578,27 @@ async function dispatchAndRecordNeon(logDraft, emailSettings, deps, attachments)
       attemptsUsed: 1
     };
   }
-  await updateEmailLogResultInNeon(
-    {
-      logId: reservation.log.id,
-      relatedType: logDraft.relatedType,
-      relatedId: logDraft.relatedId,
-      recipientRole: logDraft.recipientRole,
-      status: result.status,
-      providerUsed: result.providerUsed,
-      providerMessageId: result.providerMessageId,
-      errorMessage: result.errorMessage,
-      attemptsUsed: result.attemptsUsed
-    },
-    deps.pool
-  );
+  try {
+    await updateEmailLogResultInNeon(
+      {
+        logId: reservation.log.id,
+        relatedType: logDraft.relatedType,
+        relatedId: logDraft.relatedId,
+        recipientRole: logDraft.recipientRole,
+        status: result.status,
+        providerUsed: result.providerUsed,
+        providerMessageId: result.providerMessageId,
+        errorMessage: result.errorMessage,
+        attemptsUsed: result.attemptsUsed
+      },
+      deps.pool
+    );
+  } catch (err) {
+    console.error(
+      `[submissions] Email log status update failed for ${logDraft.referenceNumber} (${logDraft.recipientRole}):`,
+      err instanceof Error ? err.message : "Unknown error"
+    );
+  }
   return { status: result.status, skippedDuplicate: false };
 }
 async function dispatchAndRecordLocal(logDraft, emailSettings, deps, attachments) {
@@ -3336,37 +3626,44 @@ async function dispatchAndRecordLocal(logDraft, emailSettings, deps, attachments
       attemptsUsed: 1
     };
   }
-  await store.mutate((draft) => {
-    if (logDraft.dedupeKey && draft.emailLogs.some((l) => l.dedupeKey === logDraft.dedupeKey)) {
-      return;
-    }
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    draft.emailLogs.unshift({
-      id: generateId("eml"),
-      ...logDraft,
-      status: result.status,
-      providerUsed: result.providerUsed,
-      providerMessageId: result.providerMessageId,
-      errorMessage: result.errorMessage,
-      attempts: result.attemptsUsed,
-      createdAt: now,
-      lastAttemptAt: now,
-      sentAt: result.status === "SENT" ? now : void 0
+  try {
+    await store.mutate((draft) => {
+      if (logDraft.dedupeKey && draft.emailLogs.some((l) => l.dedupeKey === logDraft.dedupeKey)) {
+        return;
+      }
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      draft.emailLogs.unshift({
+        id: generateId("eml"),
+        ...logDraft,
+        status: result.status,
+        providerUsed: result.providerUsed,
+        providerMessageId: result.providerMessageId,
+        errorMessage: result.errorMessage,
+        attempts: result.attemptsUsed,
+        createdAt: now,
+        lastAttemptAt: now,
+        sentAt: result.status === "SENT" ? now : void 0
+      });
+      if (logDraft.relatedType === "QUOTATION") {
+        const q = draft.quotations.find((x) => x.id === logDraft.relatedId);
+        if (q) {
+          if (logDraft.recipientRole === "CUSTOMER") q.ackEmailStatus = result.status;
+          else q.emailStatus = result.status;
+        }
+      } else if (logDraft.relatedType === "ENQUIRY") {
+        const e = draft.enquiries.find((x) => x.id === logDraft.relatedId);
+        if (e) {
+          if (logDraft.recipientRole === "CUSTOMER") e.ackEmailStatus = result.status;
+          else e.emailStatus = result.status;
+        }
+      }
     });
-    if (logDraft.relatedType === "QUOTATION") {
-      const q = draft.quotations.find((x) => x.id === logDraft.relatedId);
-      if (q) {
-        if (logDraft.recipientRole === "CUSTOMER") q.ackEmailStatus = result.status;
-        else q.emailStatus = result.status;
-      }
-    } else if (logDraft.relatedType === "ENQUIRY") {
-      const e = draft.enquiries.find((x) => x.id === logDraft.relatedId);
-      if (e) {
-        if (logDraft.recipientRole === "CUSTOMER") e.ackEmailStatus = result.status;
-        else e.emailStatus = result.status;
-      }
-    }
-  });
+  } catch (err) {
+    console.error(
+      `[submissions] Local email log persistence failed for ${logDraft.referenceNumber} (${logDraft.recipientRole}):`,
+      err instanceof Error ? err.message : "Unknown error"
+    );
+  }
   return { status: result.status, skippedDuplicate: false };
 }
 async function processRfqSubmission(params) {
@@ -3669,28 +3966,648 @@ async function processEnquirySubmission(params) {
   };
 }
 
-// server/vercelApp.ts
-var ATTACHMENTS_DIR = path3.resolve(UPLOADS_DIR, "attachments");
-function buildPublicBootstrap() {
-  const state = store.getState();
-  const publishedProducts = state.products.filter((p) => p.status === "PUBLISHED");
-  const categories = state.categories.filter((c) => c.status === "PUBLISHED").sort((a, b) => a.displayOrder - b.displayOrder).map((cat) => ({
-    ...cat,
-    productCount: publishedProducts.filter((p) => p.categoryId === cat.id).length
-  }));
-  const services = state.services.filter((s) => s.status === "PUBLISHED").sort((a, b) => a.displayOrder - b.displayOrder);
-  const banners = state.banners.filter((b) => b.status === "PUBLISHED").sort((a, b) => a.displayOrder - b.displayOrder);
-  const navigation = state.navigation.filter((n) => n.visible).sort((a, b) => a.displayOrder - b.displayOrder);
-  const pagesMap = {};
-  for (const page of state.pages.filter((p) => p.status === "PUBLISHED")) {
-    const { revisions: _rev, ...rest } = page;
-    pagesMap[page.slug] = {
-      ...rest,
-      sections: [...rest.sections].filter((s) => s.visible).sort((a, b) => a.displayOrder - b.displayOrder)
-    };
+// shared/defaults.ts
+var DEFAULT_LOGO_URL = "/assets/aistudio/Logo_cd10f2ea.png";
+var DEFAULT_QUICK_CONNECT = {
+  enabled: true,
+  title: "Quick Connect",
+  statusText: "Chris is Online",
+  greeting: "Need pricing or a quick technical answer? Send a note below to speak directly with our team.",
+  whatsappNumber: "971547795472",
+  whatsappDisplay: "+971 54 779 5472",
+  email: "info@mrcint.com",
+  mobile: "+971 50 550 8798",
+  mobileHref: "tel:+971505508798",
+  defaultMessage: "Hello, I would like to connect with MRC International FZE.",
+  topics: [
+    {
+      id: "topic-quote",
+      label: "Request a Quote",
+      text: "Hello, I would like to request a product quotation from MRC International."
+    },
+    {
+      id: "topic-tech",
+      label: "Technical Support",
+      text: "Hello, I would like technical assistance from the MRC International team."
+    },
+    {
+      id: "topic-general",
+      label: "General Enquiry",
+      text: "Hello, I have a general enquiry about your products and services."
+    }
+  ]
+};
+var DEFAULT_FOOTER_CREDIT = "Digital Experience by Azaroth Tech-Hive";
+var DEFAULT_PARTNERS_COPY = {
+  eyebrow: "Leading Supply Partners",
+  headline: "Trusted by 200+ world-class industrial brands and organizations of all sizes.",
+  description: "We proudly supply products from leading names in semiconductors, personal safety equipment, and industrial motors \u2014 ensuring dependable quality across every order."
+};
+var DEFAULT_WHY_CHOOSE_COPY = {
+  eyebrow: "Why Choose Us",
+  headline: "Real People. Real Work. Real Rewards.",
+  description: "Empowering real individuals through hard work and dedication, leading to meaningful and tangible rewards."
+};
+function resolveQuickConnect(input) {
+  if (!input || typeof input !== "object") {
+    return DEFAULT_QUICK_CONNECT;
   }
+  const topics = Array.isArray(input.topics) ? input.topics.filter(
+    (t) => t && typeof t.label === "string" && t.label.trim().length > 0 && typeof t.text === "string" && t.text.trim().length > 0
+  ) : DEFAULT_QUICK_CONNECT.topics;
   return {
-    settings: {
+    enabled: typeof input.enabled === "boolean" ? input.enabled : DEFAULT_QUICK_CONNECT.enabled,
+    title: typeof input.title === "string" && input.title.trim() ? input.title.trim() : DEFAULT_QUICK_CONNECT.title,
+    statusText: typeof input.statusText === "string" && input.statusText.trim() ? input.statusText.trim() : DEFAULT_QUICK_CONNECT.statusText,
+    greeting: typeof input.greeting === "string" && input.greeting.trim() ? input.greeting.trim() : DEFAULT_QUICK_CONNECT.greeting,
+    whatsappNumber: typeof input.whatsappNumber === "string" ? input.whatsappNumber.replace(/[^\d]/g, "") : DEFAULT_QUICK_CONNECT.whatsappNumber,
+    whatsappDisplay: typeof input.whatsappDisplay === "string" ? input.whatsappDisplay.trim() : DEFAULT_QUICK_CONNECT.whatsappDisplay,
+    email: typeof input.email === "string" ? input.email.trim() : DEFAULT_QUICK_CONNECT.email,
+    mobile: typeof input.mobile === "string" ? input.mobile.trim() : DEFAULT_QUICK_CONNECT.mobile,
+    mobileHref: typeof input.mobileHref === "string" && input.mobileHref.trim() ? input.mobileHref.trim() : DEFAULT_QUICK_CONNECT.mobileHref,
+    defaultMessage: typeof input.defaultMessage === "string" && input.defaultMessage.trim() ? input.defaultMessage.trim() : DEFAULT_QUICK_CONNECT.defaultMessage,
+    topics: topics.length > 0 ? topics : []
+  };
+}
+
+// shared/navigation.ts
+function normalizeLocationOrders(items, location) {
+  let order = 1;
+  return items.map((item) => {
+    if (item.location !== location) return item;
+    return { ...item, displayOrder: order++ };
+  });
+}
+function addNavItem(items, next) {
+  const existingInLoc = items.filter((i) => i.location === next.location);
+  const created = {
+    ...next,
+    label: next.label.trim(),
+    url: next.url.trim(),
+    displayOrder: existingInLoc.length + 1
+  };
+  return normalizeLocationOrders([...items, created], next.location);
+}
+function updateNavItem(items, id, patch) {
+  const prev = items.find((i) => i.id === id);
+  if (!prev) return items;
+  const updated = items.map((item) => item.id === id ? { ...item, ...patch, id: item.id } : item);
+  let result = normalizeLocationOrders(updated, prev.location);
+  if (patch.location && patch.location !== prev.location) {
+    result = normalizeLocationOrders(result, patch.location);
+  }
+  return result;
+}
+function removeNavItem(items, id) {
+  const target = items.find((i) => i.id === id);
+  if (!target) return items;
+  const remaining = items.filter((item) => item.id !== id).map((item) => item.parentId === id ? { ...item, parentId: void 0 } : item);
+  return normalizeLocationOrders(remaining, target.location);
+}
+function moveNavItem(items, id, direction) {
+  const target = items.find((i) => i.id === id);
+  if (!target) return items;
+  const locItems = items.filter((i) => i.location === target.location).sort((a, b) => a.displayOrder - b.displayOrder);
+  const others = items.filter((i) => i.location !== target.location);
+  const idx = locItems.findIndex((i) => i.id === id);
+  const swapIdx = direction === "up" ? idx - 1 : idx + 1;
+  if (idx < 0 || swapIdx < 0 || swapIdx >= locItems.length) {
+    return items;
+  }
+  const reordered = [...locItems];
+  const [moved] = reordered.splice(idx, 1);
+  reordered.splice(swapIdx, 0, moved);
+  const reindexed = reordered.map((item, i) => ({ ...item, displayOrder: i + 1 }));
+  return [...others, ...reindexed];
+}
+
+// server/auth.ts
+import crypto3 from "node:crypto";
+var SESSION_INACTIVITY_MS = 60 * 60 * 1e3;
+var SESSION_TOUCH_THROTTLE_MS = 60 * 1e3;
+function createSessionExpiry(nowMs = Date.now()) {
+  return new Date(nowMs + SESSION_INACTIVITY_MS).toISOString();
+}
+function isSessionExpired(session, nowMs = Date.now()) {
+  if (!session) return true;
+  const expiresMs = new Date(session.expiresAt).getTime();
+  if (!Number.isFinite(expiresMs) || expiresMs <= nowMs) {
+    return true;
+  }
+  if (session.lastActivityAt) {
+    const lastActiveMs = new Date(session.lastActivityAt).getTime();
+    if (!Number.isFinite(lastActiveMs) || lastActiveMs + SESSION_INACTIVITY_MS <= nowMs) {
+      return true;
+    }
+  }
+  return false;
+}
+function shouldTouchSession(session, nowMs = Date.now()) {
+  if (!session.lastActivityAt) return true;
+  const lastActiveMs = new Date(session.lastActivityAt).getTime();
+  if (!Number.isFinite(lastActiveMs)) return true;
+  return nowMs - lastActiveMs >= SESSION_TOUCH_THROTTLE_MS;
+}
+function touchSessionRecord(session, nowMs = Date.now()) {
+  return {
+    ...session,
+    lastActivityAt: new Date(nowMs).toISOString(),
+    expiresAt: createSessionExpiry(nowMs)
+  };
+}
+function deriveSessionSigningKey(secretMaterial) {
+  return crypto3.createHash("sha256").update(`mrc-cms-session:v1:${secretMaterial}`).digest();
+}
+function signStatelessSessionToken(payload, secretMaterial) {
+  const body = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const sig = crypto3.createHmac("sha256", deriveSessionSigningKey(secretMaterial)).update(body).digest("base64url");
+  return `v1.${body}.${sig}`;
+}
+function parseStatelessSessionPayload(token) {
+  const parts = token.split(".");
+  if (parts.length !== 3 || parts[0] !== "v1") return null;
+  try {
+    const raw = Buffer.from(parts[1], "base64url").toString("utf8");
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.uid !== "string" || typeof parsed.email !== "string" || typeof parsed.name !== "string" || typeof parsed.role !== "string" || typeof parsed.iat !== "number" || typeof parsed.exp !== "number") {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+function verifyStatelessSessionToken(token, secretMaterial, nowMs = Date.now()) {
+  const parts = token.split(".");
+  if (parts.length !== 3 || parts[0] !== "v1") return null;
+  const payload = parseStatelessSessionPayload(token);
+  if (!payload || payload.exp <= nowMs) return null;
+  if (!secretMaterial) return null;
+  const expectedSig = crypto3.createHmac("sha256", deriveSessionSigningKey(secretMaterial)).update(parts[1]).digest();
+  let actualSig;
+  try {
+    actualSig = Buffer.from(parts[2], "base64url");
+  } catch {
+    return null;
+  }
+  if (actualSig.length !== expectedSig.length) return null;
+  if (!crypto3.timingSafeEqual(actualSig, expectedSig)) return null;
+  return payload;
+}
+
+// server/botProtection.ts
+var BLOCKED_AI_USER_AGENTS = [
+  "GPTBot",
+  "OAI-SearchBot",
+  "ChatGPT-User",
+  "ClaudeBot",
+  "Claude-Web",
+  "anthropic-ai",
+  "Google-Extended",
+  "GoogleOther",
+  "Google-CloudVertexBot",
+  "CCBot",
+  "PerplexityBot",
+  "Perplexity-User",
+  "Bytespider",
+  "Amazonbot",
+  "Meta-ExternalAgent",
+  "Meta-ExternalFetcher",
+  "FacebookBot",
+  "Applebot-Extended",
+  "cohere-ai",
+  "Diffbot",
+  "ImagesiftBot",
+  "Omgilibot",
+  "Omgili",
+  "YouBot",
+  "MistralAI-User",
+  "DuckAssistBot",
+  "AI2Bot",
+  "Ai2Bot-Dolma",
+  "Kangaroo Bot",
+  "Timpibot",
+  "Webzio-Extended",
+  "TurnitinBot",
+  "img2dataset",
+  "Scrapy",
+  "DataForSeoBot",
+  "SemrushBot",
+  "AhrefsBot",
+  "MJ12bot",
+  "DotBot",
+  "PetalBot",
+  "BLEXBot",
+  "HTTrack",
+  "WebCopier",
+  "Offline Explorer",
+  "SiteSnagger"
+];
+var EXTRA_SCRAPER_UA_PATTERNS = [
+  /python-requests/i,
+  /python-urllib/i,
+  /\baiohttp\b/i,
+  /\bhttpx\b/i,
+  /\bgo-http-client\b/i,
+  /\blibwww-perl\b/i,
+  /\bapache-httpclient\b/i,
+  /\bscrapy\b/i,
+  /\bseekr\b/i,
+  /\bmeltwater\b/i,
+  /\bcohere-training-data-crawler\b/i,
+  /\bfirecrawl\b/i,
+  /\bcrawl4ai\b/i,
+  /\bjina\.ai\b/i
+];
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+var BLOCKED_UA_REGEXES = [
+  ...BLOCKED_AI_USER_AGENTS.map((ua) => new RegExp(escapeRegex(ua), "i")),
+  ...EXTRA_SCRAPER_UA_PATTERNS
+];
+var X_ROBOTS_TAG_VALUE = "noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai";
+var ANTI_INDEX_HEADERS = {
+  "X-Robots-Tag": X_ROBOTS_TAG_VALUE,
+  "TDM-Reservation": "1"
+};
+var DISCOVERY_PATHS = /* @__PURE__ */ new Set([
+  "/sitemap.xml",
+  "/sitemap_index.xml",
+  "/rss.xml",
+  "/feed.xml",
+  "/atom.xml",
+  "/llms.txt",
+  "/llms-full.txt",
+  "/ai.txt"
+]);
+function isBlockedBotUserAgent(userAgent) {
+  if (!userAgent) return false;
+  return BLOCKED_UA_REGEXES.some((pattern) => pattern.test(userAgent));
+}
+function isCrossOriginRequest(req) {
+  const originHeader = req.headers.origin;
+  if (!originHeader || typeof originHeader !== "string" || originHeader === "null") {
+    return false;
+  }
+  const forwardedHost = req.headers["x-forwarded-host"];
+  const rawHost = (typeof forwardedHost === "string" ? forwardedHost.split(",")[0] : req.headers.host) || "";
+  const expectedHost = rawHost.trim().toLowerCase();
+  if (!expectedHost) return false;
+  try {
+    const parsedOrigin = new URL(originHeader);
+    return parsedOrigin.host.toLowerCase() !== expectedHost;
+  } catch {
+    return true;
+  }
+}
+function isBotProtectionEnabled() {
+  return process.env.BOT_PROTECTION_ENABLED !== "false";
+}
+function applyAntiIndexHeaders(res) {
+  for (const [key, value] of Object.entries(ANTI_INDEX_HEADERS)) {
+    res.setHeader(key, value);
+  }
+}
+function antiIndexMiddleware(_req, res, next) {
+  applyAntiIndexHeaders(res);
+  next();
+}
+function createBoundedRateLimiter(options) {
+  const { keyPrefix, maxRequests, windowMs, maxBuckets = 5e3 } = options;
+  const buckets = /* @__PURE__ */ new Map();
+  const prune = (now) => {
+    for (const [k, v] of buckets) {
+      if (v.resetAt <= now) {
+        buckets.delete(k);
+      }
+    }
+    if (buckets.size > maxBuckets) {
+      const overflow = buckets.size - maxBuckets;
+      let removed = 0;
+      for (const k of buckets.keys()) {
+        buckets.delete(k);
+        removed += 1;
+        if (removed >= overflow) break;
+      }
+    }
+  };
+  return (req, res, next) => {
+    const ip = req.ip || req.socket?.remoteAddress || "unknown";
+    const key = `${keyPrefix}:${ip}`;
+    const now = Date.now();
+    const existing = buckets.get(key);
+    if (buckets.size > Math.floor(maxBuckets * 0.8)) {
+      prune(now);
+    }
+    if (!existing || existing.resetAt <= now) {
+      buckets.set(key, { count: 1, resetAt: now + windowMs });
+      return next();
+    }
+    if (existing.count >= maxRequests) {
+      const retryAfterSec = Math.max(1, Math.ceil((existing.resetAt - now) / 1e3));
+      res.setHeader("Retry-After", String(retryAfterSec));
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(429).json({
+        error: "Too many requests. Please wait a moment and try again."
+      });
+    }
+    existing.count += 1;
+    return next();
+  };
+}
+function botProtectionMiddleware(req, res, next) {
+  if (!isBotProtectionEnabled()) {
+    return next();
+  }
+  const reqPath = (req.path || "/").toLowerCase();
+  if (reqPath === "/robots.txt" || req.method === "OPTIONS") {
+    return next();
+  }
+  const hasBearerAuth = typeof req.headers.authorization === "string" && req.headers.authorization.startsWith("Bearer ");
+  if (hasBearerAuth) {
+    return next();
+  }
+  const userAgent = typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : "";
+  if (isBlockedBotUserAgent(userAgent)) {
+    res.setHeader("Cache-Control", "no-store");
+    if (reqPath.startsWith("/api/")) {
+      res.status(403).json({ error: "Automated access is not permitted." });
+      return;
+    }
+    res.status(403).type("text/plain").send("Automated access is not permitted.");
+    return;
+  }
+  if (reqPath.startsWith("/api/public/") && isCrossOriginRequest(req)) {
+    res.setHeader("Cache-Control", "no-store");
+    res.status(403).json({ error: "Cross-origin access to this API is not permitted." });
+    return;
+  }
+  return next();
+}
+function publicApiHeadersMiddleware(_req, res, next) {
+  res.setHeader("Cache-Control", "private, no-store, max-age=0");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+  next();
+}
+
+// server/apiApp.ts
+var SESSION_TTL_MS = SESSION_INACTIVITY_MS;
+function rateLimit(keyPrefix, maxRequests, windowMs) {
+  return createBoundedRateLimiter({ keyPrefix, maxRequests, windowMs });
+}
+function isSafeUrl(url) {
+  if (!url || !url.trim()) return true;
+  const trimmed = url.trim();
+  if (trimmed.startsWith("/")) return true;
+  if (trimmed.startsWith("#")) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return ["http:", "https:", "mailto:", "tel:"].includes(parsed.protocol);
+  } catch {
+    return false;
+  }
+}
+function slugify(input) {
+  return input.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 96);
+}
+function csvCell(val) {
+  const s = String(val ?? "");
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+function getBearerToken(req) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
+  const token = authHeader.slice(7).trim();
+  return token.length >= 20 ? token : null;
+}
+function getSigningSecret(userPasswordHash) {
+  const envSecret = (process.env.SESSION_SECRET || "").trim();
+  if (envSecret.length >= 12) return envSecret;
+  const envPasscode = (process.env.ADMIN_BOOTSTRAP_PASSCODE || "").trim();
+  if (envPasscode.length > 0) return `passcode:${envPasscode}:${userPasswordHash || ""}`;
+  return userPasswordHash ? `user:${userPasswordHash}` : "";
+}
+function issueSessionToken(user, nowMs, expiresAtMs) {
+  const secret = getSigningSecret(user.passwordHash);
+  if (secret) {
+    return signStatelessSessionToken(
+      {
+        uid: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        iat: nowMs,
+        exp: expiresAtMs
+      },
+      secret
+    );
+  }
+  return crypto4.randomBytes(32).toString("base64url");
+}
+function requireAuth(allowedRoles) {
+  return async (req, res, next) => {
+    const token = getBearerToken(req);
+    if (!token) {
+      return res.status(401).json({ error: "Authentication required." });
+    }
+    const tokenHash = hashToken(token);
+    const state = store.getState();
+    const nowMs = Date.now();
+    const isServerlessRuntime = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+    if (token.startsWith("v1.")) {
+      const unverified = parseStatelessSessionPayload(token);
+      if (!unverified) {
+        return res.status(401).json({ error: "Session expired due to inactivity. Please sign in again." });
+      }
+      const matchedUser = state.users.find((u) => u.id === unverified.uid && u.active);
+      const envPasscode = (process.env.ADMIN_BOOTSTRAP_PASSCODE || "").trim();
+      let secret = "";
+      let resolvedUser = null;
+      if (matchedUser) {
+        secret = getSigningSecret(matchedUser.passwordHash);
+        resolvedUser = sanitizeUser(matchedUser);
+      } else if (unverified.uid === "usr-env-admin" && envPasscode) {
+        secret = getSigningSecret("");
+        resolvedUser = {
+          id: "usr-env-admin",
+          name: unverified.name || "Super Administrator",
+          email: unverified.email || "admin@mrcint.com",
+          role: "SUPER_ADMIN",
+          active: true,
+          createdAt: new Date(unverified.iat).toISOString(),
+          updatedAt: new Date(unverified.iat).toISOString(),
+          lastLoginAt: new Date(unverified.iat).toISOString()
+        };
+      }
+      const verified = resolvedUser && secret ? verifyStatelessSessionToken(token, secret, nowMs) : null;
+      if (!verified || !resolvedUser) {
+        return res.status(401).json({ error: "Session expired due to inactivity. Please sign in again." });
+      }
+      const session2 = state.sessions.find((s) => s.tokenHash === tokenHash);
+      if (!isServerlessRuntime && (!session2 || isSessionExpired(session2, nowMs))) {
+        return res.status(401).json({ error: "Session expired due to inactivity. Please sign in again." });
+      }
+      if (allowedRoles && !allowedRoles.includes(resolvedUser.role)) {
+        return res.status(403).json({ error: "You do not have permission to perform this action." });
+      }
+      let nextExpiresAt2 = new Date(verified.exp).toISOString();
+      if (session2 && shouldTouchSession(session2, nowMs)) {
+        try {
+          nextExpiresAt2 = await store.mutate((draft) => {
+            const targetIdx = draft.sessions.findIndex((s) => s.tokenHash === tokenHash);
+            if (targetIdx === -1) return new Date(verified.exp).toISOString();
+            const touched = touchSessionRecord(draft.sessions[targetIdx], nowMs);
+            draft.sessions[targetIdx] = touched;
+            return touched.expiresAt;
+          });
+        } catch {
+          nextExpiresAt2 = new Date(verified.exp).toISOString();
+        }
+      }
+      req.adminUser = resolvedUser;
+      req.sessionTokenHash = tokenHash;
+      req.sessionExpiresAt = nextExpiresAt2;
+      return next();
+    }
+    const session = state.sessions.find((s) => s.tokenHash === tokenHash);
+    if (!session || isSessionExpired(session, nowMs)) {
+      if (session) {
+        await store.mutate((draft) => {
+          draft.sessions = draft.sessions.filter((s) => !isSessionExpired(s, nowMs));
+        }).catch(() => {
+        });
+      }
+      return res.status(401).json({ error: "Session expired due to inactivity. Please sign in again." });
+    }
+    const user = state.users.find((u) => u.id === session.userId && u.active);
+    if (!user) {
+      return res.status(401).json({ error: "Account unavailable. Please sign in again." });
+    }
+    if (allowedRoles && !allowedRoles.includes(user.role)) {
+      return res.status(403).json({ error: "You do not have permission to perform this action." });
+    }
+    let nextExpiresAt = session.expiresAt;
+    if (shouldTouchSession(session, nowMs)) {
+      try {
+        nextExpiresAt = await store.mutate((draft) => {
+          const targetIdx = draft.sessions.findIndex((s) => s.tokenHash === tokenHash);
+          if (targetIdx === -1) return createSessionExpiry(nowMs);
+          const touched = touchSessionRecord(draft.sessions[targetIdx], nowMs);
+          draft.sessions[targetIdx] = touched;
+          return touched.expiresAt;
+        });
+      } catch {
+        nextExpiresAt = createSessionExpiry(nowMs);
+      }
+    }
+    req.adminUser = sanitizeUser(user);
+    req.sessionTokenHash = tokenHash;
+    req.sessionExpiresAt = nextExpiresAt;
+    return next();
+  };
+}
+var CAN_VIEW_ADMIN = ["SUPER_ADMIN", "CONTENT_ADMIN", "SALES_USER", "READ_ONLY"];
+var CAN_EDIT_CONTENT = ["SUPER_ADMIN", "CONTENT_ADMIN"];
+var CAN_MANAGE_SALES = ["SUPER_ADMIN", "SALES_USER"];
+var ONLY_SUPER_ADMIN = ["SUPER_ADMIN"];
+var safeUrlSchema = z2.string().max(500).refine((v) => isSafeUrl(v), { message: "URL must use http, https, mailto, tel, or a relative path." });
+var ATTACHMENTS_DIR = path3.resolve(UPLOADS_DIR, "attachments");
+var setupSchema = z2.object({
+  name: z2.string().trim().min(2).max(100),
+  email: z2.string().trim().email().max(180),
+  password: z2.string().min(10, "Password must be at least 10 characters.").max(128)
+});
+var loginSchema = z2.object({
+  email: z2.string().trim().email().optional().default(""),
+  password: z2.string().min(1).max(200)
+});
+var ALLOWED_UPLOAD_MIMES = {
+  "image/jpeg": { ext: ".jpg", kind: "IMAGE", maxBytes: 8 * 1024 * 1024 },
+  "image/png": { ext: ".png", kind: "IMAGE", maxBytes: 8 * 1024 * 1024 },
+  "image/webp": { ext: ".webp", kind: "IMAGE", maxBytes: 8 * 1024 * 1024 },
+  "image/gif": { ext: ".gif", kind: "IMAGE", maxBytes: 6 * 1024 * 1024 },
+  "application/pdf": { ext: ".pdf", kind: "DOCUMENT", maxBytes: 12 * 1024 * 1024 },
+  "video/mp4": { ext: ".mp4", kind: "VIDEO", maxBytes: 16 * 1024 * 1024 },
+  "video/webm": { ext: ".webm", kind: "VIDEO", maxBytes: 16 * 1024 * 1024 }
+};
+function createApiApp(options = {}) {
+  const isServerless = Boolean(options.isServerless || process.env.VERCEL || process.env.VERCEL_ENV);
+  const app2 = express();
+  app2.disable("x-powered-by");
+  app2.set("trust proxy", 1);
+  app2.use(antiIndexMiddleware);
+  app2.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    next();
+  });
+  app2.use(botProtectionMiddleware);
+  app2.use((req, res, next) => {
+    const p = (req.path || "").toLowerCase();
+    if (DISCOVERY_PATHS.has(p)) {
+      res.setHeader("Cache-Control", "no-store");
+      if (p === "/sitemap.xml" && process.env.ALLOW_SITEMAP === "true") {
+        return next();
+      }
+      return res.status(410).type("text/plain").send("Not available.");
+    }
+    return next();
+  });
+  app2.use(express.json({ limit: "20mb" }));
+  const mediaRateLimit = rateLimit("media-assets", 120, 60 * 1e3);
+  const publicBurstLimit = rateLimit("public-burst", 25, 5 * 1e3);
+  const publicReadLimit = rateLimit("public-read", 90, 60 * 1e3);
+  const publicSearchLimit = rateLimit("public-search", 45, 60 * 1e3);
+  if (options.mountExtraRoutes) {
+    options.mountExtraRoutes(app2);
+  }
+  const _unusedMediaRateLimit = mediaRateLimit;
+  void _unusedMediaRateLimit;
+  void isServerless;
+  app2.use("/api/public", publicApiHeadersMiddleware, publicBurstLimit, publicReadLimit);
+  app2.get("/api/public/products", publicSearchLimit);
+  app2.get("/api/health", (_req, res) => {
+    const emailSettings = resolveRuntimeEmailSettings(store.getState().emailSettings);
+    const provider = resolveActiveProvider(emailSettings.provider);
+    const smtp = resolveSmtpConfig();
+    const neonConfigured = isNeonConfigured();
+    return res.json({
+      ok: true,
+      authAvailable: true,
+      storageMode: neonConfigured ? "neon" : "local",
+      neonConfigured,
+      smtpConfigured: Boolean(smtp && (!smtp.isGmail || smtp.user && smtp.pass)),
+      emailProviderActive: provider.provider !== "none"
+    });
+  });
+  function buildPublicBootstrap(includeDrafts) {
+    const state = store.getState();
+    const relevantProducts = includeDrafts ? state.products : state.products.filter((p) => p.status === "PUBLISHED");
+    const categories = state.categories.filter((c) => includeDrafts || c.status === "PUBLISHED").sort((a, b) => a.displayOrder - b.displayOrder).map((cat) => ({
+      ...cat,
+      productCount: relevantProducts.filter((p) => p.categoryId === cat.id).length
+    }));
+    const services = state.services.filter((s) => includeDrafts || s.status === "PUBLISHED").sort((a, b) => a.displayOrder - b.displayOrder);
+    const banners = state.banners.filter((b) => includeDrafts || b.status === "PUBLISHED").sort((a, b) => a.displayOrder - b.displayOrder);
+    const navigation = state.navigation.filter((n) => includeDrafts || n.visible).sort((a, b) => a.displayOrder - b.displayOrder);
+    const pagesMap = {};
+    for (const page of state.pages.filter((p) => includeDrafts || p.status === "PUBLISHED")) {
+      const { revisions: _rev, ...rest } = page;
+      pagesMap[page.slug] = {
+        ...rest,
+        sections: [...rest.sections].filter((s) => includeDrafts || s.visible).sort((a, b) => a.displayOrder - b.displayOrder)
+      };
+    }
+    const theme = {
+      ...state.theme,
+      logoImageUrl: state.theme.logoImageUrl || DEFAULT_LOGO_URL,
+      colorMode: state.theme.colorMode || "light"
+    };
+    const settings = {
       ...state.settings,
       footerCreditText: state.settings.footerCreditText ?? DEFAULT_FOOTER_CREDIT,
       partnersEyebrow: state.settings.partnersEyebrow ?? DEFAULT_PARTNERS_COPY.eyebrow,
@@ -3700,284 +4617,1873 @@ function buildPublicBootstrap() {
       whyChooseUsHeadline: state.settings.whyChooseUsHeadline ?? DEFAULT_WHY_CHOOSE_COPY.headline,
       whyChooseUsDescription: state.settings.whyChooseUsDescription ?? DEFAULT_WHY_CHOOSE_COPY.description,
       quickConnect: resolveQuickConnect(state.settings.quickConnect)
-    },
-    theme: {
-      ...state.theme,
-      logoImageUrl: state.theme.logoImageUrl || DEFAULT_LOGO_URL,
-      colorMode: state.theme.colorMode || "light"
-    },
-    navigation,
-    banners,
-    bannerConfig: state.bannerConfig,
-    categories,
-    services,
-    pages: pagesMap
-  };
-}
-var app = express();
-app.disable("x-powered-by");
-app.set("trust proxy", 1);
-app.use(express.json({ limit: "16mb" }));
-app.use(antiIndexMiddleware);
-app.use(botProtectionMiddleware);
-app.use("/api/public", publicApiHeadersMiddleware);
-var publicSearchLimit = createBoundedRateLimiter({
-  keyPrefix: "vercel-pub-search",
-  maxRequests: 90,
-  windowMs: 60 * 1e3
-});
-var rfqLimit = createBoundedRateLimiter({
-  keyPrefix: "vercel-rfq",
-  maxRequests: 15,
-  windowMs: 10 * 60 * 1e3
-});
-var enquiryLimit = createBoundedRateLimiter({
-  keyPrefix: "vercel-enq",
-  maxRequests: 20,
-  windowMs: 10 * 60 * 1e3
-});
-app.get("/api/health", (_req, res) => {
-  const emailSettings = resolveRuntimeEmailSettings(store.getState().emailSettings);
-  const provider = resolveActiveProvider(emailSettings.provider);
-  const smtp = resolveSmtpConfig();
-  return res.json({
-    ok: true,
-    neonConfigured: isNeonConfigured(),
-    smtpConfigured: Boolean(smtp && (!smtp.isGmail || smtp.user && smtp.pass)),
-    emailProviderActive: provider.provider !== "none"
+    };
+    return {
+      settings,
+      theme,
+      navigation,
+      banners,
+      bannerConfig: state.bannerConfig,
+      categories,
+      services,
+      pages: pagesMap
+    };
+  }
+  app2.get("/api/public/bootstrap", (_req, res) => {
+    return res.json(buildPublicBootstrap(false));
   });
-});
-app.get("/api/public/bootstrap", (_req, res) => {
-  return res.json(buildPublicBootstrap());
-});
-app.get("/api/public/categories", (_req, res) => {
-  const state = store.getState();
-  const publishedProducts = state.products.filter((p) => p.status === "PUBLISHED");
-  const categories = state.categories.filter((c) => c.status === "PUBLISHED").sort((a, b) => a.displayOrder - b.displayOrder).map((cat) => ({
-    ...cat,
-    productCount: publishedProducts.filter((p) => p.categoryId === cat.id).length
-  }));
-  return res.json({ categories });
-});
-app.get("/api/public/products", publicSearchLimit, (req, res) => {
-  const state = store.getState();
-  const search = String(req.query.q || "").trim().toLowerCase();
-  const categorySlug = String(req.query.category || "").trim().toLowerCase();
-  const sort = String(req.query.sort || "order");
-  const featured = req.query.featured === "true";
-  const catById = new Map(state.categories.filter((c) => c.status === "PUBLISHED").map((c) => [c.id, c]));
-  let list = state.products.filter((p) => p.status === "PUBLISHED" && catById.has(p.categoryId));
-  if (categorySlug && categorySlug !== "all") {
-    const matchedCat = Array.from(catById.values()).find((c) => c.slug.toLowerCase() === categorySlug);
-    list = matchedCat ? list.filter((p) => p.categoryId === matchedCat.id) : [];
-  }
-  if (featured) {
-    list = list.filter((p) => p.featured);
-  }
-  if (search) {
-    list = list.filter((p) => {
-      const catName = catById.get(p.categoryId)?.name || "";
-      const haystack = [
-        p.name,
-        p.shortName || "",
-        ...p.acronyms || [],
-        p.manufacturer || "",
-        p.modelNumber || "",
-        p.sku || "",
-        p.shortDescription,
-        catName,
-        ...p.variants.flatMap((v) => [v.label, v.modelNumber || "", v.sku || ""])
-      ].join(" ").toLowerCase();
-      return haystack.includes(search);
-    });
-  }
-  if (sort === "name_asc") {
-    list = [...list].sort((a, b) => a.name.localeCompare(b.name));
-  } else if (sort === "name_desc") {
-    list = [...list].sort((a, b) => b.name.localeCompare(a.name));
-  } else {
-    list = [...list].sort((a, b) => {
-      const ca = catById.get(a.categoryId)?.displayOrder ?? 99;
-      const cb = catById.get(b.categoryId)?.displayOrder ?? 99;
-      if (ca !== cb) return ca - cb;
-      return a.displayOrder - b.displayOrder;
-    });
-  }
-  const enriched = list.map((p) => ({
-    ...p,
-    categoryName: catById.get(p.categoryId)?.name || "",
-    categorySlug: catById.get(p.categoryId)?.slug || ""
-  }));
-  return res.json({ products: enriched, total: enriched.length });
-});
-app.get("/api/public/products/:slug", (req, res) => {
-  const state = store.getState();
-  const product = state.products.find((p) => p.slug === req.params.slug && p.status === "PUBLISHED");
-  if (!product) {
-    return res.status(404).json({ error: "Product not found." });
-  }
-  const category = state.categories.find((c) => c.id === product.categoryId && c.status === "PUBLISHED");
-  if (!category) {
-    return res.status(404).json({ error: "Product category unavailable." });
-  }
-  const relatedProducts = state.products.filter((p) => p.status === "PUBLISHED" && product.relatedProductIds.includes(p.id) && p.id !== product.id).slice(0, 4).map((rp) => ({
-    ...rp,
-    categoryName: state.categories.find((c) => c.id === rp.categoryId)?.name || "",
-    categorySlug: state.categories.find((c) => c.id === rp.categoryId)?.slug || ""
-  }));
-  return res.json({
-    product: {
-      ...product,
-      categoryName: category.name,
-      categorySlug: category.slug
-    },
-    relatedProducts
+  app2.get("/api/admin/preview/bootstrap", requireAuth(CAN_VIEW_ADMIN), (_req, res) => {
+    return res.json({ ...buildPublicBootstrap(true), isPreview: true });
   });
-});
-app.get("/api/public/services", (_req, res) => {
-  const services = store.getState().services.filter((s) => s.status === "PUBLISHED").sort((a, b) => a.displayOrder - b.displayOrder);
-  return res.json({ services });
-});
-app.get("/api/public/services/:slug", (req, res) => {
-  const service = store.getState().services.find((s) => s.slug === req.params.slug && s.status === "PUBLISHED");
-  if (!service) return res.status(404).json({ error: "Service not found." });
-  return res.json({ service });
-});
-app.post("/api/public/rfq", rfqLimit, async (req, res) => {
-  const parsed = rfqSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({
-      error: parsed.error.issues[0]?.message || "Please check your quotation details.",
-      issues: parsed.error.issues
-    });
-  }
-  const input = parsed.data;
-  if (isSpamSubmission(input)) {
-    return res.status(400).json({ error: "Unable to verify submission. Please reload the page and try again." });
-  }
-  let writtenPaths = [];
-  try {
-    const attachmentResult = saveIncomingAttachments(input.attachments, ATTACHMENTS_DIR);
-    writtenPaths = attachmentResult.writtenPaths;
-    const emailSettings = resolveRuntimeEmailSettings(store.getState().emailSettings);
-    const outcome = await processRfqSubmission({
-      input: {
-        fullName: input.fullName,
-        companyName: input.companyName,
-        email: input.email,
-        phone: input.phone,
-        country: input.country,
-        additionalRequirements: input.additionalRequirements,
-        idempotencyKey: input.idempotencyKey,
-        items: input.items
+  app2.get("/api/public/categories", (_req, res) => {
+    const state = store.getState();
+    const publishedProducts = state.products.filter((p) => p.status === "PUBLISHED");
+    const categories = state.categories.filter((c) => c.status === "PUBLISHED").sort((a, b) => a.displayOrder - b.displayOrder).map((cat) => ({
+      ...cat,
+      productCount: publishedProducts.filter((p) => p.categoryId === cat.id).length
+    }));
+    return res.json({ categories });
+  });
+  app2.get("/api/public/products", (req, res) => {
+    const state = store.getState();
+    const search = String(req.query.q || "").trim().toLowerCase();
+    const categorySlug = String(req.query.category || "").trim().toLowerCase();
+    const sort = String(req.query.sort || "order");
+    const featured = req.query.featured === "true";
+    const catById = new Map(state.categories.filter((c) => c.status === "PUBLISHED").map((c) => [c.id, c]));
+    let list = state.products.filter((p) => p.status === "PUBLISHED" && catById.has(p.categoryId));
+    if (categorySlug && categorySlug !== "all") {
+      const matchedCat = Array.from(catById.values()).find((c) => c.slug.toLowerCase() === categorySlug);
+      if (matchedCat) {
+        list = list.filter((p) => p.categoryId === matchedCat.id);
+      } else {
+        list = [];
+      }
+    }
+    if (featured) {
+      list = list.filter((p) => p.featured);
+    }
+    if (search) {
+      list = list.filter((p) => {
+        const catName = catById.get(p.categoryId)?.name || "";
+        const haystack = [
+          p.name,
+          p.shortName || "",
+          ...p.acronyms || [],
+          p.manufacturer || "",
+          p.modelNumber || "",
+          p.sku || "",
+          p.shortDescription,
+          catName,
+          ...p.variants.flatMap((v) => [v.label, v.modelNumber || "", v.sku || ""])
+        ].join(" ").toLowerCase();
+        return haystack.includes(search);
+      });
+    }
+    if (sort === "name_asc") {
+      list = [...list].sort((a, b) => a.name.localeCompare(b.name));
+    } else if (sort === "name_desc") {
+      list = [...list].sort((a, b) => b.name.localeCompare(a.name));
+    } else {
+      list = [...list].sort((a, b) => {
+        const ca = catById.get(a.categoryId)?.displayOrder ?? 99;
+        const cb = catById.get(b.categoryId)?.displayOrder ?? 99;
+        if (ca !== cb) return ca - cb;
+        return a.displayOrder - b.displayOrder;
+      });
+    }
+    const enriched = list.map((p) => ({
+      ...p,
+      categoryName: catById.get(p.categoryId)?.name || "",
+      categorySlug: catById.get(p.categoryId)?.slug || ""
+    }));
+    return res.json({ products: enriched, total: enriched.length });
+  });
+  app2.get("/api/public/products/:slug", (req, res) => {
+    const state = store.getState();
+    const product = state.products.find((p) => p.slug === req.params.slug && p.status === "PUBLISHED");
+    if (!product) {
+      return res.status(404).json({ error: "Product not found." });
+    }
+    const category = state.categories.find((c) => c.id === product.categoryId && c.status === "PUBLISHED");
+    if (!category) {
+      return res.status(404).json({ error: "Product category unavailable." });
+    }
+    const relatedProducts = state.products.filter((p) => p.status === "PUBLISHED" && product.relatedProductIds.includes(p.id) && p.id !== product.id).slice(0, 4).map((rp) => ({
+      ...rp,
+      categoryName: state.categories.find((c) => c.id === rp.categoryId)?.name || "",
+      categorySlug: state.categories.find((c) => c.id === rp.categoryId)?.slug || ""
+    }));
+    return res.json({
+      product: {
+        ...product,
+        categoryName: category.name,
+        categorySlug: category.slug
       },
-      attachments: attachmentResult.saved,
-      emailAttachments: attachmentResult.emailAttachments,
-      emailSettings
+      relatedProducts
     });
-    if (outcome.duplicate) {
-      cleanupAttachmentFiles(writtenPaths, ATTACHMENTS_DIR);
-      return res.status(200).json({
+  });
+  app2.get("/api/public/services", (_req, res) => {
+    const services = store.getState().services.filter((s) => s.status === "PUBLISHED").sort((a, b) => a.displayOrder - b.displayOrder);
+    return res.json({ services });
+  });
+  app2.get("/api/public/services/:slug", (req, res) => {
+    const service = store.getState().services.find((s) => s.slug === req.params.slug && s.status === "PUBLISHED");
+    if (!service) return res.status(404).json({ error: "Service not found." });
+    return res.json({ service });
+  });
+  app2.post("/api/public/rfq", rateLimit("rfq", 15, 10 * 60 * 1e3), async (req, res) => {
+    const parsed = rfqSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || "Please check your quotation details.",
+        issues: parsed.error.issues
+      });
+    }
+    const input = parsed.data;
+    if (isSpamSubmission(input)) {
+      return res.status(400).json({ error: "Unable to verify submission. Please reload the page and try again." });
+    }
+    let writtenPaths = [];
+    try {
+      const attachmentResult = saveIncomingAttachments(input.attachments, ATTACHMENTS_DIR);
+      writtenPaths = attachmentResult.writtenPaths;
+      const emailSettings = resolveRuntimeEmailSettings(store.getState().emailSettings);
+      const outcome = await processRfqSubmission({
+        input: {
+          fullName: input.fullName,
+          companyName: input.companyName,
+          email: input.email,
+          phone: input.phone,
+          country: input.country,
+          additionalRequirements: input.additionalRequirements,
+          idempotencyKey: input.idempotencyKey,
+          items: input.items
+        },
+        attachments: attachmentResult.saved,
+        emailAttachments: attachmentResult.emailAttachments,
+        emailSettings
+      });
+      if (outcome.duplicate) {
+        cleanupAttachmentFiles(writtenPaths, ATTACHMENTS_DIR);
+        return res.status(200).json({
+          referenceNumber: outcome.quotation.referenceNumber,
+          quotation: outcome.quotation,
+          emailStatus: outcome.emailStatus,
+          ackEmailStatus: outcome.ackEmailStatus,
+          duplicate: true
+        });
+      }
+      return res.status(201).json({
         referenceNumber: outcome.quotation.referenceNumber,
         quotation: outcome.quotation,
         emailStatus: outcome.emailStatus,
-        ackEmailStatus: outcome.ackEmailStatus,
-        duplicate: true
+        ackEmailStatus: outcome.ackEmailStatus
+      });
+    } catch (err) {
+      cleanupAttachmentFiles(writtenPaths, ATTACHMENTS_DIR);
+      const message = redactErrorText(err);
+      const isClientError = message.includes("no longer available") || message.includes("attach up to") || message.includes("attachment") || message.includes("Attachment");
+      if (!isClientError) {
+        console.error("[api/public/rfq] Error:", message);
+      }
+      return res.status(isClientError ? 400 : 500).json({
+        error: isClientError ? message : "Unable to process quotation request. Please try again shortly."
       });
     }
-    return res.status(201).json({
-      referenceNumber: outcome.quotation.referenceNumber,
-      quotation: outcome.quotation,
-      emailStatus: outcome.emailStatus,
-      ackEmailStatus: outcome.ackEmailStatus
-    });
-  } catch (err) {
-    cleanupAttachmentFiles(writtenPaths, ATTACHMENTS_DIR);
-    const message = redactErrorText(err);
-    const isClientError = message.includes("no longer available") || message.includes("attach up to") || message.includes("attachment") || message.includes("Attachment");
-    if (!isClientError) {
-      console.error("[api/public/rfq] Error:", message);
+  });
+  app2.post("/api/public/enquiries", rateLimit("enq", 20, 10 * 60 * 1e3), async (req, res) => {
+    const parsed = enquirySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || "Please check your enquiry details.",
+        issues: parsed.error.issues
+      });
     }
-    return res.status(isClientError ? 400 : 500).json({
-      error: isClientError ? message : "Unable to process quotation request. Please try again shortly."
-    });
-  }
-});
-app.post("/api/public/enquiries", enquiryLimit, async (req, res) => {
-  const parsed = enquirySchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({
-      error: parsed.error.issues[0]?.message || "Please check your enquiry details.",
-      issues: parsed.error.issues
-    });
-  }
-  const input = parsed.data;
-  if (isSpamSubmission(input)) {
-    return res.status(400).json({ error: "Unable to verify submission. Please reload the page and try again." });
-  }
-  let writtenPaths = [];
-  try {
-    const attachmentResult = saveIncomingAttachments(input.attachments, ATTACHMENTS_DIR);
-    writtenPaths = attachmentResult.writtenPaths;
-    const emailSettings = resolveRuntimeEmailSettings(store.getState().emailSettings);
-    const outcome = await processEnquirySubmission({
-      input: {
-        enquiryType: input.enquiryType,
-        fullName: input.fullName,
-        companyName: input.companyName,
-        email: input.email,
-        phone: input.phone,
-        country: input.country,
-        categoryId: input.categoryId,
-        productId: input.productId,
-        serviceId: input.serviceId,
-        searchTerm: input.searchTerm,
-        message: input.message,
-        idempotencyKey: input.idempotencyKey
-      },
-      attachments: attachmentResult.saved,
-      emailAttachments: attachmentResult.emailAttachments,
-      emailSettings
-    });
-    if (outcome.duplicate) {
-      cleanupAttachmentFiles(writtenPaths, ATTACHMENTS_DIR);
-      return res.status(200).json({
+    const input = parsed.data;
+    if (isSpamSubmission(input)) {
+      return res.status(400).json({ error: "Unable to verify submission. Please reload the page and try again." });
+    }
+    let writtenPaths = [];
+    try {
+      const attachmentResult = saveIncomingAttachments(input.attachments, ATTACHMENTS_DIR);
+      writtenPaths = attachmentResult.writtenPaths;
+      const emailSettings = resolveRuntimeEmailSettings(store.getState().emailSettings);
+      const outcome = await processEnquirySubmission({
+        input: {
+          enquiryType: input.enquiryType,
+          fullName: input.fullName,
+          companyName: input.companyName,
+          email: input.email,
+          phone: input.phone,
+          country: input.country,
+          categoryId: input.categoryId,
+          productId: input.productId,
+          serviceId: input.serviceId,
+          searchTerm: input.searchTerm,
+          message: input.message,
+          idempotencyKey: input.idempotencyKey
+        },
+        attachments: attachmentResult.saved,
+        emailAttachments: attachmentResult.emailAttachments,
+        emailSettings
+      });
+      if (outcome.duplicate) {
+        cleanupAttachmentFiles(writtenPaths, ATTACHMENTS_DIR);
+        return res.status(200).json({
+          referenceNumber: outcome.enquiry.referenceNumber,
+          enquiry: outcome.enquiry,
+          emailStatus: outcome.emailStatus,
+          ackEmailStatus: outcome.ackEmailStatus,
+          duplicate: true
+        });
+      }
+      return res.status(201).json({
         referenceNumber: outcome.enquiry.referenceNumber,
         enquiry: outcome.enquiry,
         emailStatus: outcome.emailStatus,
-        ackEmailStatus: outcome.ackEmailStatus,
-        duplicate: true
+        ackEmailStatus: outcome.ackEmailStatus
+      });
+    } catch (err) {
+      cleanupAttachmentFiles(writtenPaths, ATTACHMENTS_DIR);
+      const message = redactErrorText(err);
+      const isClientError = message.includes("attach up to") || message.includes("attachment") || message.includes("Attachment");
+      if (!isClientError) {
+        console.error("[api/public/enquiries] Error:", message);
+      }
+      return res.status(isClientError ? 400 : 500).json({
+        error: isClientError ? message : "Unable to submit enquiry. Please try again shortly."
       });
     }
-    return res.status(201).json({
-      referenceNumber: outcome.enquiry.referenceNumber,
-      enquiry: outcome.enquiry,
-      emailStatus: outcome.emailStatus,
-      ackEmailStatus: outcome.ackEmailStatus
-    });
-  } catch (err) {
-    cleanupAttachmentFiles(writtenPaths, ATTACHMENTS_DIR);
-    const message = redactErrorText(err);
-    const isClientError = message.includes("attach up to") || message.includes("attachment") || message.includes("Attachment");
-    if (!isClientError) {
-      console.error("[api/public/enquiries] Error:", message);
-    }
-    return res.status(isClientError ? 400 : 500).json({
-      error: isClientError ? message : "Unable to submit enquiry. Please try again shortly."
-    });
-  }
-});
-app.use("/api", (_req, res) => {
-  return res.status(404).json({ error: "API endpoint not found." });
-});
-app.use((err, _req, res, _next) => {
-  const status = typeof err === "object" && err !== null && "status" in err && Number.isInteger(err.status) ? Number(err.status) : 500;
-  console.error("[api] Unhandled error:", redactErrorText(err));
-  if (res.headersSent) return;
-  return res.status(status >= 400 && status < 600 ? status : 500).json({
-    error: status === 413 ? "Request payload is too large." : status === 400 ? "Invalid request body." : "Server error. Please try again shortly."
   });
-});
+  app2.get("/api/auth/status", (_req, res) => {
+    const state = store.getState();
+    const hasEnvPasscode = Boolean(process.env.ADMIN_BOOTSTRAP_PASSCODE && process.env.ADMIN_BOOTSTRAP_PASSCODE.trim());
+    const hasUsers = state.users.length > 0;
+    return res.json({
+      needsSetup: !hasUsers && !hasEnvPasscode,
+      hasEnvPasscode
+    });
+  });
+  app2.post("/api/auth/setup", rateLimit("auth-setup", 10, 15 * 60 * 1e3), async (req, res) => {
+    const hasEnvPasscode = Boolean(process.env.ADMIN_BOOTSTRAP_PASSCODE && process.env.ADMIN_BOOTSTRAP_PASSCODE.trim());
+    if (hasEnvPasscode) {
+      return res.status(409).json({
+        error: "An administrator passcode is configured in server environment variables. Please sign in directly."
+      });
+    }
+    const parsed = setupSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid setup data." });
+    }
+    try {
+      const created = await store.mutate((draft) => {
+        if (draft.users.length > 0) {
+          throw new Error("ALREADY_CLAIMED");
+        }
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        const { hash, salt } = hashPassword(parsed.data.password);
+        const user = {
+          id: generateId("usr"),
+          name: parsed.data.name,
+          email: parsed.data.email.toLowerCase(),
+          role: "SUPER_ADMIN",
+          active: true,
+          passwordHash: hash,
+          passwordSalt: salt,
+          createdAt: now,
+          updatedAt: now,
+          lastLoginAt: now
+        };
+        draft.users.push(user);
+        const nowMs = Date.now();
+        const expiresAtMs = nowMs + SESSION_TTL_MS;
+        const token = issueSessionToken(user, nowMs, expiresAtMs);
+        const expiresAt = new Date(expiresAtMs).toISOString();
+        draft.sessions.push({
+          tokenHash: hashToken(token),
+          userId: user.id,
+          createdAt: now,
+          lastActivityAt: now,
+          expiresAt
+        });
+        store.appendAudit(draft, sanitizeUser(user), "SETUP", "USER", "Initial Super Admin account claimed.", user.id);
+        return { token, user: sanitizeUser(user), expiresAt, inactivityTimeoutMs: SESSION_TTL_MS };
+      });
+      return res.status(201).json(created);
+    } catch (err) {
+      if (err instanceof Error && err.message === "ALREADY_CLAIMED") {
+        return res.status(409).json({ error: "Administrator setup has already been completed. Please sign in." });
+      }
+      return res.status(500).json({ error: "Unable to complete administrator setup." });
+    }
+  });
+  app2.post("/api/auth/login", rateLimit("auth-login", 15, 10 * 60 * 1e3), async (req, res) => {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: "Please enter valid credentials." });
+    }
+    const { email, password } = parsed.data;
+    const envPasscode = (process.env.ADMIN_BOOTSTRAP_PASSCODE || "").trim();
+    if (envPasscode && password.length === envPasscode.length) {
+      const a = Buffer.from(password, "utf8");
+      const b = Buffer.from(envPasscode, "utf8");
+      if (crypto4.timingSafeEqual(a, b)) {
+        const result2 = await store.mutate((draft) => {
+          const nowMs = Date.now();
+          const now = new Date(nowMs).toISOString();
+          let user = draft.users.find((u) => u.role === "SUPER_ADMIN");
+          if (!user) {
+            const { hash, salt } = hashPassword(crypto4.randomBytes(24).toString("hex"));
+            user = {
+              id: "usr-env-admin",
+              name: "Super Administrator",
+              email: email.toLowerCase() || "admin@mrcint.com",
+              role: "SUPER_ADMIN",
+              active: true,
+              passwordHash: hash,
+              passwordSalt: salt,
+              createdAt: now,
+              updatedAt: now,
+              lastLoginAt: now
+            };
+            draft.users.push(user);
+          } else {
+            user.lastLoginAt = now;
+          }
+          const expiresAtMs = nowMs + SESSION_TTL_MS;
+          const token = issueSessionToken(user, nowMs, expiresAtMs);
+          const expiresAt = new Date(expiresAtMs).toISOString();
+          draft.sessions.push({
+            tokenHash: hashToken(token),
+            userId: user.id,
+            createdAt: now,
+            lastActivityAt: now,
+            expiresAt
+          });
+          store.appendAudit(draft, sanitizeUser(user), "LOGIN", "SESSION", "Administrator signed in.");
+          return { token, user: sanitizeUser(user), expiresAt, inactivityTimeoutMs: SESSION_TTL_MS };
+        });
+        return res.json(result2);
+      }
+    }
+    const state = store.getState();
+    const matched = state.users.find((u) => u.email.toLowerCase() === email.toLowerCase() && u.active);
+    if (!matched || !verifyPassword(password, matched.passwordHash, matched.passwordSalt)) {
+      return res.status(401).json({ error: "Invalid email or password." });
+    }
+    const result = await store.mutate((draft) => {
+      const nowMs = Date.now();
+      const now = new Date(nowMs).toISOString();
+      const user = draft.users.find((u) => u.id === matched.id);
+      if (!user) throw new Error("User not found");
+      user.lastLoginAt = now;
+      draft.sessions = draft.sessions.filter((s) => !isSessionExpired(s, nowMs));
+      const expiresAtMs = nowMs + SESSION_TTL_MS;
+      const token = issueSessionToken(user, nowMs, expiresAtMs);
+      const expiresAt = new Date(expiresAtMs).toISOString();
+      draft.sessions.push({
+        tokenHash: hashToken(token),
+        userId: user.id,
+        createdAt: now,
+        lastActivityAt: now,
+        expiresAt
+      });
+      store.appendAudit(draft, sanitizeUser(user), "LOGIN", "SESSION", "User signed in to CMS.");
+      return { token, user: sanitizeUser(user), expiresAt, inactivityTimeoutMs: SESSION_TTL_MS };
+    });
+    return res.json(result);
+  });
+  app2.post("/api/auth/logout", requireAuth(CAN_VIEW_ADMIN), async (req, res) => {
+    await store.mutate((draft) => {
+      draft.sessions = draft.sessions.filter((s) => s.tokenHash !== req.sessionTokenHash);
+      if (req.adminUser) {
+        store.appendAudit(draft, req.adminUser, "LOGOUT", "SESSION", "User signed out of CMS.");
+      }
+    });
+    return res.json({ ok: true });
+  });
+  app2.get("/api/auth/me", requireAuth(CAN_VIEW_ADMIN), (req, res) => {
+    return res.json({
+      user: req.adminUser,
+      expiresAt: req.sessionExpiresAt,
+      inactivityTimeoutMs: SESSION_TTL_MS
+    });
+  });
+  app2.get("/api/admin/dashboard", requireAuth(CAN_VIEW_ADMIN), async (_req, res) => {
+    const state = store.getState();
+    let enquiries = state.enquiries;
+    let quotations = state.quotations;
+    if (isNeonConfigured()) {
+      try {
+        [enquiries, quotations] = await Promise.all([
+          listEnquiriesFromNeon(),
+          listQuotationsFromNeon()
+        ]);
+      } catch (err) {
+        const hint = describeDbErrorHint(err);
+        console.error("[api/admin/dashboard] Neon read failed:", err instanceof Error ? err.message : err);
+        return res.status(500).json({ error: `Unable to load dashboard metrics from the database. ${hint}` });
+      }
+    }
+    const totalProducts = state.products.length;
+    const publishedProducts = state.products.filter((p) => p.status === "PUBLISHED").length;
+    const totalCategories = state.categories.length;
+    const totalServices = state.services.length;
+    const totalEnquiries = enquiries.length;
+    const newEnquiries = enquiries.filter((e) => e.status === "NEW").length;
+    const pendingQuotations = quotations.filter(
+      (q) => q.status === "NEW" || q.status === "UNDER_REVIEW" || q.status === "QUOTED"
+    ).length;
+    const closedQuotations = quotations.filter((q) => q.status === "CLOSED" || q.status === "ACCEPTED").length;
+    const productCounts = /* @__PURE__ */ new Map();
+    for (const q of quotations) {
+      for (const item of q.items) {
+        const cur = productCounts.get(item.productName) || { name: item.productName, count: 0 };
+        cur.count += item.quantity;
+        productCounts.set(item.productName, cur);
+      }
+    }
+    for (const e of enquiries) {
+      if (e.productName) {
+        const cur = productCounts.get(e.productName) || { name: e.productName, count: 0 };
+        cur.count += 1;
+        productCounts.set(e.productName, cur);
+      }
+    }
+    const serviceCounts = /* @__PURE__ */ new Map();
+    for (const e of enquiries) {
+      if (e.serviceName) {
+        const cur = serviceCounts.get(e.serviceName) || { name: e.serviceName, count: 0 };
+        cur.count += 1;
+        serviceCounts.set(e.serviceName, cur);
+      }
+    }
+    const trendDays = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      const d = /* @__PURE__ */ new Date();
+      d.setDate(d.getDate() - i);
+      const dayKey = d.toISOString().slice(0, 10);
+      const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      trendDays.push({
+        date: label,
+        enquiries: enquiries.filter((e) => e.createdAt.slice(0, 10) === dayKey).length,
+        quotations: quotations.filter((q) => q.createdAt.slice(0, 10) === dayKey).length
+      });
+    }
+    const recentSubmissions = [
+      ...quotations.slice(0, 6).map((q) => ({
+        id: q.id,
+        type: "QUOTATION",
+        referenceNumber: q.referenceNumber,
+        customerName: q.fullName,
+        companyName: q.companyName || "",
+        status: q.status,
+        summary: `${q.items.length} item${q.items.length === 1 ? "" : "s"} requested`,
+        createdAt: q.createdAt
+      })),
+      ...enquiries.slice(0, 6).map((e) => ({
+        id: e.id,
+        type: "ENQUIRY",
+        referenceNumber: e.referenceNumber,
+        customerName: e.fullName,
+        companyName: e.companyName || "",
+        status: e.status,
+        summary: e.serviceName || e.productName || `${e.enquiryType} enquiry`,
+        createdAt: e.createdAt
+      }))
+    ].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8);
+    return res.json({
+      metrics: {
+        totalProducts,
+        publishedProducts,
+        totalCategories,
+        totalServices,
+        totalEnquiries,
+        newEnquiries,
+        pendingQuotations,
+        closedQuotations
+      },
+      trends: trendDays,
+      topProducts: Array.from(productCounts.values()).sort((a, b) => b.count - a.count).slice(0, 5),
+      topServices: Array.from(serviceCounts.values()).sort((a, b) => b.count - a.count).slice(0, 5),
+      recentSubmissions
+    });
+  });
+  app2.get("/api/admin/categories", requireAuth(CAN_VIEW_ADMIN), (_req, res) => {
+    const state = store.getState();
+    const list = [...state.categories].sort((a, b) => a.displayOrder - b.displayOrder).map((c) => ({
+      ...c,
+      productCount: state.products.filter((p) => p.categoryId === c.id).length
+    }));
+    return res.json({ categories: list });
+  });
+  app2.post("/api/admin/categories", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const schema = z2.object({
+      name: z2.string().trim().min(2).max(100),
+      slug: z2.string().trim().optional(),
+      shortDescription: z2.string().trim().max(500).default(""),
+      imageUrl: safeUrlSchema.default(""),
+      displayOrder: z2.number().int().min(0).default(1),
+      status: z2.enum(["PUBLISHED", "DRAFT", "ARCHIVED"]).default("PUBLISHED"),
+      seoTitle: z2.string().trim().max(160).optional(),
+      seoDescription: z2.string().trim().max(320).optional()
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid category." });
+    const created = await store.mutate((draft) => {
+      const slug = slugify(parsed.data.slug || parsed.data.name);
+      if (!slug) throw new Error("Invalid category slug.");
+      const exists = draft.categories.some((c) => c.slug === slug);
+      const finalSlug = exists ? `${slug}-${Date.now().toString().slice(-4)}` : slug;
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const category = {
+        id: generateId("cat"),
+        slug: finalSlug,
+        name: parsed.data.name,
+        shortDescription: parsed.data.shortDescription,
+        imageUrl: parsed.data.imageUrl,
+        displayOrder: parsed.data.displayOrder,
+        status: parsed.data.status,
+        seoTitle: parsed.data.seoTitle,
+        seoDescription: parsed.data.seoDescription,
+        createdAt: now,
+        updatedAt: now
+      };
+      draft.categories.push(category);
+      store.appendAudit(draft, req.adminUser, "CREATE", "CATEGORY", `Created category "${category.name}".`, category.id);
+      return category;
+    });
+    return res.status(201).json({ category: created });
+  });
+  app2.put("/api/admin/categories/:id", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const schema = z2.object({
+      name: z2.string().trim().min(2).max(100),
+      slug: z2.string().trim().optional(),
+      shortDescription: z2.string().trim().max(500).default(""),
+      imageUrl: safeUrlSchema.default(""),
+      displayOrder: z2.number().int().min(0).default(1),
+      status: z2.enum(["PUBLISHED", "DRAFT", "ARCHIVED"]).default("PUBLISHED"),
+      seoTitle: z2.string().trim().max(160).optional(),
+      seoDescription: z2.string().trim().max(320).optional()
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid category." });
+    try {
+      const updated = await store.mutate((draft) => {
+        const cat = draft.categories.find((c) => c.id === req.params.id);
+        if (!cat) throw new Error("NOT_FOUND");
+        cat.name = parsed.data.name;
+        if (parsed.data.slug) cat.slug = slugify(parsed.data.slug) || cat.slug;
+        cat.shortDescription = parsed.data.shortDescription;
+        cat.imageUrl = parsed.data.imageUrl;
+        cat.displayOrder = parsed.data.displayOrder;
+        cat.status = parsed.data.status;
+        cat.seoTitle = parsed.data.seoTitle;
+        cat.seoDescription = parsed.data.seoDescription;
+        cat.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+        store.appendAudit(draft, req.adminUser, "UPDATE", "CATEGORY", `Updated category "${cat.name}".`, cat.id);
+        return cat;
+      });
+      return res.json({ category: updated });
+    } catch {
+      return res.status(404).json({ error: "Category not found." });
+    }
+  });
+  app2.delete("/api/admin/categories/:id", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    try {
+      await store.mutate((draft) => {
+        const hasProducts = draft.products.some((p) => p.categoryId === req.params.id && p.status !== "ARCHIVED");
+        if (hasProducts) {
+          throw new Error("HAS_PRODUCTS");
+        }
+        const idx = draft.categories.findIndex((c) => c.id === req.params.id);
+        if (idx === -1) throw new Error("NOT_FOUND");
+        const [removed] = draft.categories.splice(idx, 1);
+        store.appendAudit(draft, req.adminUser, "DELETE", "CATEGORY", `Deleted category "${removed.name}".`, removed.id);
+      });
+      return res.json({ ok: true });
+    } catch (err) {
+      if (err instanceof Error && err.message === "HAS_PRODUCTS") {
+        return res.status(409).json({ error: "Archive or reassign products in this category before deleting it." });
+      }
+      return res.status(404).json({ error: "Category not found." });
+    }
+  });
+  const productSchema = z2.object({
+    name: z2.string().trim().min(2).max(160),
+    slug: z2.string().trim().optional(),
+    categoryId: z2.string().trim().min(1),
+    shortName: z2.string().trim().max(40).optional().default(""),
+    acronyms: z2.array(z2.string().trim().max(40)).optional().default([]),
+    manufacturer: z2.string().trim().max(100).optional().default(""),
+    modelNumber: z2.string().trim().max(100).optional().default(""),
+    sku: z2.string().trim().max(100).optional().default(""),
+    shortDescription: z2.string().trim().max(500).default(""),
+    description: z2.string().trim().max(5e3).default(""),
+    applications: z2.array(z2.string().trim().max(200)).optional().default([]),
+    imageUrl: safeUrlSchema.default(""),
+    gallery: z2.array(safeUrlSchema).optional().default([]),
+    variants: z2.array(
+      z2.object({
+        id: z2.string().trim().min(1),
+        label: z2.string().trim().min(1).max(120),
+        modelNumber: z2.string().trim().max(100).optional(),
+        sku: z2.string().trim().max(100).optional()
+      })
+    ).optional().default([]),
+    specifications: z2.array(
+      z2.object({
+        id: z2.string().trim().min(1),
+        name: z2.string().trim().min(1).max(120),
+        value: z2.string().trim().min(1).max(240),
+        unit: z2.string().trim().max(40).optional(),
+        displayOrder: z2.number().int().min(0).default(0)
+      })
+    ).optional().default([]),
+    documents: z2.array(
+      z2.object({
+        id: z2.string().trim().min(1),
+        title: z2.string().trim().min(1).max(160),
+        url: safeUrlSchema,
+        fileType: z2.string().trim().max(20).default("PDF"),
+        fileSizeLabel: z2.string().trim().max(30).optional()
+      })
+    ).optional().default([]),
+    relatedProductIds: z2.array(z2.string().trim()).optional().default([]),
+    featured: z2.boolean().optional().default(false),
+    displayOrder: z2.number().int().min(0).default(1),
+    status: z2.enum(["PUBLISHED", "DRAFT", "ARCHIVED"]).default("DRAFT"),
+    seoTitle: z2.string().trim().max(160).optional(),
+    seoDescription: z2.string().trim().max(320).optional()
+  });
+  app2.get("/api/admin/products", requireAuth(CAN_VIEW_ADMIN), (_req, res) => {
+    const state = store.getState();
+    const list = [...state.products].sort((a, b) => a.displayOrder - b.displayOrder).map((p) => ({
+      ...p,
+      categoryName: state.categories.find((c) => c.id === p.categoryId)?.name || "Unassigned"
+    }));
+    return res.json({ products: list });
+  });
+  app2.post("/api/admin/products", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const parsed = productSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid product." });
+    try {
+      const created = await store.mutate((draft) => {
+        if (!draft.categories.some((c) => c.id === parsed.data.categoryId)) {
+          throw new Error("INVALID_CATEGORY");
+        }
+        const baseSlug = slugify(parsed.data.slug || parsed.data.name) || `product-${Date.now()}`;
+        const finalSlug = draft.products.some((p) => p.slug === baseSlug) ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        const product = {
+          id: generateId("prod"),
+          slug: finalSlug,
+          ...parsed.data,
+          createdAt: now,
+          updatedAt: now
+        };
+        draft.products.push(product);
+        store.appendAudit(draft, req.adminUser, "CREATE", "PRODUCT", `Created product "${product.name}".`, product.id);
+        return product;
+      });
+      return res.status(201).json({ product: created });
+    } catch {
+      return res.status(400).json({ error: "Selected category does not exist." });
+    }
+  });
+  app2.put("/api/admin/products/:id", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const parsed = productSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid product." });
+    try {
+      const updated = await store.mutate((draft) => {
+        const prod = draft.products.find((p) => p.id === req.params.id);
+        if (!prod) throw new Error("NOT_FOUND");
+        if (!draft.categories.some((c) => c.id === parsed.data.categoryId)) throw new Error("INVALID_CATEGORY");
+        const nextSlug = parsed.data.slug ? slugify(parsed.data.slug) || prod.slug : prod.slug;
+        Object.assign(prod, parsed.data, {
+          slug: nextSlug,
+          updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+        });
+        store.appendAudit(draft, req.adminUser, "UPDATE", "PRODUCT", `Updated product "${prod.name}".`, prod.id);
+        return prod;
+      });
+      return res.json({ product: updated });
+    } catch (err) {
+      if (err instanceof Error && err.message === "INVALID_CATEGORY") {
+        return res.status(400).json({ error: "Selected category does not exist." });
+      }
+      return res.status(404).json({ error: "Product not found." });
+    }
+  });
+  app2.post("/api/admin/products/:id/duplicate", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    try {
+      const dup = await store.mutate((draft) => {
+        const src = draft.products.find((p) => p.id === req.params.id);
+        if (!src) throw new Error("NOT_FOUND");
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        const copy = {
+          ...structuredClone(src),
+          id: generateId("prod"),
+          name: `${src.name} (Copy)`,
+          slug: `${src.slug}-copy-${Date.now().toString().slice(-4)}`,
+          status: "DRAFT",
+          createdAt: now,
+          updatedAt: now
+        };
+        draft.products.push(copy);
+        store.appendAudit(draft, req.adminUser, "DUPLICATE", "PRODUCT", `Duplicated product "${src.name}".`, copy.id);
+        return copy;
+      });
+      return res.status(201).json({ product: dup });
+    } catch {
+      return res.status(404).json({ error: "Product not found." });
+    }
+  });
+  const serviceSchema = z2.object({
+    numberLabel: z2.string().trim().max(10).default("01"),
+    title: z2.string().trim().min(2).max(160),
+    slug: z2.string().trim().optional(),
+    shortDescription: z2.string().trim().max(600).default(""),
+    detailedDescription: z2.string().trim().max(5e3).default(""),
+    highlights: z2.array(z2.string().trim().max(200)).optional().default([]),
+    imageUrl: safeUrlSchema.default(""),
+    iconName: z2.string().trim().max(50).default("Compass"),
+    ctaLabel: z2.string().trim().max(60).default("Enquire Now"),
+    displayOrder: z2.number().int().min(0).default(1),
+    status: z2.enum(["PUBLISHED", "DRAFT", "ARCHIVED"]).default("PUBLISHED"),
+    seoTitle: z2.string().trim().max(160).optional(),
+    seoDescription: z2.string().trim().max(320).optional()
+  });
+  app2.get("/api/admin/services", requireAuth(CAN_VIEW_ADMIN), (_req, res) => {
+    const services = [...store.getState().services].sort((a, b) => a.displayOrder - b.displayOrder);
+    return res.json({ services });
+  });
+  app2.post("/api/admin/services", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const parsed = serviceSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid service." });
+    const created = await store.mutate((draft) => {
+      const slug = slugify(parsed.data.slug || parsed.data.title) || `service-${Date.now()}`;
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const service = {
+        id: generateId("srv"),
+        slug: draft.services.some((s) => s.slug === slug) ? `${slug}-${Date.now().toString().slice(-4)}` : slug,
+        ...parsed.data,
+        createdAt: now,
+        updatedAt: now
+      };
+      draft.services.push(service);
+      store.appendAudit(draft, req.adminUser, "CREATE", "SERVICE", `Created service "${service.title}".`, service.id);
+      return service;
+    });
+    return res.status(201).json({ service: created });
+  });
+  app2.put("/api/admin/services/:id", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const parsed = serviceSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid service." });
+    try {
+      const updated = await store.mutate((draft) => {
+        const srv = draft.services.find((s) => s.id === req.params.id);
+        if (!srv) throw new Error("NOT_FOUND");
+        Object.assign(srv, parsed.data, {
+          slug: parsed.data.slug ? slugify(parsed.data.slug) || srv.slug : srv.slug,
+          updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+        });
+        store.appendAudit(draft, req.adminUser, "UPDATE", "SERVICE", `Updated service "${srv.title}".`, srv.id);
+        return srv;
+      });
+      return res.json({ service: updated });
+    } catch {
+      return res.status(404).json({ error: "Service not found." });
+    }
+  });
+  const bannerSchema = z2.object({
+    label: z2.string().trim().max(80).default(""),
+    headline: z2.string().trim().min(2).max(160),
+    description: z2.string().trim().max(500).default(""),
+    mediaType: z2.enum(["IMAGE", "VIDEO"]).default("IMAGE"),
+    desktopImageUrl: safeUrlSchema.default(""),
+    mobileImageUrl: safeUrlSchema.optional().default(""),
+    videoUrl: safeUrlSchema.optional().default(""),
+    videoPosterUrl: safeUrlSchema.optional().default(""),
+    primaryCtaLabel: z2.string().trim().max(60).default("Explore Products"),
+    primaryCtaLink: safeUrlSchema.default("/products"),
+    secondaryCtaLabel: z2.string().trim().max(60).default("Request a Quote"),
+    secondaryCtaLink: safeUrlSchema.default("/request-quote"),
+    textAlignment: z2.enum(["left", "center"]).default("left"),
+    overlayOpacity: z2.number().min(0).max(0.95).default(0.75),
+    transitionDurationMs: z2.number().int().min(300).max(2e3).default(900),
+    animationStyle: z2.enum(["crossfade", "zoom", "slide"]).default("crossfade"),
+    displayOrder: z2.number().int().min(0).default(1),
+    status: z2.enum(["PUBLISHED", "DRAFT", "ARCHIVED"]).default("PUBLISHED")
+  });
+  app2.get("/api/admin/banners", requireAuth(CAN_VIEW_ADMIN), (_req, res) => {
+    const state = store.getState();
+    return res.json({
+      banners: [...state.banners].sort((a, b) => a.displayOrder - b.displayOrder),
+      config: state.bannerConfig
+    });
+  });
+  app2.post("/api/admin/banners", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const parsed = bannerSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid banner." });
+    const created = await store.mutate((draft) => {
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const banner = { id: generateId("banner"), ...parsed.data, createdAt: now, updatedAt: now };
+      draft.banners.push(banner);
+      store.appendAudit(draft, req.adminUser, "CREATE", "BANNER", `Created banner "${banner.headline}".`, banner.id);
+      return banner;
+    });
+    return res.status(201).json({ banner: created });
+  });
+  app2.put("/api/admin/banners/config", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const schema = z2.object({
+      autoplay: z2.boolean(),
+      intervalMs: z2.number().int().min(3e3).max(2e4),
+      pauseOnHover: z2.boolean()
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Invalid banner configuration." });
+    const config = await store.mutate((draft) => {
+      draft.bannerConfig = parsed.data;
+      store.appendAudit(draft, req.adminUser, "UPDATE", "BANNER_CONFIG", "Updated hero banner slider settings.");
+      return draft.bannerConfig;
+    });
+    return res.json({ config });
+  });
+  app2.put("/api/admin/banners/:id", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const parsed = bannerSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid banner." });
+    try {
+      const updated = await store.mutate((draft) => {
+        const b = draft.banners.find((x) => x.id === req.params.id);
+        if (!b) throw new Error("NOT_FOUND");
+        Object.assign(b, parsed.data, { updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
+        store.appendAudit(draft, req.adminUser, "UPDATE", "BANNER", `Updated banner "${b.headline}".`, b.id);
+        return b;
+      });
+      return res.json({ banner: updated });
+    } catch {
+      return res.status(404).json({ error: "Banner not found." });
+    }
+  });
+  app2.delete("/api/admin/banners/:id", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    await store.mutate((draft) => {
+      const idx = draft.banners.findIndex((b) => b.id === req.params.id);
+      if (idx !== -1) {
+        const [removed] = draft.banners.splice(idx, 1);
+        store.appendAudit(draft, req.adminUser, "DELETE", "BANNER", `Deleted banner "${removed.headline}".`, removed.id);
+      }
+    });
+    return res.json({ ok: true });
+  });
+  app2.get("/api/admin/pages", requireAuth(CAN_VIEW_ADMIN), (_req, res) => {
+    return res.json({ pages: store.getState().pages });
+  });
+  app2.put("/api/admin/pages/:id", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const schema = z2.object({
+      title: z2.string().trim().min(1).max(200),
+      seoTitle: z2.string().trim().max(200).default(""),
+      seoDescription: z2.string().trim().max(400).default(""),
+      status: z2.enum(["PUBLISHED", "DRAFT", "ARCHIVED"]).default("PUBLISHED"),
+      revisionNote: z2.string().trim().max(200).optional(),
+      sections: z2.array(
+        z2.object({
+          id: z2.string().trim().min(1),
+          key: z2.string().trim().min(1),
+          label: z2.string().trim().max(100).optional(),
+          title: z2.string().trim().max(200).default(""),
+          subtitle: z2.string().trim().max(400).optional(),
+          body: z2.string().trim().max(5e3).optional(),
+          secondaryBody: z2.string().trim().max(5e3).optional(),
+          imageUrl: safeUrlSchema.optional(),
+          ctaLabel: z2.string().trim().max(80).optional(),
+          ctaLink: safeUrlSchema.optional(),
+          secondaryCtaLabel: z2.string().trim().max(80).optional(),
+          secondaryCtaLink: safeUrlSchema.optional(),
+          visible: z2.boolean().default(true),
+          displayOrder: z2.number().int().min(0).default(1)
+        })
+      )
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid page data." });
+    try {
+      const updated = await store.mutate((draft) => {
+        const page = draft.pages.find((p) => p.id === req.params.id);
+        if (!page) throw new Error("NOT_FOUND");
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        page.revisions.unshift({
+          id: generateId("rev"),
+          pageId: page.id,
+          savedAt: now,
+          savedBy: req.adminUser.name,
+          note: parsed.data.revisionNote || "Updated page content",
+          snapshot: {
+            title: page.title,
+            seoTitle: page.seoTitle,
+            seoDescription: page.seoDescription,
+            status: page.status,
+            sections: structuredClone(page.sections)
+          }
+        });
+        if (page.revisions.length > 25) page.revisions = page.revisions.slice(0, 25);
+        page.title = parsed.data.title;
+        page.seoTitle = parsed.data.seoTitle;
+        page.seoDescription = parsed.data.seoDescription;
+        page.status = parsed.data.status;
+        page.sections = parsed.data.sections;
+        page.updatedAt = now;
+        store.appendAudit(draft, req.adminUser, "UPDATE", "PAGE", `Updated page "${page.name}".`, page.id);
+        return page;
+      });
+      return res.json({ page: updated });
+    } catch {
+      return res.status(404).json({ error: "Page not found." });
+    }
+  });
+  app2.post("/api/admin/pages/:id/restore/:revId", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    try {
+      const restored = await store.mutate((draft) => {
+        const page = draft.pages.find((p) => p.id === req.params.id);
+        if (!page) throw new Error("NOT_FOUND");
+        const rev = page.revisions.find((r) => r.id === req.params.revId);
+        if (!rev) throw new Error("REV_NOT_FOUND");
+        page.title = rev.snapshot.title;
+        page.seoTitle = rev.snapshot.seoTitle;
+        page.seoDescription = rev.snapshot.seoDescription;
+        page.status = rev.snapshot.status;
+        page.sections = structuredClone(rev.snapshot.sections);
+        page.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+        store.appendAudit(draft, req.adminUser, "RESTORE", "PAGE", `Restored revision on "${page.name}".`, page.id);
+        return page;
+      });
+      return res.json({ page: restored });
+    } catch {
+      return res.status(404).json({ error: "Revision not found." });
+    }
+  });
+  app2.get("/api/admin/enquiries", requireAuth(CAN_VIEW_ADMIN), async (req, res) => {
+    const type = String(req.query.type || "ALL");
+    const status = String(req.query.status || "ALL");
+    const search = String(req.query.q || "").trim();
+    if (isNeonConfigured()) {
+      try {
+        const list2 = await listEnquiriesFromNeon({ type, status, search });
+        return res.json({ enquiries: list2 });
+      } catch (err) {
+        const hint = describeDbErrorHint(err);
+        console.error("[api/admin/enquiries] Neon read failed:", err instanceof Error ? err.message : err);
+        return res.status(500).json({ error: `Unable to retrieve enquiries. ${hint}` });
+      }
+    }
+    const state = store.getState();
+    const q = search.toLowerCase();
+    let list = [...state.enquiries];
+    if (type !== "ALL") list = list.filter((e) => e.enquiryType === type);
+    if (status !== "ALL") list = list.filter((e) => e.status === status);
+    if (q) {
+      list = list.filter(
+        (e) => [e.referenceNumber, e.fullName, e.companyName || "", e.email, e.productName || "", e.serviceName || "", e.message].join(" ").toLowerCase().includes(q)
+      );
+    }
+    return res.json({ enquiries: list });
+  });
+  app2.get("/api/admin/enquiries/export.csv", requireAuth(["SUPER_ADMIN", "SALES_USER", "READ_ONLY"]), async (_req, res) => {
+    let list = store.getState().enquiries;
+    if (isNeonConfigured()) {
+      try {
+        list = await listEnquiriesFromNeon();
+      } catch (err) {
+        return res.status(500).json({ error: `Unable to export enquiries. ${describeDbErrorHint(err)}` });
+      }
+    }
+    const rows = [
+      ["Reference", "Type", "Status", "Full Name", "Company", "Email", "Phone", "Country", "Product", "Service", "Email Status", "Ack Status", "Submitted"],
+      ...list.map((e) => [
+        e.referenceNumber,
+        e.enquiryType,
+        e.status,
+        e.fullName,
+        e.companyName || "",
+        e.email,
+        e.phone || "",
+        e.country || "",
+        e.productName || "",
+        e.serviceName || "",
+        e.emailStatus,
+        e.ackEmailStatus || "",
+        e.createdAt
+      ])
+    ];
+    const csv = rows.map((r) => r.map(csvCell).join(",")).join("\n");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="mrc-enquiries.csv"');
+    return res.send(csv);
+  });
+  app2.put("/api/admin/enquiries/:id", requireAuth(CAN_MANAGE_SALES), async (req, res) => {
+    const schema = z2.object({
+      status: z2.enum(["NEW", "ASSIGNED", "IN_PROGRESS", "AWAITING_CUSTOMER", "RESOLVED", "CLOSED"]).optional(),
+      assignedUserId: z2.string().trim().optional(),
+      followUpDate: z2.string().trim().optional(),
+      noteText: z2.string().trim().max(2e3).optional()
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Invalid update payload." });
+    if (isNeonConfigured()) {
+      try {
+        const updated = await updateEnquiryInNeon(req.params.id, parsed.data, req.adminUser.name);
+        if (!updated) return res.status(404).json({ error: "Enquiry not found." });
+        await store.mutate((draft) => {
+          store.appendAudit(draft, req.adminUser, "UPDATE", "ENQUIRY", `Updated enquiry ${updated.referenceNumber}.`, updated.id);
+        }).catch(() => {
+        });
+        return res.json({ enquiry: updated });
+      } catch (err) {
+        const hint = describeDbErrorHint(err);
+        console.error("[api/admin/enquiries/:id] Neon update failed:", err instanceof Error ? err.message : err);
+        return res.status(500).json({ error: `Unable to update enquiry. ${hint}` });
+      }
+    }
+    try {
+      const updated = await store.mutate((draft) => {
+        const enq = draft.enquiries.find((e) => e.id === req.params.id);
+        if (!enq) throw new Error("NOT_FOUND");
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        if (parsed.data.status && parsed.data.status !== enq.status) {
+          enq.statusHistory.unshift({
+            id: generateId("sh"),
+            fromStatus: enq.status,
+            toStatus: parsed.data.status,
+            changedBy: req.adminUser.name,
+            changedAt: now
+          });
+          enq.status = parsed.data.status;
+        }
+        if (parsed.data.assignedUserId !== void 0) enq.assignedUserId = parsed.data.assignedUserId || void 0;
+        if (parsed.data.followUpDate !== void 0) enq.followUpDate = parsed.data.followUpDate || void 0;
+        if (parsed.data.noteText) {
+          enq.internalNotes.unshift({
+            id: generateId("note"),
+            authorName: req.adminUser.name,
+            text: parsed.data.noteText,
+            createdAt: now
+          });
+        }
+        enq.updatedAt = now;
+        store.appendAudit(draft, req.adminUser, "UPDATE", "ENQUIRY", `Updated enquiry ${enq.referenceNumber}.`, enq.id);
+        return enq;
+      });
+      return res.json({ enquiry: updated });
+    } catch {
+      return res.status(404).json({ error: "Enquiry not found." });
+    }
+  });
+  app2.get("/api/admin/quotations", requireAuth(CAN_VIEW_ADMIN), async (req, res) => {
+    const status = String(req.query.status || "ALL");
+    const search = String(req.query.q || "").trim();
+    if (isNeonConfigured()) {
+      try {
+        const list2 = await listQuotationsFromNeon({ status, search });
+        return res.json({ quotations: list2 });
+      } catch (err) {
+        const hint = describeDbErrorHint(err);
+        console.error("[api/admin/quotations] Neon read failed:", err instanceof Error ? err.message : err);
+        return res.status(500).json({ error: `Unable to retrieve quotations. ${hint}` });
+      }
+    }
+    const state = store.getState();
+    const qLower = search.toLowerCase();
+    let list = [...state.quotations];
+    if (status !== "ALL") list = list.filter((q) => q.status === status);
+    if (qLower) {
+      list = list.filter(
+        (q) => [
+          q.referenceNumber,
+          q.fullName,
+          q.companyName || "",
+          q.email,
+          ...q.items.map((i) => i.productName)
+        ].join(" ").toLowerCase().includes(qLower)
+      );
+    }
+    return res.json({ quotations: list });
+  });
+  app2.get("/api/admin/quotations/export.csv", requireAuth(["SUPER_ADMIN", "SALES_USER", "READ_ONLY"]), async (_req, res) => {
+    let list = store.getState().quotations;
+    if (isNeonConfigured()) {
+      try {
+        list = await listQuotationsFromNeon();
+      } catch (err) {
+        return res.status(500).json({ error: `Unable to export quotations. ${describeDbErrorHint(err)}` });
+      }
+    }
+    const rows = [
+      ["Reference", "Status", "Full Name", "Company", "Email", "Phone", "Country", "Items", "Email Status", "Ack Status", "Submitted"],
+      ...list.map((q) => [
+        q.referenceNumber,
+        q.status,
+        q.fullName,
+        q.companyName || "",
+        q.email,
+        q.phone || "",
+        q.country || "",
+        q.items.map((i) => `${i.productName} x${i.quantity}`).join("; "),
+        q.emailStatus,
+        q.ackEmailStatus || "",
+        q.createdAt
+      ])
+    ];
+    const csv = rows.map((r) => r.map(csvCell).join(",")).join("\n");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="mrc-quotations.csv"');
+    return res.send(csv);
+  });
+  app2.put("/api/admin/quotations/:id", requireAuth(CAN_MANAGE_SALES), async (req, res) => {
+    const schema = z2.object({
+      status: z2.enum(["NEW", "UNDER_REVIEW", "QUOTED", "ACCEPTED", "DECLINED", "CLOSED"]).optional(),
+      assignedUserId: z2.string().trim().optional(),
+      followUpDate: z2.string().trim().optional(),
+      noteText: z2.string().trim().max(2e3).optional()
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Invalid update payload." });
+    if (isNeonConfigured()) {
+      try {
+        const updated = await updateQuotationInNeon(req.params.id, parsed.data, req.adminUser.name);
+        if (!updated) return res.status(404).json({ error: "Quotation not found." });
+        await store.mutate((draft) => {
+          store.appendAudit(draft, req.adminUser, "UPDATE", "QUOTATION", `Updated quotation ${updated.referenceNumber}.`, updated.id);
+        }).catch(() => {
+        });
+        return res.json({ quotation: updated });
+      } catch (err) {
+        const hint = describeDbErrorHint(err);
+        console.error("[api/admin/quotations/:id] Neon update failed:", err instanceof Error ? err.message : err);
+        return res.status(500).json({ error: `Unable to update quotation. ${hint}` });
+      }
+    }
+    try {
+      const updated = await store.mutate((draft) => {
+        const q = draft.quotations.find((x) => x.id === req.params.id);
+        if (!q) throw new Error("NOT_FOUND");
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        if (parsed.data.status && parsed.data.status !== q.status) {
+          q.statusHistory.unshift({
+            id: generateId("sh"),
+            fromStatus: q.status,
+            toStatus: parsed.data.status,
+            changedBy: req.adminUser.name,
+            changedAt: now
+          });
+          q.status = parsed.data.status;
+        }
+        if (parsed.data.assignedUserId !== void 0) q.assignedUserId = parsed.data.assignedUserId || void 0;
+        if (parsed.data.followUpDate !== void 0) q.followUpDate = parsed.data.followUpDate || void 0;
+        if (parsed.data.noteText) {
+          q.internalNotes.unshift({
+            id: generateId("note"),
+            authorName: req.adminUser.name,
+            text: parsed.data.noteText,
+            createdAt: now
+          });
+        }
+        q.updatedAt = now;
+        store.appendAudit(draft, req.adminUser, "UPDATE", "QUOTATION", `Updated quotation ${q.referenceNumber}.`, q.id);
+        return q;
+      });
+      return res.json({ quotation: updated });
+    } catch {
+      return res.status(404).json({ error: "Quotation not found." });
+    }
+  });
+  app2.get("/api/admin/customers", requireAuth(CAN_VIEW_ADMIN), async (req, res) => {
+    const search = String(req.query.q || "").trim();
+    if (isNeonConfigured()) {
+      try {
+        const customers2 = await listCustomersFromNeon(search);
+        return res.json({ customers: customers2 });
+      } catch (err) {
+        const hint = describeDbErrorHint(err);
+        console.error("[api/admin/customers] Neon read failed:", err instanceof Error ? err.message : err);
+        return res.status(500).json({ error: `Unable to retrieve customer records. ${hint}` });
+      }
+    }
+    const state = store.getState();
+    const map = /* @__PURE__ */ new Map();
+    for (const e of state.enquiries) {
+      const key = e.email.toLowerCase();
+      const prev = map.get(key);
+      if (prev) {
+        prev.enquiryCount += 1;
+        if (e.createdAt > (prev.lastSubmissionAt || "")) {
+          prev.lastSubmissionAt = e.createdAt;
+          prev.updatedAt = e.updatedAt;
+          prev.fullName = e.fullName;
+          if (e.companyName) prev.companyName = e.companyName;
+          if (e.phone) prev.phone = e.phone;
+          if (e.country) prev.country = e.country;
+        }
+        if (e.createdAt < prev.createdAt) prev.createdAt = e.createdAt;
+      } else {
+        map.set(key, {
+          id: `cust-${key}`,
+          email: key,
+          fullName: e.fullName,
+          companyName: e.companyName,
+          phone: e.phone,
+          country: e.country,
+          enquiryCount: 1,
+          quotationCount: 0,
+          lastSubmissionAt: e.createdAt,
+          createdAt: e.createdAt,
+          updatedAt: e.updatedAt
+        });
+      }
+    }
+    for (const q of state.quotations) {
+      const key = q.email.toLowerCase();
+      const prev = map.get(key);
+      if (prev) {
+        prev.quotationCount += 1;
+        if (q.createdAt > (prev.lastSubmissionAt || "")) {
+          prev.lastSubmissionAt = q.createdAt;
+          prev.updatedAt = q.updatedAt;
+          prev.fullName = q.fullName;
+          if (q.companyName) prev.companyName = q.companyName;
+          if (q.phone) prev.phone = q.phone;
+          if (q.country) prev.country = q.country;
+        }
+        if (q.createdAt < prev.createdAt) prev.createdAt = q.createdAt;
+      } else {
+        map.set(key, {
+          id: `cust-${key}`,
+          email: key,
+          fullName: q.fullName,
+          companyName: q.companyName,
+          phone: q.phone,
+          country: q.country,
+          enquiryCount: 0,
+          quotationCount: 1,
+          lastSubmissionAt: q.createdAt,
+          createdAt: q.createdAt,
+          updatedAt: q.updatedAt
+        });
+      }
+    }
+    let customers = Array.from(map.values()).sort(
+      (a, b) => (b.lastSubmissionAt || "").localeCompare(a.lastSubmissionAt || "")
+    );
+    if (search) {
+      const s = search.toLowerCase();
+      customers = customers.filter(
+        (c) => [c.email, c.fullName, c.companyName || "", c.phone || ""].join(" ").toLowerCase().includes(s)
+      );
+    }
+    return res.json({ customers });
+  });
+  app2.get("/api/admin/attachments/:storedName", requireAuth(CAN_VIEW_ADMIN), async (req, res) => {
+    const rawName = path3.basename(req.params.storedName);
+    if (!/^att-[a-zA-Z0-9._-]+$/.test(rawName)) {
+      return res.status(400).json({ error: "Invalid attachment reference." });
+    }
+    const resolved = path3.resolve(ATTACHMENTS_DIR, rawName);
+    if (!resolved.startsWith(ATTACHMENTS_DIR + path3.sep)) {
+      return res.status(400).json({ error: "Invalid attachment path." });
+    }
+    if (!fs3.existsSync(resolved)) {
+      return res.status(404).json({ error: "Attachment not found." });
+    }
+    let match = isNeonConfigured() ? await findAttachmentInNeon(rawName) : null;
+    if (!match) {
+      const state = store.getState();
+      match = state.enquiries.flatMap((e) => e.attachments || []).find((a) => a.storedName === rawName) || state.quotations.flatMap((q) => q.attachments || []).find((a) => a.storedName === rawName) || null;
+    }
+    const downloadName = sanitizeDisplayFileName(match?.fileName || rawName);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("Content-Disposition", `attachment; filename="${downloadName.replaceAll('"', "")}"`);
+    if (match?.mimeType) {
+      res.setHeader("Content-Type", match.mimeType);
+    }
+    return res.sendFile(resolved);
+  });
+  app2.get("/api/admin/media", requireAuth(CAN_VIEW_ADMIN), (_req, res) => {
+    return res.json({ media: store.getState().media });
+  });
+  app2.post("/api/admin/media/upload", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const schema = z2.object({
+      title: z2.string().trim().min(1).max(160),
+      mimeType: z2.string().trim(),
+      dataBase64: z2.string().min(1),
+      altText: z2.string().trim().max(240).optional().default("")
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Invalid upload payload." });
+    const rule = ALLOWED_UPLOAD_MIMES[parsed.data.mimeType];
+    if (!rule) {
+      return res.status(400).json({ error: "Unsupported file type. Upload JPG, PNG, WebP, GIF, PDF, MP4, or WebM." });
+    }
+    const base64Clean = parsed.data.dataBase64.replace(/^data:[^;]+;base64,/, "");
+    const buffer = Buffer.from(base64Clean, "base64");
+    if (buffer.length === 0 || buffer.length > rule.maxBytes) {
+      return res.status(400).json({
+        error: `File size exceeds limit (${Math.round(rule.maxBytes / (1024 * 1024))} MB).`
+      });
+    }
+    const safeFileName = `${Date.now()}-${crypto4.randomBytes(6).toString("hex")}${rule.ext}`;
+    const targetPath = path3.resolve(UPLOADS_DIR, safeFileName);
+    if (!targetPath.startsWith(UPLOADS_DIR + path3.sep)) {
+      return res.status(400).json({ error: "Invalid destination path." });
+    }
+    try {
+      fs3.writeFileSync(targetPath, buffer);
+    } catch (err) {
+      const code = typeof err === "object" && err !== null && "code" in err ? String(err.code) : "";
+      if (code === "EROFS" || code === "EACCES" || code === "EPERM") {
+        return res.status(503).json({
+          error: "File uploads are unavailable on read-only serverless storage. Paste an external image or PDF URL instead."
+        });
+      }
+      throw err;
+    }
+    const asset = await store.mutate((draft) => {
+      const entry = {
+        id: generateId("media"),
+        title: parsed.data.title,
+        url: `/uploads/${safeFileName}`,
+        mimeType: parsed.data.mimeType,
+        kind: rule.kind,
+        sizeBytes: buffer.length,
+        altText: parsed.data.altText,
+        source: "UPLOADED",
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      draft.media.unshift(entry);
+      store.appendAudit(draft, req.adminUser, "UPLOAD", "MEDIA", `Uploaded media "${entry.title}".`, entry.id);
+      return entry;
+    });
+    return res.status(201).json({ asset });
+  });
+  app2.delete("/api/admin/media/:id", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    await store.mutate((draft) => {
+      const idx = draft.media.findIndex((m) => m.id === req.params.id);
+      if (idx !== -1) {
+        const [removed] = draft.media.splice(idx, 1);
+        if (removed.source === "UPLOADED" && removed.url.startsWith("/uploads/")) {
+          const fileName = path3.basename(removed.url);
+          const resolved = path3.resolve(UPLOADS_DIR, fileName);
+          if (resolved.startsWith(UPLOADS_DIR + path3.sep) && fs3.existsSync(resolved)) {
+            try {
+              fs3.unlinkSync(resolved);
+            } catch {
+            }
+          }
+        }
+        store.appendAudit(draft, req.adminUser, "DELETE", "MEDIA", `Removed media "${removed.title}".`, removed.id);
+      }
+    });
+    return res.json({ ok: true });
+  });
+  const navItemSchema = z2.object({
+    id: z2.string().trim().min(1).max(80),
+    label: z2.string().trim().min(1).max(60),
+    url: safeUrlSchema.refine((v) => v.trim().length > 0, { message: "Link URL is required." }),
+    location: z2.enum(["HEADER", "FOOTER_COMPANY", "FOOTER_LEGAL"]),
+    description: z2.string().trim().max(200).optional(),
+    parentId: z2.string().trim().max(80).optional(),
+    displayOrder: z2.number().int().min(0),
+    visible: z2.boolean(),
+    openInNewTab: z2.boolean().optional(),
+    isCta: z2.boolean().optional()
+  });
+  app2.get("/api/admin/navigation", requireAuth(CAN_VIEW_ADMIN), (_req, res) => {
+    return res.json({ navigation: store.getState().navigation });
+  });
+  app2.put("/api/admin/navigation", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const schema = z2.object({ items: z2.array(navItemSchema) });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid navigation." });
+    const navigation = await store.mutate((draft) => {
+      let normalized = parsed.data.items;
+      normalized = normalizeLocationOrders(normalized, "HEADER");
+      normalized = normalizeLocationOrders(normalized, "FOOTER_COMPANY");
+      normalized = normalizeLocationOrders(normalized, "FOOTER_LEGAL");
+      draft.navigation = normalized;
+      store.appendAudit(draft, req.adminUser, "UPDATE", "NAVIGATION", "Updated site navigation links.");
+      return draft.navigation;
+    });
+    return res.json({ navigation });
+  });
+  app2.post("/api/admin/navigation/items", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const createSchema = navItemSchema.omit({ id: true, displayOrder: true }).extend({
+      id: z2.string().trim().min(1).max(80).optional()
+    });
+    const parsed = createSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid navigation item." });
+    const id = parsed.data.id || generateId("nav");
+    const result = await store.mutate((draft) => {
+      const nextList = addNavItem(draft.navigation, { ...parsed.data, id });
+      draft.navigation = nextList;
+      const item = draft.navigation.find((n) => n.id === id);
+      store.appendAudit(draft, req.adminUser, "CREATE", "NAVIGATION", `Added navigation item "${item.label}".`, id);
+      return { item, navigation: draft.navigation };
+    });
+    return res.status(201).json(result);
+  });
+  app2.put("/api/admin/navigation/items/:id", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const patchSchema = navItemSchema.partial().omit({ id: true });
+    const parsed = patchSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid navigation item." });
+    const direction = req.body?.direction;
+    const id = req.params.id;
+    const result = await store.mutate((draft) => {
+      if (!draft.navigation.some((n) => n.id === id)) return null;
+      let nextList = updateNavItem(draft.navigation, id, parsed.data);
+      if (direction === "up" || direction === "down") {
+        nextList = moveNavItem(nextList, id, direction);
+      }
+      draft.navigation = nextList;
+      const item = draft.navigation.find((n) => n.id === id);
+      store.appendAudit(draft, req.adminUser, "UPDATE", "NAVIGATION", `Updated navigation item "${item.label}".`, id);
+      return { item, navigation: draft.navigation };
+    });
+    if (!result) return res.status(404).json({ error: "Navigation item not found." });
+    return res.json(result);
+  });
+  app2.delete("/api/admin/navigation/items/:id", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const id = req.params.id;
+    const result = await store.mutate((draft) => {
+      const target = draft.navigation.find((n) => n.id === id);
+      if (!target) return null;
+      draft.navigation = removeNavItem(draft.navigation, id);
+      store.appendAudit(draft, req.adminUser, "DELETE", "NAVIGATION", `Removed navigation item "${target.label}".`, id);
+      return { navigation: draft.navigation };
+    });
+    if (!result) return res.status(404).json({ error: "Navigation item not found." });
+    return res.json(result);
+  });
+  app2.get("/api/admin/theme", requireAuth(CAN_VIEW_ADMIN), (_req, res) => {
+    return res.json({
+      theme: {
+        ...store.getState().theme,
+        logoImageUrl: store.getState().theme.logoImageUrl || DEFAULT_LOGO_URL,
+        colorMode: store.getState().theme.colorMode || "light"
+      }
+    });
+  });
+  app2.put("/api/admin/theme", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const hexSchema = z2.string().regex(/^#[0-9A-Fa-f]{6}$/, "Colors must be 6-digit hex codes.");
+    const schema = z2.object({
+      ivoryBg: hexSchema,
+      ivoryWarmBg: hexSchema,
+      sandBg: hexSchema,
+      champagneGold: hexSchema,
+      primaryRed: hexSchema,
+      primaryRedHover: hexSchema,
+      primaryRedPressed: hexSchema,
+      buttonRadiusPx: z2.number().int().min(0).max(24),
+      headingFont: z2.string().trim().min(2).max(80),
+      bodyFont: z2.string().trim().min(2).max(80),
+      headerStyle: z2.enum(["transparent_hero", "solid_ivory"]),
+      footerBg: hexSchema,
+      animationsEnabled: z2.boolean(),
+      logoText: z2.string().trim().min(2).max(80),
+      logoImageUrl: safeUrlSchema.optional(),
+      colorMode: z2.enum(["light", "dark"]).optional().default("light")
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid theme." });
+    const theme = await store.mutate((draft) => {
+      draft.theme = { ...parsed.data, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+      store.appendAudit(draft, req.adminUser, "UPDATE", "THEME", "Updated site theme and appearance.");
+      return draft.theme;
+    });
+    return res.json({ theme });
+  });
+  app2.get("/api/admin/settings", requireAuth(CAN_VIEW_ADMIN), (_req, res) => {
+    const s = store.getState().settings;
+    return res.json({
+      settings: {
+        ...s,
+        footerCreditText: s.footerCreditText ?? DEFAULT_FOOTER_CREDIT,
+        partnersEyebrow: s.partnersEyebrow ?? DEFAULT_PARTNERS_COPY.eyebrow,
+        partnersHeadline: s.partnersHeadline ?? DEFAULT_PARTNERS_COPY.headline,
+        partnersDescription: s.partnersDescription ?? DEFAULT_PARTNERS_COPY.description,
+        whyChooseUsEyebrow: s.whyChooseUsEyebrow ?? DEFAULT_WHY_CHOOSE_COPY.eyebrow,
+        whyChooseUsHeadline: s.whyChooseUsHeadline ?? DEFAULT_WHY_CHOOSE_COPY.headline,
+        whyChooseUsDescription: s.whyChooseUsDescription ?? DEFAULT_WHY_CHOOSE_COPY.description,
+        quickConnect: resolveQuickConnect(s.quickConnect)
+      }
+    });
+  });
+  app2.put("/api/admin/settings", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const quickConnectTopicSchema = z2.object({
+      id: z2.string().trim().min(1).max(80),
+      label: z2.string().trim().min(1).max(80),
+      text: z2.string().trim().min(1).max(400)
+    });
+    const quickConnectSchema = z2.object({
+      enabled: z2.boolean(),
+      title: z2.string().trim().min(1).max(60),
+      statusText: z2.string().trim().min(1).max(80),
+      greeting: z2.string().trim().max(400),
+      whatsappNumber: z2.string().trim().max(30),
+      whatsappDisplay: z2.string().trim().max(40),
+      email: z2.union([z2.literal(""), z2.string().trim().email()]),
+      mobile: z2.string().trim().max(40),
+      mobileHref: safeUrlSchema,
+      defaultMessage: z2.string().trim().max(400),
+      topics: z2.array(quickConnectTopicSchema).max(10)
+    });
+    const schema = z2.object({
+      companyName: z2.string().trim().min(2).max(120),
+      companyIntro: z2.string().trim().max(600),
+      address: z2.string().trim().max(240),
+      directionsUrl: safeUrlSchema,
+      email: z2.string().trim().email(),
+      mobile: z2.string().trim().max(40),
+      mobileHref: safeUrlSchema,
+      landline: z2.string().trim().max(40),
+      landlineHref: safeUrlSchema,
+      copyrightText: z2.string().trim().max(200),
+      footerCreditText: z2.string().trim().max(200).optional(),
+      partnersEyebrow: z2.string().trim().max(100).optional(),
+      partnersHeadline: z2.string().trim().max(240).optional(),
+      partnersDescription: z2.string().trim().max(500).optional(),
+      whyChooseUsEyebrow: z2.string().trim().max(100).optional(),
+      whyChooseUsHeadline: z2.string().trim().max(240).optional(),
+      whyChooseUsDescription: z2.string().trim().max(500).optional(),
+      quickConnect: quickConnectSchema.optional(),
+      maintenanceMode: z2.boolean(),
+      defaultSeoTitle: z2.string().trim().max(200),
+      defaultSeoDescription: z2.string().trim().max(400),
+      canonicalBaseUrl: safeUrlSchema
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid settings." });
+    const settings = await store.mutate((draft) => {
+      draft.settings = {
+        ...parsed.data,
+        quickConnect: parsed.data.quickConnect ? resolveQuickConnect(parsed.data.quickConnect) : resolveQuickConnect(draft.settings.quickConnect),
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      store.appendAudit(draft, req.adminUser, "UPDATE", "SETTINGS", "Updated global company, Quick Connect, and SEO settings.");
+      return draft.settings;
+    });
+    return res.json({ settings });
+  });
+  app2.get("/api/admin/email-settings", requireAuth(CAN_VIEW_ADMIN), (_req, res) => {
+    const state = store.getState();
+    const emailSettings = resolveRuntimeEmailSettings(state.emailSettings);
+    const smtpCfg = resolveSmtpConfig();
+    const resolution = resolveActiveProvider(emailSettings.provider);
+    const envConfigured = resolution.provider !== "none";
+    return res.json({
+      emailSettings,
+      envConfigured,
+      detectedProvider: resolution.provider === "none" ? "none" : resolution.providerUsed,
+      smtpConfigured: Boolean(smtpCfg && (!smtpCfg.isGmail || smtpCfg.user && smtpCfg.pass)),
+      neonConfigured: isNeonConfigured()
+    });
+  });
+  app2.put("/api/admin/email-settings", requireAuth(ONLY_SUPER_ADMIN), async (req, res) => {
+    const ruleSchema = z2.object({
+      to: z2.array(z2.string().trim().email()).min(1),
+      cc: z2.array(z2.string().trim().email()).default([]),
+      subjectTemplate: z2.string().trim().min(3).max(200),
+      sendAcknowledgement: z2.boolean(),
+      acknowledgementSubject: z2.string().trim().min(3).max(200)
+    });
+    const schema = z2.object({
+      provider: z2.enum(["none", "smtp", "resend"]),
+      fromName: z2.string().trim().max(100),
+      fromEmail: z2.string().trim().email(),
+      routing: z2.object({
+        GENERAL: ruleSchema,
+        PRODUCT: ruleSchema,
+        SERVICE: ruleSchema,
+        QUOTATION: ruleSchema
+      })
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid email settings." });
+    const emailSettings = await store.mutate((draft) => {
+      draft.emailSettings = { ...parsed.data, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+      store.appendAudit(draft, req.adminUser, "UPDATE", "EMAIL_SETTINGS", "Updated email routing settings.");
+      return draft.emailSettings;
+    });
+    return res.json({ emailSettings });
+  });
+  app2.get("/api/admin/email-logs", requireAuth(CAN_VIEW_ADMIN), async (_req, res) => {
+    if (isNeonConfigured()) {
+      try {
+        const logs = await listEmailLogsFromNeon();
+        return res.json({ logs });
+      } catch (err) {
+        const hint = describeDbErrorHint(err);
+        console.error("[api/admin/email-logs] Neon read failed:", err instanceof Error ? err.message : err);
+        return res.status(500).json({ error: `Unable to retrieve email delivery logs. ${hint}` });
+      }
+    }
+    return res.json({ logs: store.getState().emailLogs });
+  });
+  app2.post("/api/admin/email-logs/:id/retry", requireAuth(["SUPER_ADMIN", "SALES_USER"]), async (req, res) => {
+    if (isNeonConfigured()) {
+      try {
+        const log2 = await getEmailLogByIdFromNeon(req.params.id);
+        if (!log2) return res.status(404).json({ error: "Email log not found." });
+        if (log2.status === "SENT") {
+          return res.json({ log: log2, alreadySent: true });
+        }
+        const result2 = await dispatchEmail({
+          settings: resolveRuntimeEmailSettings(store.getState().emailSettings),
+          to: log2.to,
+          cc: log2.cc,
+          replyTo: log2.replyTo,
+          subject: log2.subject,
+          htmlBody: log2.htmlBody
+        });
+        const updated2 = await updateEmailLogResultInNeon({
+          logId: log2.id,
+          relatedType: log2.relatedType,
+          relatedId: log2.relatedId,
+          recipientRole: log2.recipientRole,
+          status: result2.status,
+          providerUsed: result2.providerUsed,
+          providerMessageId: result2.providerMessageId,
+          errorMessage: result2.errorMessage,
+          attemptsUsed: result2.attemptsUsed
+        });
+        await store.mutate((draft) => {
+          store.appendAudit(draft, req.adminUser, "RETRY_EMAIL", "EMAIL", `Retried notification ${log2.referenceNumber} (${result2.status}).`, log2.id);
+        }).catch(() => {
+        });
+        return res.json({ log: updated2 ?? log2 });
+      } catch (err) {
+        console.error("[api/admin/email-logs/:id/retry] Error:", err instanceof Error ? err.message : err);
+        return res.status(500).json({ error: "Unable to retry email notification." });
+      }
+    }
+    const log = store.getState().emailLogs.find((l) => l.id === req.params.id);
+    if (!log) return res.status(404).json({ error: "Email log not found." });
+    if (log.status === "SENT") {
+      return res.json({ log, alreadySent: true });
+    }
+    const stateSnapshot = store.getState();
+    const relatedAttachments = log.recipientRole === "INTERNAL" ? log.relatedType === "QUOTATION" ? stateSnapshot.quotations.find((q) => q.id === log.relatedId)?.attachments : log.relatedType === "ENQUIRY" ? stateSnapshot.enquiries.find((e) => e.id === log.relatedId)?.attachments : void 0 : void 0;
+    const result = await dispatchEmail({
+      settings: resolveRuntimeEmailSettings(stateSnapshot.emailSettings),
+      to: log.to,
+      cc: log.cc,
+      replyTo: log.replyTo,
+      subject: log.subject,
+      htmlBody: log.htmlBody,
+      attachments: loadSavedEmailAttachments(relatedAttachments, ATTACHMENTS_DIR)
+    });
+    const updated = await store.mutate((draft) => {
+      const target = draft.emailLogs.find((l) => l.id === log.id);
+      if (!target) throw new Error("NOT_FOUND");
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      target.status = result.status;
+      target.providerUsed = result.providerUsed;
+      if (result.providerMessageId) target.providerMessageId = result.providerMessageId;
+      target.errorMessage = result.errorMessage;
+      target.attempts += result.attemptsUsed;
+      target.lastAttemptAt = now;
+      if (result.status === "SENT") target.sentAt = now;
+      if (target.relatedType === "QUOTATION") {
+        const q = draft.quotations.find((x) => x.id === target.relatedId);
+        if (q) {
+          if (target.recipientRole === "CUSTOMER") {
+            q.ackEmailStatus = result.status;
+          } else {
+            q.emailStatus = result.status;
+          }
+        }
+      } else if (target.relatedType === "ENQUIRY") {
+        const e = draft.enquiries.find((x) => x.id === target.relatedId);
+        if (e) {
+          if (target.recipientRole === "CUSTOMER") {
+            e.ackEmailStatus = result.status;
+          } else {
+            e.emailStatus = result.status;
+          }
+        }
+      }
+      store.appendAudit(draft, req.adminUser, "RETRY_EMAIL", "EMAIL", `Retried notification ${target.referenceNumber} (${result.status}).`, target.id);
+      return target;
+    });
+    return res.json({ log: updated });
+  });
+  app2.post("/api/admin/email/test", requireAuth(ONLY_SUPER_ADMIN), async (req, res) => {
+    const schema = z2.object({ toEmail: z2.string().trim().email() });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Please enter a valid recipient email address." });
+    const htmlBody = buildBrandedEmailHtml({
+      eyebrow: "Verification Check",
+      heading: "Email Configuration Test",
+      referenceNumber: "TEST-CHECK",
+      submittedAt: (/* @__PURE__ */ new Date()).toUTCString(),
+      intro: "This is a verification message sent from the MRC International CMS.",
+      rows: [{ label: "Initiated By", value: req.adminUser.name }],
+      nextSteps: "If you received this email, outbound delivery is properly configured."
+    });
+    const result = await dispatchEmail({
+      settings: resolveRuntimeEmailSettings(store.getState().emailSettings),
+      to: [parsed.data.toEmail],
+      subject: "MRC International | Email Configuration Test",
+      htmlBody
+    });
+    if (isNeonConfigured()) {
+      try {
+        const reserved = await reserveEmailLogInNeon({
+          relatedType: "TEST",
+          relatedId: "test",
+          referenceNumber: "TEST-CHECK",
+          recipientRole: "TEST",
+          to: [parsed.data.toEmail],
+          cc: [],
+          subject: "MRC International | Email Configuration Test",
+          htmlBody
+        });
+        if (reserved.log) {
+          await updateEmailLogResultInNeon({
+            logId: reserved.log.id,
+            relatedType: "TEST",
+            relatedId: "test",
+            recipientRole: "TEST",
+            status: result.status,
+            providerUsed: result.providerUsed,
+            providerMessageId: result.providerMessageId,
+            errorMessage: result.errorMessage,
+            attemptsUsed: result.attemptsUsed
+          });
+        }
+      } catch (err) {
+        console.error("[api/admin/email/test] Failed to persist test log in Neon:", err instanceof Error ? err.message : err);
+      }
+    } else {
+      await store.mutate((draft) => {
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        draft.emailLogs.unshift({
+          id: generateId("eml"),
+          relatedType: "TEST",
+          relatedId: "test",
+          referenceNumber: "TEST-CHECK",
+          recipientRole: "TEST",
+          to: [parsed.data.toEmail],
+          cc: [],
+          subject: "MRC International | Email Configuration Test",
+          htmlBody,
+          status: result.status,
+          providerUsed: result.providerUsed,
+          providerMessageId: result.providerMessageId,
+          errorMessage: result.errorMessage,
+          attempts: result.attemptsUsed,
+          createdAt: now,
+          lastAttemptAt: now,
+          sentAt: result.status === "SENT" ? now : void 0
+        });
+      });
+    }
+    return res.json({ result });
+  });
+  app2.get("/api/admin/users", requireAuth(ONLY_SUPER_ADMIN), (_req, res) => {
+    return res.json({ users: store.getState().users.map(sanitizeUser) });
+  });
+  app2.post("/api/admin/users", requireAuth(ONLY_SUPER_ADMIN), async (req, res) => {
+    const schema = z2.object({
+      name: z2.string().trim().min(2).max(100),
+      email: z2.string().trim().email().max(180),
+      role: z2.enum(["SUPER_ADMIN", "CONTENT_ADMIN", "SALES_USER", "READ_ONLY"]),
+      password: z2.string().min(10).max(128)
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid user data." });
+    try {
+      const user = await store.mutate((draft) => {
+        if (draft.users.some((u) => u.email.toLowerCase() === parsed.data.email.toLowerCase())) {
+          throw new Error("DUPLICATE_EMAIL");
+        }
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        const { hash, salt } = hashPassword(parsed.data.password);
+        const record = {
+          id: generateId("usr"),
+          name: parsed.data.name,
+          email: parsed.data.email.toLowerCase(),
+          role: parsed.data.role,
+          active: true,
+          passwordHash: hash,
+          passwordSalt: salt,
+          createdAt: now,
+          updatedAt: now
+        };
+        draft.users.push(record);
+        store.appendAudit(draft, req.adminUser, "CREATE", "USER", `Added user ${record.email} (${record.role}).`, record.id);
+        return sanitizeUser(record);
+      });
+      return res.status(201).json({ user });
+    } catch {
+      return res.status(409).json({ error: "A user with this email already exists." });
+    }
+  });
+  app2.put("/api/admin/users/:id", requireAuth(ONLY_SUPER_ADMIN), async (req, res) => {
+    const schema = z2.object({
+      name: z2.string().trim().min(2).max(100),
+      role: z2.enum(["SUPER_ADMIN", "CONTENT_ADMIN", "SALES_USER", "READ_ONLY"]),
+      active: z2.boolean(),
+      newPassword: z2.string().min(10).max(128).optional().or(z2.literal(""))
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid user update." });
+    try {
+      const user = await store.mutate((draft) => {
+        const record = draft.users.find((u) => u.id === req.params.id);
+        if (!record) throw new Error("NOT_FOUND");
+        record.name = parsed.data.name;
+        record.role = parsed.data.role;
+        record.active = parsed.data.active;
+        if (parsed.data.newPassword) {
+          const { hash, salt } = hashPassword(parsed.data.newPassword);
+          record.passwordHash = hash;
+          record.passwordSalt = salt;
+        }
+        record.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+        if (!record.active) {
+          draft.sessions = draft.sessions.filter((s) => s.userId !== record.id);
+        }
+        store.appendAudit(draft, req.adminUser, "UPDATE", "USER", `Updated user ${record.email}.`, record.id);
+        return sanitizeUser(record);
+      });
+      return res.json({ user });
+    } catch {
+      return res.status(404).json({ error: "User not found." });
+    }
+  });
+  app2.get("/api/admin/audit-logs", requireAuth(ONLY_SUPER_ADMIN), (_req, res) => {
+    return res.json({ logs: store.getState().auditLogs });
+  });
+  app2.use("/api", (_req, res) => {
+    res.status(404).json({ error: "API endpoint not found." });
+  });
+  app2.use((err, req, res, next) => {
+    const status = typeof err === "object" && err !== null && "status" in err && Number.isInteger(err.status) ? Number(err.status) : 500;
+    const isApiOrBodyError = req.path.startsWith("/api") || status === 400 || status === 413;
+    if (!isApiOrBodyError) {
+      return next(err);
+    }
+    console.error("[api] Unhandled error:", redactErrorText(err));
+    if (res.headersSent) return;
+    return res.status(status >= 400 && status < 600 ? status : 500).json({
+      error: status === 413 ? "Request payload is too large." : status === 400 ? "Invalid request body." : "Server error. Please try again shortly."
+    });
+  });
+  return app2;
+}
+
+// server/vercelApp.ts
+var app = createApiApp({ isServerless: true });
 var vercelApp_default = app;
 export {
   vercelApp_default as default

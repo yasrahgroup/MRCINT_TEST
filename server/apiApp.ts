@@ -20,6 +20,7 @@ import {
   resolveSmtpConfig,
 } from './email.ts';
 import {
+  describeDbErrorHint,
   findAttachmentInNeon,
   getEmailLogByIdFromNeon,
   isNeonConfigured,
@@ -905,8 +906,9 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
           listQuotationsFromNeon(),
         ]);
       } catch (err) {
+        const hint = describeDbErrorHint(err);
         console.error('[api/admin/dashboard] Neon read failed:', err instanceof Error ? err.message : err);
-        return res.status(500).json({ error: 'Unable to load dashboard metrics from the database.' });
+        return res.status(500).json({ error: `Unable to load dashboard metrics from the database. ${hint}` });
       }
     }
 
@@ -1523,8 +1525,9 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
         const list = await listEnquiriesFromNeon({ type, status, search });
         return res.json({ enquiries: list });
       } catch (err) {
+        const hint = describeDbErrorHint(err);
         console.error('[api/admin/enquiries] Neon read failed:', err instanceof Error ? err.message : err);
-        return res.status(500).json({ error: 'Unable to retrieve enquiries.' });
+        return res.status(500).json({ error: `Unable to retrieve enquiries. ${hint}` });
       }
     }
 
@@ -1549,8 +1552,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
     if (isNeonConfigured()) {
       try {
         list = await listEnquiriesFromNeon();
-      } catch {
-        return res.status(500).json({ error: 'Unable to export enquiries.' });
+      } catch (err) {
+        return res.status(500).json({ error: `Unable to export enquiries. ${describeDbErrorHint(err)}` });
       }
     }
     const rows = [
@@ -1598,8 +1601,9 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
           .catch(() => {});
         return res.json({ enquiry: updated });
       } catch (err) {
+        const hint = describeDbErrorHint(err);
         console.error('[api/admin/enquiries/:id] Neon update failed:', err instanceof Error ? err.message : err);
-        return res.status(500).json({ error: 'Unable to update enquiry.' });
+        return res.status(500).json({ error: `Unable to update enquiry. ${hint}` });
       }
     }
 
@@ -1648,8 +1652,9 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
         const list = await listQuotationsFromNeon({ status, search });
         return res.json({ quotations: list });
       } catch (err) {
+        const hint = describeDbErrorHint(err);
         console.error('[api/admin/quotations] Neon read failed:', err instanceof Error ? err.message : err);
-        return res.status(500).json({ error: 'Unable to retrieve quotations.' });
+        return res.status(500).json({ error: `Unable to retrieve quotations. ${hint}` });
       }
     }
 
@@ -1679,8 +1684,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
     if (isNeonConfigured()) {
       try {
         list = await listQuotationsFromNeon();
-      } catch {
-        return res.status(500).json({ error: 'Unable to export quotations.' });
+      } catch (err) {
+        return res.status(500).json({ error: `Unable to export quotations. ${describeDbErrorHint(err)}` });
       }
     }
     const rows = [
@@ -1726,8 +1731,9 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
           .catch(() => {});
         return res.json({ quotation: updated });
       } catch (err) {
+        const hint = describeDbErrorHint(err);
         console.error('[api/admin/quotations/:id] Neon update failed:', err instanceof Error ? err.message : err);
-        return res.status(500).json({ error: 'Unable to update quotation.' });
+        return res.status(500).json({ error: `Unable to update quotation. ${hint}` });
       }
     }
 
@@ -1774,8 +1780,9 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
         const customers = await listCustomersFromNeon(search);
         return res.json({ customers });
       } catch (err) {
+        const hint = describeDbErrorHint(err);
         console.error('[api/admin/customers] Neon read failed:', err instanceof Error ? err.message : err);
-        return res.status(500).json({ error: 'Unable to retrieve customer records.' });
+        return res.status(500).json({ error: `Unable to retrieve customer records. ${hint}` });
       }
     }
 
@@ -2239,8 +2246,9 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
         const logs = await listEmailLogsFromNeon();
         return res.json({ logs });
       } catch (err) {
+        const hint = describeDbErrorHint(err);
         console.error('[api/admin/email-logs] Neon read failed:', err instanceof Error ? err.message : err);
-        return res.status(500).json({ error: 'Unable to retrieve email delivery logs.' });
+        return res.status(500).json({ error: `Unable to retrieve email delivery logs. ${hint}` });
       }
     }
     return res.json({ logs: store.getState().emailLogs });

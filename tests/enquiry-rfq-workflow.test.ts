@@ -24,8 +24,10 @@ import {
   verifyAttachmentSignature,
 } from '../server/submissionHelpers.ts';
 import {
+  describeDbErrorHint,
   ensureSubmissionsSchema,
   formatDbErrorMessage,
+  getDatabaseUrl,
   reserveEmailLogInNeon,
   type DbClientLike,
   type DbPoolLike,
@@ -630,5 +632,72 @@ describe('Neon schema, error formatting, and post-persistence resilience', () =>
     });
     assert.equal(enqUpdateFail.emailStatus, 'SENT');
     assert.equal(enqUpdateFail.ackEmailStatus, 'SENT');
+  });
+
+  it('strips accidental quotes from DATABASE_URL and rejects non-postgres schemes', () => {
+    const prev = process.env.DATABASE_URL;
+    try {
+      process.env.DATABASE_URL = '"postgresql://user:pass@ep-example.neon.tech/neondb?sslmode=require"';
+      assert.equal(
+        getDatabaseUrl(),
+        'postgresql://user:pass@ep-example.neon.tech/neondb?sslmode=require'
+      );
+
+      process.env.DATABASE_URL = "'postgres://user:pass@ep-example.neon.tech/neondb'";
+      assert.equal(
+        getDatabaseUrl(),
+        'postgres://user:pass@ep-example.neon.tech/neondb'
+      );
+
+      process.env.DATABASE_URL = 'https://ep-example.neon.tech/neondb';
+      assert.equal(getDatabaseUrl(), null);
+
+      process.env.DATABASE_URL = '   ';
+      assert.equal(getDatabaseUrl(), null);
+    } finally {
+      if (prev === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = prev;
+    }
+  });
+
+  it('maps database errors to accurate, non-secret diagnostic hints', () => {
+    const makePgError = (message: string, code: string) =>
+      Object.assign(new Error(message), { code });
+
+    const authHint = describeDbErrorHint(
+      makePgError('password authentication failed for user "secret_user"', '28P01')
+    );
+    assert.match(authHint, /authentication failed/i);
+    assert.doesNotMatch(authHint, /secret_user/);
+
+    const dbMissingHint = describeDbErrorHint(
+      makePgError('database "missing_db" does not exist', '3D000')
+    );
+    assert.match(dbMissingHint, /database name not found/i);
+    assert.doesNotMatch(dbMissingHint, /missing_db/);
+
+    const tableMissingHint = describeDbErrorHint(
+      makePgError('relation "enquiries" does not exist', '42P01')
+    );
+    assert.match(tableMissingHint, /tables are missing/i);
+    assert.match(tableMissingHint, /database\/schema\.sql/i);
+
+    const permHint = describeDbErrorHint(
+      makePgError('permission denied for table enquiries', '42501')
+    );
+    assert.match(permHint, /permissions/i);
+
+    const netHint = describeDbErrorHint(
+      new Error('fetch failed connecting to postgresql://admin:supersecret@db.neon.tech/app')
+    );
+    assert.match(netHint, /unable to reach the neon database server/i);
+    assert.doesNotMatch(netHint, /supersecret|db\.neon\.tech/);
+
+    const wsEventHint = describeDbErrorHint({
+      type: 'error',
+      target: { url: 'wss://private.neon.tech/v2' },
+    });
+    assert.match(wsEventHint, /unable to reach the neon database server/i);
+    assert.doesNotMatch(wsEventHint, /private\.neon\.tech/);
   });
 });
