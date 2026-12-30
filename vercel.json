@@ -3,15 +3,10 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "functions": {
-    "api/index.mjs": {
-      "includeFiles": "data/mrc-db.json"
-    }
-  },
   "rewrites": [
     {
       "source": "/api/:match*",
-      "destination": "/api/index.mjs"
+      "destination": "/api/index"
     },
     {
       "source": "/((?!api/).*)",
