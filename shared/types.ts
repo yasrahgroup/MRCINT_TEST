@@ -431,6 +431,8 @@ export interface MediaAsset {
   sizeBytes?: number;
   altText?: string;
   source: 'GENERATED' | 'UPLOADED' | 'EXTERNAL';
+  storageProvider?: 'cloudinary' | 's3' | 'local';
+  storageKey?: string;
   createdAt: string;
 }
 

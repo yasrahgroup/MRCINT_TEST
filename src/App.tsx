@@ -109,6 +109,7 @@ const AppShell: React.FC = () => {
           <Route path="/confirmation" element={<PublicLayout><ConfirmationPage /></PublicLayout>} />
           <Route path="/privacy-policy" element={<PublicLayout><LegalPage slug="privacy-policy" /></PublicLayout>} />
           <Route path="/terms-and-conditions" element={<PublicLayout><LegalPage slug="terms-and-conditions" /></PublicLayout>} />
+          <Route path="/pages/:slug" element={<PublicLayout><LegalPage /></PublicLayout>} />
           <Route path="*" element={<PublicLayout><NotFoundPage /></PublicLayout>} />
         </Routes>
         <ToastBanner />

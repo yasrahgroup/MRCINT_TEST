@@ -123,11 +123,11 @@ export function describeDbErrorHint(err: unknown): string {
   if (code === '3D000' || (msg.includes('database') && msg.includes('does not exist'))) {
     return 'Database name not found. Verify the database path in DATABASE_URL.';
   }
-  if (code === '42P01' || msg.includes('does not exist')) {
-    return 'Required database tables are missing. Run database/schema.sql in Neon SQL Editor.';
-  }
   if (code === '42703') {
     return 'Database schema is missing expected columns. Re-run database/schema.sql in Neon SQL Editor.';
+  }
+  if (code === '42P01' || msg.includes('does not exist')) {
+    return 'Required database tables are missing. Run database/schema.sql in Neon SQL Editor.';
   }
   if (code === '42501' || msg.includes('permission denied')) {
     return 'Database user lacks required permissions on the tables or schema.';

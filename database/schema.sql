@@ -437,3 +437,50 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   summary TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Authoritative Serverless CMS Tables (preserves string IDs, variants, specs, revisions & cross-instance consistency)
+CREATE TABLE IF NOT EXISTS cms_singletons (
+  key VARCHAR(80) PRIMARY KEY,
+  data JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS cms_records (
+  collection VARCHAR(40) NOT NULL,
+  record_id VARCHAR(120) NOT NULL,
+  slug VARCHAR(200),
+  status VARCHAR(24),
+  display_order INT NOT NULL DEFAULT 0,
+  data JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (collection, record_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_cms_records_collection_order ON cms_records(collection, status, display_order);
+CREATE INDEX IF NOT EXISTS idx_cms_records_collection_slug ON cms_records(collection, slug);
+
+CREATE TABLE IF NOT EXISTS cms_sessions (
+  token_hash VARCHAR(128) PRIMARY KEY,
+  user_id VARCHAR(120) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_cms_sessions_expires_at ON cms_sessions(expires_at);
+CREATE INDEX IF NOT EXISTS idx_cms_sessions_user_id ON cms_sessions(user_id);
+
+CREATE TABLE IF NOT EXISTS cms_audit_logs (
+  id VARCHAR(120) PRIMARY KEY,
+  actor_name VARCHAR(120) NOT NULL,
+  actor_email VARCHAR(180) NOT NULL,
+  actor_role VARCHAR(40) NOT NULL,
+  action VARCHAR(40) NOT NULL,
+  entity_type VARCHAR(40) NOT NULL,
+  entity_id VARCHAR(120),
+  summary TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_cms_audit_logs_created_at ON cms_audit_logs(created_at DESC);
+

@@ -170,6 +170,20 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
     }
   };
 
+  const [pendingDeleteProductId, setPendingDeleteProductId] = useState<string | null>(null);
+  const handleDeleteProduct = async (prod: AdminProduct) => {
+    setError(null);
+    try {
+      await apiRequest(`/api/admin/products/${prod.id}`, { method: 'DELETE', token });
+      setPendingDeleteProductId(null);
+      onNotify(`Deleted product "${prod.name}".`);
+      await loadData();
+      onPublicChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to delete product.');
+    }
+  };
+
   const filteredProducts = products.filter((p) => {
     if (!search.trim()) return true;
     const q = search.toLowerCase();
@@ -439,6 +453,34 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
                         <Copy className="w-3.5 h-3.5" />
                         <span>Duplicate</span>
                       </button>
+                      {pendingDeleteProductId === p.id ? (
+                        <span className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteProduct(p)}
+                            className="text-xs font-semibold text-[#C93E3C] hover:underline cursor-pointer"
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPendingDeleteProductId(null)}
+                            className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-ink)] cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setPendingDeleteProductId(p.id)}
+                          title="Delete product"
+                          aria-label={`Delete ${p.name}`}
+                          className="inline-flex items-center text-[var(--color-text-muted)] hover:text-[#C93E3C] cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </td>
                   )}
                 </tr>

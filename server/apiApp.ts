@@ -70,6 +70,13 @@ import {
   verifyStatelessSessionToken,
 } from './auth.ts';
 import {
+  deleteStoredMediaObject,
+  findMediaAssetReferences,
+  getActiveMediaProvider,
+  isDurableMediaConfigured,
+  uploadMediaAsset,
+} from './mediaStorage.ts';
+import {
   generateId,
   hashPassword,
   hashToken,
@@ -360,6 +367,21 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
     options.mountExtraRoutes(app);
   }
 
+  // Ensure authoritative Neon PostgreSQL CMS state is synchronized across serverless instances
+  app.use('/api', async (req, res, next) => {
+    if (req.path === '/health' || !isNeonConfigured()) {
+      return next();
+    }
+    try {
+      await store.ensureFresh();
+      return next();
+    } catch (err) {
+      const hint = describeDbErrorHint(err);
+      console.error('[api] Neon CMS sync failed:', redactErrorText(err));
+      return res.status(500).json({ error: `Unable to load data from the database. ${hint}` });
+    }
+  });
+
   // Apply non-caching, same-origin resource policy, and rate limits across public APIs
   app.use('/api/public', publicApiHeadersMiddleware, publicBurstLimit, publicReadLimit);
   app.get('/api/public/products', publicSearchLimit);
@@ -378,6 +400,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
       authAvailable: true,
       storageMode: neonConfigured ? 'neon' : 'local',
       neonConfigured,
+      mediaStorage: getActiveMediaProvider(),
+      durableMediaConfigured: isDurableMediaConfigured(),
       smtpConfigured: Boolean(smtp && (!smtp.isGmail || (smtp.user && smtp.pass))),
       emailProviderActive: provider.provider !== 'none',
     });
@@ -794,88 +818,98 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
     const { email, password } = parsed.data;
     const envPasscode = (process.env.ADMIN_BOOTSTRAP_PASSCODE || '').trim();
 
-    // Check env override passcode first using constant-time compare
-    if (envPasscode && password.length === envPasscode.length) {
-      const a = Buffer.from(password, 'utf8');
-      const b = Buffer.from(envPasscode, 'utf8');
-      if (crypto.timingSafeEqual(a, b)) {
-        const result = await store.mutate((draft) => {
-          const nowMs = Date.now();
-          const now = new Date(nowMs).toISOString();
-          let user = draft.users.find((u) => u.role === 'SUPER_ADMIN');
-          if (!user) {
-            const { hash, salt } = hashPassword(crypto.randomBytes(24).toString('hex'));
-            user = {
-              id: 'usr-env-admin',
-              name: 'Super Administrator',
-              email: email.toLowerCase() || 'admin@mrcint.com',
-              role: 'SUPER_ADMIN',
-              active: true,
-              passwordHash: hash,
-              passwordSalt: salt,
+    try {
+      // Check env override passcode first using constant-time compare
+      if (envPasscode && password.length === envPasscode.length) {
+        const a = Buffer.from(password, 'utf8');
+        const b = Buffer.from(envPasscode, 'utf8');
+        if (crypto.timingSafeEqual(a, b)) {
+          const result = await store.mutate((draft) => {
+            const nowMs = Date.now();
+            const now = new Date(nowMs).toISOString();
+            let user = draft.users.find((u) => u.role === 'SUPER_ADMIN');
+            if (!user) {
+              const { hash, salt } = hashPassword(crypto.randomBytes(24).toString('hex'));
+              user = {
+                id: 'usr-env-admin',
+                name: 'Super Administrator',
+                email: email.toLowerCase() || 'admin@mrcint.com',
+                role: 'SUPER_ADMIN',
+                active: true,
+                passwordHash: hash,
+                passwordSalt: salt,
+                createdAt: now,
+                updatedAt: now,
+                lastLoginAt: now,
+              };
+              draft.users.push(user);
+            } else {
+              user.lastLoginAt = now;
+            }
+            const expiresAtMs = nowMs + SESSION_TTL_MS;
+            const token = issueSessionToken(user, nowMs, expiresAtMs);
+            const expiresAt = new Date(expiresAtMs).toISOString();
+            draft.sessions.push({
+              tokenHash: hashToken(token),
+              userId: user.id,
               createdAt: now,
-              updatedAt: now,
-              lastLoginAt: now,
-            };
-            draft.users.push(user);
-          } else {
-            user.lastLoginAt = now;
-          }
-          const expiresAtMs = nowMs + SESSION_TTL_MS;
-          const token = issueSessionToken(user, nowMs, expiresAtMs);
-          const expiresAt = new Date(expiresAtMs).toISOString();
-          draft.sessions.push({
-            tokenHash: hashToken(token),
-            userId: user.id,
-            createdAt: now,
-            lastActivityAt: now,
-            expiresAt,
+              lastActivityAt: now,
+              expiresAt,
+            });
+            store.appendAudit(draft, sanitizeUser(user), 'LOGIN', 'SESSION', 'Administrator signed in.');
+            return { token, user: sanitizeUser(user), expiresAt, inactivityTimeoutMs: SESSION_TTL_MS };
           });
-          store.appendAudit(draft, sanitizeUser(user), 'LOGIN', 'SESSION', 'Administrator signed in.');
-          return { token, user: sanitizeUser(user), expiresAt, inactivityTimeoutMs: SESSION_TTL_MS };
-        });
-        return res.json(result);
+          return res.json(result);
+        }
       }
-    }
 
-    const state = store.getState();
-    const matched = state.users.find((u) => u.email.toLowerCase() === email.toLowerCase() && u.active);
-    if (!matched || !verifyPassword(password, matched.passwordHash, matched.passwordSalt)) {
-      return res.status(401).json({ error: 'Invalid email or password.' });
-    }
+      const state = store.getState();
+      const matched = state.users.find((u) => u.email.toLowerCase() === email.toLowerCase() && u.active);
+      if (!matched || !verifyPassword(password, matched.passwordHash, matched.passwordSalt)) {
+        return res.status(401).json({ error: 'Invalid email or password.' });
+      }
 
-    const result = await store.mutate((draft) => {
-      const nowMs = Date.now();
-      const now = new Date(nowMs).toISOString();
-      const user = draft.users.find((u) => u.id === matched.id);
-      if (!user) throw new Error('User not found');
-      user.lastLoginAt = now;
-      draft.sessions = draft.sessions.filter((s) => !isSessionExpired(s, nowMs));
-      const expiresAtMs = nowMs + SESSION_TTL_MS;
-      const token = issueSessionToken(user, nowMs, expiresAtMs);
-      const expiresAt = new Date(expiresAtMs).toISOString();
-      draft.sessions.push({
-        tokenHash: hashToken(token),
-        userId: user.id,
-        createdAt: now,
-        lastActivityAt: now,
-        expiresAt,
+      const result = await store.mutate((draft) => {
+        const nowMs = Date.now();
+        const now = new Date(nowMs).toISOString();
+        const user = draft.users.find((u) => u.id === matched.id);
+        if (!user) throw new Error('User not found');
+        user.lastLoginAt = now;
+        draft.sessions = draft.sessions.filter((s) => !isSessionExpired(s, nowMs));
+        const expiresAtMs = nowMs + SESSION_TTL_MS;
+        const token = issueSessionToken(user, nowMs, expiresAtMs);
+        const expiresAt = new Date(expiresAtMs).toISOString();
+        draft.sessions.push({
+          tokenHash: hashToken(token),
+          userId: user.id,
+          createdAt: now,
+          lastActivityAt: now,
+          expiresAt,
+        });
+        store.appendAudit(draft, sanitizeUser(user), 'LOGIN', 'SESSION', 'User signed in to CMS.');
+        return { token, user: sanitizeUser(user), expiresAt, inactivityTimeoutMs: SESSION_TTL_MS };
       });
-      store.appendAudit(draft, sanitizeUser(user), 'LOGIN', 'SESSION', 'User signed in to CMS.');
-      return { token, user: sanitizeUser(user), expiresAt, inactivityTimeoutMs: SESSION_TTL_MS };
-    });
 
-    return res.json(result);
+      return res.json(result);
+    } catch (err) {
+      console.error('[api] /api/auth/login failed:', redactErrorText(err));
+      return res.status(500).json({ error: `Unable to complete sign-in. ${describeDbErrorHint(err)}` });
+    }
   });
 
   app.post('/api/auth/logout', requireAuth(CAN_VIEW_ADMIN), async (req: AuthedRequest, res) => {
-    await store.mutate((draft) => {
-      draft.sessions = draft.sessions.filter((s) => s.tokenHash !== req.sessionTokenHash);
-      if (req.adminUser) {
-        store.appendAudit(draft, req.adminUser, 'LOGOUT', 'SESSION', 'User signed out of CMS.');
-      }
-    });
-    return res.json({ ok: true });
+    try {
+      await store.mutate((draft) => {
+        draft.sessions = draft.sessions.filter((s) => s.tokenHash !== req.sessionTokenHash);
+        if (req.adminUser) {
+          store.appendAudit(draft, req.adminUser, 'LOGOUT', 'SESSION', 'User signed out of CMS.');
+        }
+      });
+      return res.json({ ok: true });
+    } catch (err) {
+      console.error('[api] /api/auth/logout failed:', redactErrorText(err));
+      return res.status(500).json({ error: `Unable to sign out cleanly. ${describeDbErrorHint(err)}` });
+    }
   });
 
   app.get('/api/auth/me', requireAuth(CAN_VIEW_ADMIN), (req: AuthedRequest, res) => {
@@ -1260,8 +1294,33 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
         return copy;
       });
       return res.status(201).json({ product: dup });
-    } catch {
-      return res.status(404).json({ error: 'Product not found.' });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_FOUND') {
+        return res.status(404).json({ error: 'Product not found.' });
+      }
+      return res.status(500).json({ error: `Unable to duplicate product. ${describeDbErrorHint(err)}` });
+    }
+  });
+
+  app.delete('/api/admin/products/:id', requireAuth(CAN_EDIT_CONTENT), async (req: AuthedRequest, res) => {
+    try {
+      await store.mutate((draft) => {
+        const idx = draft.products.findIndex((p) => p.id === req.params.id);
+        if (idx === -1) throw new Error('NOT_FOUND');
+        const [removed] = draft.products.splice(idx, 1);
+        for (const p of draft.products) {
+          if (p.relatedProductIds.includes(removed.id)) {
+            p.relatedProductIds = p.relatedProductIds.filter((rid) => rid !== removed.id);
+          }
+        }
+        store.appendAudit(draft, req.adminUser!, 'DELETE', 'PRODUCT', `Deleted product "${removed.name}".`, removed.id);
+      });
+      return res.json({ ok: true });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_FOUND') {
+        return res.status(404).json({ error: 'Product not found.' });
+      }
+      return res.status(500).json({ error: `Unable to delete product. ${describeDbErrorHint(err)}` });
     }
   });
 
@@ -1324,8 +1383,28 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
         return srv;
       });
       return res.json({ service: updated });
-    } catch {
-      return res.status(404).json({ error: 'Service not found.' });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_FOUND') {
+        return res.status(404).json({ error: 'Service not found.' });
+      }
+      return res.status(500).json({ error: `Unable to update service. ${describeDbErrorHint(err)}` });
+    }
+  });
+
+  app.delete('/api/admin/services/:id', requireAuth(CAN_EDIT_CONTENT), async (req: AuthedRequest, res) => {
+    try {
+      await store.mutate((draft) => {
+        const idx = draft.services.findIndex((s) => s.id === req.params.id);
+        if (idx === -1) throw new Error('NOT_FOUND');
+        const [removed] = draft.services.splice(idx, 1);
+        store.appendAudit(draft, req.adminUser!, 'DELETE', 'SERVICE', `Deleted service "${removed.title}".`, removed.id);
+      });
+      return res.json({ ok: true });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_FOUND') {
+        return res.status(404).json({ error: 'Service not found.' });
+      }
+      return res.status(500).json({ error: `Unable to delete service. ${describeDbErrorHint(err)}` });
     }
   });
 
@@ -1417,8 +1496,88 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
   });
 
   // Pages & Revisions
+  const PROTECTED_PAGE_SLUGS = new Set(['home', 'privacy-policy', 'terms-and-conditions']);
+
   app.get('/api/admin/pages', requireAuth(CAN_VIEW_ADMIN), (_req, res) => {
     return res.json({ pages: store.getState().pages });
+  });
+
+  app.post('/api/admin/pages', requireAuth(CAN_EDIT_CONTENT), async (req: AuthedRequest, res) => {
+    const schema = z.object({
+      name: z.string().trim().min(2).max(120),
+      slug: z.string().trim().min(1).max(120).optional(),
+      title: z.string().trim().min(2).max(200),
+      seoTitle: z.string().trim().max(200).optional().default(''),
+      seoDescription: z.string().trim().max(400).optional().default(''),
+      status: z.enum(['PUBLISHED', 'DRAFT', 'ARCHIVED']).optional().default('DRAFT'),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid page data.' });
+    }
+    try {
+      const created = await store.mutate((draft) => {
+        const cleanSlug = slugify(parsed.data.slug || parsed.data.name);
+        if (!cleanSlug) throw new Error('INVALID_SLUG');
+        if (draft.pages.some((p) => p.slug === cleanSlug)) throw new Error('DUPLICATE_SLUG');
+        const now = new Date().toISOString();
+        const page = {
+          id: generateId('page'),
+          slug: cleanSlug,
+          name: parsed.data.name,
+          title: parsed.data.title,
+          seoTitle: parsed.data.seoTitle || `${parsed.data.title} | MRC International`,
+          seoDescription: parsed.data.seoDescription,
+          status: parsed.data.status,
+          sections: [
+            {
+              id: generateId('sec'),
+              key: 'intro',
+              label: 'Introduction',
+              title: parsed.data.title,
+              body: '',
+              visible: true,
+              displayOrder: 1,
+            },
+          ],
+          updatedAt: now,
+          revisions: [],
+        };
+        draft.pages.push(page);
+        store.appendAudit(draft, req.adminUser!, 'CREATE', 'PAGE', `Created page "${page.name}".`, page.id);
+        return page;
+      });
+      return res.status(201).json({ page: created });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'INVALID_SLUG') {
+        return res.status(400).json({ error: 'Please provide a valid page slug.' });
+      }
+      if (err instanceof Error && err.message === 'DUPLICATE_SLUG') {
+        return res.status(409).json({ error: 'A page with this slug already exists.' });
+      }
+      return res.status(500).json({ error: `Unable to create page. ${describeDbErrorHint(err)}` });
+    }
+  });
+
+  app.delete('/api/admin/pages/:id', requireAuth(CAN_EDIT_CONTENT), async (req: AuthedRequest, res) => {
+    try {
+      await store.mutate((draft) => {
+        const idx = draft.pages.findIndex((p) => p.id === req.params.id);
+        if (idx === -1) throw new Error('NOT_FOUND');
+        if (PROTECTED_PAGE_SLUGS.has(draft.pages[idx].slug)) throw new Error('PROTECTED_PAGE');
+        const [removed] = draft.pages.splice(idx, 1);
+        store.appendAudit(draft, req.adminUser!, 'DELETE', 'PAGE', `Deleted page "${removed.name}".`, removed.id);
+      });
+      return res.json({ ok: true });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_FOUND') {
+        return res.status(404).json({ error: 'Page not found.' });
+      }
+      if (err instanceof Error && err.message === 'PROTECTED_PAGE') {
+        return res.status(409).json({ error: 'Core system pages cannot be deleted; unpublish or edit them instead.' });
+      }
+      return res.status(500).json({ error: `Unable to delete page. ${describeDbErrorHint(err)}` });
+    }
   });
 
   app.put('/api/admin/pages/:id', requireAuth(CAN_EDIT_CONTENT), async (req: AuthedRequest, res) => {
@@ -1901,9 +2060,13 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
     return res.sendFile(resolved);
   });
 
-  // Media Library & Safe Upload
+  // Media Library & Durable Upload (Cloudinary / S3 / Local Dev)
   app.get('/api/admin/media', requireAuth(CAN_VIEW_ADMIN), (_req, res) => {
-    return res.json({ media: store.getState().media });
+    return res.json({
+      media: store.getState().media,
+      storageProvider: getActiveMediaProvider(),
+      durableMediaConfigured: isDurableMediaConfigured(),
+    });
   });
 
   app.post('/api/admin/media/upload', requireAuth(CAN_EDIT_CONTENT), async (req: AuthedRequest, res) => {
@@ -1929,62 +2092,148 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
       });
     }
 
-    const safeFileName = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${rule.ext}`;
-    const targetPath = path.resolve(UPLOADS_DIR, safeFileName);
-    if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
-      return res.status(400).json({ error: 'Invalid destination path.' });
+    let uploaded;
+    try {
+      uploaded = await uploadMediaAsset(
+        buffer,
+        `${slugify(parsed.data.title) || 'asset'}${rule.ext}`,
+        parsed.data.mimeType,
+        rule.ext,
+        { isServerless: Boolean(options.isServerless || process.env.VERCEL || process.env.VERCEL_ENV) }
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to upload media file.';
+      const status = msg.includes('Durable media storage is not configured') ? 503 : 500;
+      return res.status(status).json({ error: msg });
     }
 
-    try {
-      fs.writeFileSync(targetPath, buffer);
-    } catch (err) {
-      const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: unknown }).code) : '';
-      if (code === 'EROFS' || code === 'EACCES' || code === 'EPERM') {
-        return res.status(503).json({
-          error: 'File uploads are unavailable on read-only serverless storage. Paste an external image or PDF URL instead.',
-        });
-      }
-      throw err;
-    }
     const asset = await store.mutate((draft) => {
       const entry = {
         id: generateId('media'),
         title: parsed.data.title,
-        url: `/uploads/${safeFileName}`,
+        url: uploaded.url,
         mimeType: parsed.data.mimeType,
         kind: rule.kind,
         sizeBytes: buffer.length,
         altText: parsed.data.altText,
         source: 'UPLOADED' as const,
+        storageProvider: uploaded.provider,
+        storageKey: uploaded.storageKey,
         createdAt: new Date().toISOString(),
       };
       draft.media.unshift(entry);
-      store.appendAudit(draft, req.adminUser!, 'UPLOAD', 'MEDIA', `Uploaded media "${entry.title}".`, entry.id);
+      store.appendAudit(
+        draft,
+        req.adminUser!,
+        'UPLOAD',
+        'MEDIA',
+        `Uploaded media "${entry.title}" (${uploaded.provider}).`,
+        entry.id
+      );
       return entry;
     });
     return res.status(201).json({ asset });
   });
 
-  app.delete('/api/admin/media/:id', requireAuth(CAN_EDIT_CONTENT), async (req: AuthedRequest, res) => {
-    await store.mutate((draft) => {
-      const idx = draft.media.findIndex((m) => m.id === req.params.id);
-      if (idx !== -1) {
-        const [removed] = draft.media.splice(idx, 1);
-        if (removed.source === 'UPLOADED' && removed.url.startsWith('/uploads/')) {
-          const fileName = path.basename(removed.url);
-          const resolved = path.resolve(UPLOADS_DIR, fileName);
-          if (resolved.startsWith(UPLOADS_DIR + path.sep) && fs.existsSync(resolved)) {
-            try {
-              fs.unlinkSync(resolved);
-            } catch {
-              // ignore unlink error
-            }
-          }
-        }
-        store.appendAudit(draft, req.adminUser!, 'DELETE', 'MEDIA', `Removed media "${removed.title}".`, removed.id);
-      }
+  app.post('/api/admin/media/external', requireAuth(CAN_EDIT_CONTENT), async (req: AuthedRequest, res) => {
+    const schema = z.object({
+      title: z.string().trim().min(1).max(160),
+      url: safeUrlSchema.refine((v) => v.startsWith('https://') || v.startsWith('http://') || v.startsWith('/'), {
+        message: 'Enter a valid https://, http://, or relative URL.',
+      }),
+      kind: z.enum(['IMAGE', 'VIDEO', 'DOCUMENT']).default('IMAGE'),
+      mimeType: z.string().trim().max(100).optional().default(''),
+      altText: z.string().trim().max(240).optional().default(''),
     });
-    return res.json({ ok: true });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid external media URL.' });
+
+    const mimeType =
+      parsed.data.mimeType ||
+      (parsed.data.kind === 'VIDEO'
+        ? 'video/mp4'
+        : parsed.data.kind === 'DOCUMENT'
+          ? 'application/pdf'
+          : 'image/jpeg');
+
+    const asset = await store.mutate((draft) => {
+      const entry = {
+        id: generateId('media'),
+        title: parsed.data.title,
+        url: parsed.data.url,
+        mimeType,
+        kind: parsed.data.kind,
+        altText: parsed.data.altText,
+        source: 'EXTERNAL' as const,
+        createdAt: new Date().toISOString(),
+      };
+      draft.media.unshift(entry);
+      store.appendAudit(draft, req.adminUser!, 'CREATE', 'MEDIA', `Registered external media "${entry.title}".`, entry.id);
+      return entry;
+    });
+    return res.status(201).json({ asset });
+  });
+
+  app.put('/api/admin/media/:id', requireAuth(CAN_EDIT_CONTENT), async (req: AuthedRequest, res) => {
+    const schema = z.object({
+      title: z.string().trim().min(1).max(160),
+      altText: z.string().trim().max(240).optional().default(''),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid media metadata.' });
+
+    try {
+      const updated = await store.mutate((draft) => {
+        const asset = draft.media.find((m) => m.id === req.params.id);
+        if (!asset) throw new Error('NOT_FOUND');
+        asset.title = parsed.data.title;
+        asset.altText = parsed.data.altText;
+        store.appendAudit(draft, req.adminUser!, 'UPDATE', 'MEDIA', `Updated media metadata for "${asset.title}".`, asset.id);
+        return asset;
+      });
+      return res.json({ asset: updated });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_FOUND') {
+        return res.status(404).json({ error: 'Media asset not found.' });
+      }
+      return res.status(500).json({ error: `Unable to update media asset. ${describeDbErrorHint(err)}` });
+    }
+  });
+
+  app.get('/api/admin/media/:id/usage', requireAuth(CAN_VIEW_ADMIN), (req, res) => {
+    const state = store.getState();
+    const asset = state.media.find((m) => m.id === req.params.id);
+    if (!asset) return res.status(404).json({ error: 'Media asset not found.' });
+    const references = findMediaAssetReferences(state, asset.url);
+    return res.json({ references });
+  });
+
+  app.delete('/api/admin/media/:id', requireAuth(CAN_EDIT_CONTENT), async (req: AuthedRequest, res) => {
+    const force = req.query.force === 'true';
+    try {
+      const state = store.getState();
+      const target = state.media.find((m) => m.id === req.params.id);
+      if (!target) return res.status(404).json({ error: 'Media asset not found.' });
+      const references = findMediaAssetReferences(state, target.url);
+      if (references.length > 0 && !force) {
+        return res.status(409).json({
+          error: `This asset is currently used in ${references.length} place(s). Remove its references or confirm forced deletion.`,
+          references,
+        });
+      }
+
+      await deleteStoredMediaObject(target);
+      await store.mutate((draft) => {
+        const idx = draft.media.findIndex((m) => m.id === req.params.id);
+        if (idx !== -1) {
+          const [removed] = draft.media.splice(idx, 1);
+          store.appendAudit(draft, req.adminUser!, 'DELETE', 'MEDIA', `Removed media "${removed.title}".`, removed.id);
+        }
+      });
+      return res.json({ ok: true });
+    } catch (err) {
+      return res.status(500).json({ error: `Unable to delete media asset. ${describeDbErrorHint(err)}` });
+    }
   });
 
   // Navigation
@@ -2463,8 +2712,11 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
         return sanitizeUser(record);
       });
       return res.status(201).json({ user });
-    } catch {
-      return res.status(409).json({ error: 'A user with this email already exists.' });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'DUPLICATE_EMAIL') {
+        return res.status(409).json({ error: 'A user with this email already exists.' });
+      }
+      return res.status(500).json({ error: `Unable to create user. ${describeDbErrorHint(err)}` });
     }
   });
 
@@ -2481,6 +2733,18 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
       const user = await store.mutate((draft) => {
         const record = draft.users.find((u) => u.id === req.params.id);
         if (!record) throw new Error('NOT_FOUND');
+        if (record.id === req.adminUser!.id && (!parsed.data.active || parsed.data.role !== 'SUPER_ADMIN')) {
+          throw new Error('SELF_PROTECT');
+        }
+        const activeSuperAdmins = draft.users.filter((u) => u.role === 'SUPER_ADMIN' && u.active);
+        if (
+          record.role === 'SUPER_ADMIN' &&
+          record.active &&
+          (!parsed.data.active || parsed.data.role !== 'SUPER_ADMIN') &&
+          activeSuperAdmins.length <= 1
+        ) {
+          throw new Error('LAST_SUPER_ADMIN');
+        }
         record.name = parsed.data.name;
         record.role = parsed.data.role;
         record.active = parsed.data.active;
@@ -2497,8 +2761,47 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
         return sanitizeUser(record);
       });
       return res.json({ user });
-    } catch {
-      return res.status(404).json({ error: 'User not found.' });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_FOUND') {
+        return res.status(404).json({ error: 'User not found.' });
+      }
+      if (err instanceof Error && err.message === 'SELF_PROTECT') {
+        return res.status(409).json({ error: 'You cannot deactivate or demote your own account.' });
+      }
+      if (err instanceof Error && err.message === 'LAST_SUPER_ADMIN') {
+        return res.status(409).json({ error: 'At least one active Super Admin account must remain.' });
+      }
+      return res.status(500).json({ error: `Unable to update user. ${describeDbErrorHint(err)}` });
+    }
+  });
+
+  app.delete('/api/admin/users/:id', requireAuth(ONLY_SUPER_ADMIN), async (req: AuthedRequest, res) => {
+    try {
+      await store.mutate((draft) => {
+        const idx = draft.users.findIndex((u) => u.id === req.params.id);
+        if (idx === -1) throw new Error('NOT_FOUND');
+        const target = draft.users[idx];
+        if (target.id === req.adminUser!.id) throw new Error('SELF_PROTECT');
+        const activeSuperAdmins = draft.users.filter((u) => u.role === 'SUPER_ADMIN' && u.active);
+        if (target.role === 'SUPER_ADMIN' && target.active && activeSuperAdmins.length <= 1) {
+          throw new Error('LAST_SUPER_ADMIN');
+        }
+        draft.users.splice(idx, 1);
+        draft.sessions = draft.sessions.filter((s) => s.userId !== target.id);
+        store.appendAudit(draft, req.adminUser!, 'DELETE', 'USER', `Deleted user ${target.email}.`, target.id);
+      });
+      return res.json({ ok: true });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_FOUND') {
+        return res.status(404).json({ error: 'User not found.' });
+      }
+      if (err instanceof Error && err.message === 'SELF_PROTECT') {
+        return res.status(409).json({ error: 'You cannot delete your own active account.' });
+      }
+      if (err instanceof Error && err.message === 'LAST_SUPER_ADMIN') {
+        return res.status(409).json({ error: 'At least one active Super Admin account must remain.' });
+      }
+      return res.status(500).json({ error: `Unable to delete user. ${describeDbErrorHint(err)}` });
     }
   });
 

@@ -22,6 +22,30 @@ export const Footer: React.FC = () => {
     settings?.copyrightText || `All rights reserved © ${year} ${settings?.companyName || 'MRC International FZE'}`
   ).replace(/\{year\}/g, String(year));
   const footerCreditText = settings?.footerCreditText || DEFAULT_FOOTER_CREDIT;
+  const footerCompanyLinks = (bootstrap?.navigation || []).filter((n) => n.location === 'FOOTER_COMPANY' && n.visible);
+  const footerLegalLinks = (bootstrap?.navigation || []).filter((n) => n.location === 'FOOTER_LEGAL' && n.visible);
+  const renderFooterLink = (item: (typeof footerCompanyLinks)[number]) => {
+    const isInternal = item.url.startsWith('/') && !item.openInNewTab;
+    return isInternal ? (
+      <Link
+        key={item.id}
+        to={item.url}
+        className="hover:text-[var(--color-ink)] transition-colors whitespace-nowrap"
+      >
+        {item.label}
+      </Link>
+    ) : (
+      <a
+        key={item.id}
+        href={safeExternalHref(item.url)}
+        target={item.openInNewTab ? '_blank' : undefined}
+        rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+        className="hover:text-[var(--color-ink)] transition-colors whitespace-nowrap"
+      >
+        {item.label}
+      </a>
+    );
+  };
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -165,9 +189,25 @@ export const Footer: React.FC = () => {
       </div>
 
       <div className="bg-[var(--color-surface)]/70">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[var(--color-text-muted)]">
-          <p>{copyrightText}</p>
-          {footerCreditText && <p>{footerCreditText}</p>}
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-5 space-y-3">
+          {(footerCompanyLinks.length > 0 || footerLegalLinks.length > 0) && (
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-3 border-b border-[var(--color-border)] text-xs font-medium text-[var(--color-text-secondary)]">
+              {footerCompanyLinks.length > 0 && (
+                <nav aria-label="Footer company navigation" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                  {footerCompanyLinks.map(renderFooterLink)}
+                </nav>
+              )}
+              {footerLegalLinks.length > 0 && (
+                <nav aria-label="Footer legal navigation" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                  {footerLegalLinks.map(renderFooterLink)}
+                </nav>
+              )}
+            </div>
+          )}
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[var(--color-text-muted)]">
+            <p>{copyrightText}</p>
+            {footerCreditText && <p>{footerCreditText}</p>}
+          </div>
         </div>
       </div>
     </footer>

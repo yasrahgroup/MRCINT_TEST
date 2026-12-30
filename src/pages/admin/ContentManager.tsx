@@ -53,6 +53,10 @@ export const ContentManager: React.FC<ContentProps> = ({
   const [pages, setPages] = useState<CmsPage[]>([]);
   const [activePageId, setActivePageId] = useState<string>('');
   const [pageDraft, setPageDraft] = useState<CmsPage | null>(null);
+  const [newPageOpen, setNewPageOpen] = useState(false);
+  const [newPageDraft, setNewPageDraft] = useState({ name: '', slug: '', title: '' });
+  const [pendingDeletePageId, setPendingDeletePageId] = useState<string | null>(null);
+  const [pendingDeleteServiceId, setPendingDeleteServiceId] = useState<string | null>(null);
 
   const [banners, setBanners] = useState<BannerSlide[]>([]);
   const [bannerConfig, setBannerConfig] = useState<BannerConfig>({
@@ -247,7 +251,7 @@ export const ContentManager: React.FC<ContentProps> = ({
           </div>
         )}
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {pages.map((p) => (
             <button
               key={p.id}
@@ -255,6 +259,7 @@ export const ContentManager: React.FC<ContentProps> = ({
               onClick={() => {
                 setActivePageId(p.id);
                 setPageDraft(structuredClone(p));
+                setPendingDeletePageId(null);
               }}
               className={`px-4 py-2 rounded-lg text-sm font-medium cursor-pointer transition-colors ${
                 p.id === activePageId
@@ -265,7 +270,131 @@ export const ContentManager: React.FC<ContentProps> = ({
               {p.name}
             </button>
           ))}
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => setNewPageOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold border border-dashed border-[var(--color-gold)] text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>New Page</span>
+            </button>
+          )}
         </div>
+
+        {canEdit && newPageOpen && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setError(null);
+              try {
+                const res = await apiRequest<{ page: CmsPage }>('/api/admin/pages', {
+                  method: 'POST',
+                  token,
+                  body: {
+                    name: newPageDraft.name,
+                    slug: newPageDraft.slug || undefined,
+                    title: newPageDraft.title || newPageDraft.name,
+                    status: 'DRAFT',
+                  },
+                });
+                setPages((prev) => [...prev, res.page]);
+                setActivePageId(res.page.id);
+                setPageDraft(structuredClone(res.page));
+                setNewPageDraft({ name: '', slug: '', title: '' });
+                setNewPageOpen(false);
+                onNotify(`Created draft page "${res.page.name}" (/pages/${res.page.slug}).`);
+                onPublicChanged();
+              } catch (err) {
+                setError(err instanceof Error ? err.message : 'Unable to create page.');
+              }
+            }}
+            className="p-4 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-alt)] grid grid-cols-1 md:grid-cols-4 gap-3 items-end"
+          >
+            <input
+              required
+              placeholder="Page Name (e.g. Certifications)"
+              className="mrc-input !min-h-[40px]"
+              value={newPageDraft.name}
+              onChange={(e) => setNewPageDraft({ ...newPageDraft, name: e.target.value })}
+            />
+            <input
+              placeholder="URL Slug (optional)"
+              className="mrc-input !min-h-[40px]"
+              value={newPageDraft.slug}
+              onChange={(e) => setNewPageDraft({ ...newPageDraft, slug: e.target.value })}
+            />
+            <input
+              placeholder="Heading Title"
+              className="mrc-input !min-h-[40px]"
+              value={newPageDraft.title}
+              onChange={(e) => setNewPageDraft({ ...newPageDraft, title: e.target.value })}
+            />
+            <div className="flex gap-2">
+              <button type="submit" className="btn-primary !min-h-[40px] !py-1.5 !px-4 !text-xs flex-1">
+                Create Page
+              </button>
+              <button
+                type="button"
+                onClick={() => setNewPageOpen(false)}
+                className="btn-secondary !min-h-[40px] !py-1.5 !px-3 !text-xs"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+
+        {canEdit &&
+          pageDraft &&
+          !['home', 'privacy-policy', 'terms-and-conditions'].includes(pageDraft.slug) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-lg bg-[var(--color-surface-alt)] border border-[var(--color-border)] text-xs text-[var(--color-text-secondary)]">
+              <span>
+                Public route: <code className="font-mono text-[var(--color-ink)]">/pages/{pageDraft.slug}</code>
+              </span>
+              {pendingDeletePageId === pageDraft.id ? (
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setError(null);
+                      try {
+                        await apiRequest(`/api/admin/pages/${pageDraft.id}`, { method: 'DELETE', token });
+                        const remaining = pages.filter((p) => p.id !== pageDraft.id);
+                        setPages(remaining);
+                        setActivePageId(remaining[0]?.id || '');
+                        setPageDraft(remaining[0] ? structuredClone(remaining[0]) : null);
+                        setPendingDeletePageId(null);
+                        onNotify(`Deleted page "${pageDraft.name}".`);
+                        onPublicChanged();
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Unable to delete page.');
+                      }
+                    }}
+                    className="font-semibold text-[#C93E3C] hover:underline cursor-pointer"
+                  >
+                    Confirm Delete
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPendingDeletePageId(null)}
+                    className="text-[var(--color-text-muted)] hover:text-[var(--color-ink)] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPendingDeletePageId(pageDraft.id)}
+                  className="inline-flex items-center gap-1 font-semibold text-[#C93E3C] hover:underline cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete Page</span>
+                </button>
+              )}
+            </div>
+          )}
 
         {pageDraft && (
           <div className="space-y-6">
@@ -695,6 +824,47 @@ export const ContentManager: React.FC<ContentProps> = ({
       }
     };
 
+    const addService = async () => {
+      setError(null);
+      try {
+        const nextNum = String(services.length + 1).padStart(2, '0');
+        const res = await apiRequest<{ service: ServiceItem }>('/api/admin/services', {
+          method: 'POST',
+          token,
+          body: {
+            numberLabel: nextNum,
+            title: `New Service ${nextNum}`,
+            shortDescription: 'Describe this engineering or supply service.',
+            detailedDescription: '',
+            highlights: [],
+            imageUrl: '',
+            iconName: 'Compass',
+            ctaLabel: 'Enquire Now',
+            displayOrder: services.length + 1,
+            status: 'DRAFT',
+          },
+        });
+        setServices((prev) => [...prev, res.service]);
+        onNotify(`Created draft service "${res.service.title}".`);
+        onPublicChanged();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to create service.');
+      }
+    };
+
+    const deleteService = async (srv: ServiceItem) => {
+      setError(null);
+      try {
+        await apiRequest(`/api/admin/services/${srv.id}`, { method: 'DELETE', token });
+        setServices((prev) => prev.filter((item) => item.id !== srv.id));
+        setPendingDeleteServiceId(null);
+        onNotify(`Deleted service "${srv.title}".`);
+        onPublicChanged();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to delete service.');
+      }
+    };
+
     return (
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -704,6 +874,16 @@ export const ContentManager: React.FC<ContentProps> = ({
               Published services appear automatically in the homepage showcase and Let&apos;s Talk enquiry dropdown.
             </p>
           </div>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={addService}
+              className="btn-primary !min-h-[42px] !py-2 !px-5 !text-sm"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Service</span>
+            </button>
+          )}
         </div>
         {error && (
           <div className="p-3.5 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-sm text-[#8F2826]">
@@ -720,13 +900,42 @@ export const ContentManager: React.FC<ContentProps> = ({
                 {srv.numberLabel}. {srv.title}
               </h2>
               {canEdit && (
-                <button
-                  type="button"
-                  onClick={() => saveService(srv)}
-                  className="btn-primary !min-h-[38px] !py-1.5 !px-4 !text-xs"
-                >
-                  Save Service
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => saveService(srv)}
+                    className="btn-primary !min-h-[38px] !py-1.5 !px-4 !text-xs"
+                  >
+                    Save Service
+                  </button>
+                  {pendingDeleteServiceId === srv.id ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => deleteService(srv)}
+                        className="text-xs font-semibold text-[#C93E3C] hover:underline px-2 cursor-pointer"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingDeleteServiceId(null)}
+                        className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-ink)] px-1 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setPendingDeleteServiceId(srv.id)}
+                      aria-label={`Delete ${srv.title}`}
+                      className="p-2 rounded text-[var(--color-text-muted)] hover:text-[#C93E3C] cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
               )}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

@@ -55,7 +55,12 @@ async function startServer() {
       expressApp.use('/assets', staticAssetHeadersMiddleware);
 
       // Sitemap disabled by default; only served when ALLOW_SITEMAP=true
-      expressApp.get('/sitemap.xml', (_req, res) => {
+      expressApp.get('/sitemap.xml', async (_req, res) => {
+        try {
+          await store.ensureFresh();
+        } catch {
+          return res.status(503).type('text/plain').send('Sitemap temporarily unavailable.');
+        }
         const state = store.getState();
         const base = (state.settings.canonicalBaseUrl || `http://localhost:${PORT}`).replace(/\/$/, '');
         const urls: string[] = [
@@ -63,9 +68,15 @@ async function startServer() {
           `${base}/products`,
           `${base}/services`,
           `${base}/lets-talk`,
-          `${base}/privacy-policy`,
-          `${base}/terms-and-conditions`,
         ];
+        const protectedSlugs = new Set(['home', 'privacy-policy', 'terms-and-conditions']);
+        for (const p of state.pages.filter((p) => p.status === 'PUBLISHED')) {
+          if (p.slug === 'privacy-policy' || p.slug === 'terms-and-conditions') {
+            urls.push(`${base}/${p.slug}`);
+          } else if (!protectedSlugs.has(p.slug)) {
+            urls.push(`${base}/pages/${p.slug}`);
+          }
+        }
         for (const c of state.categories.filter((c) => c.status === 'PUBLISHED')) {
           urls.push(`${base}/products/category/${c.slug}`);
         }
@@ -75,9 +86,11 @@ async function startServer() {
         for (const s of state.services.filter((s) => s.status === 'PUBLISHED')) {
           urls.push(`${base}/services/${s.slug}`);
         }
+        const escapeXml = (s: string) =>
+          s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url><loc>${u.replaceAll('&', '&amp;')}</loc></url>`).join('\n')}
+${urls.map((u) => `  <url><loc>${escapeXml(u)}</loc></url>`).join('\n')}
 </urlset>`;
         res.type('application/xml').send(xml);
       });

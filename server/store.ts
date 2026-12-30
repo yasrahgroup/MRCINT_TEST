@@ -9,6 +9,12 @@ import type {
   SafeAdminUser,
   UserRole,
 } from '../shared/types.ts';
+import {
+  getCmsRevisionFromNeon,
+  loadCmsStateFromNeon,
+  persistCmsDiffToNeon,
+} from './neonCms.ts';
+import { getDatabaseUrl, isNeonConfigured } from './neonDb.ts';
 import { createInitialSeed } from './seed.ts';
 
 const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
@@ -63,12 +69,22 @@ export function generateId(prefix: string): string {
 
 class MrcStore {
   private state: DatabaseState;
+  private seedTemplate: DatabaseState;
   private lock: Promise<void> = Promise.resolve();
   private readOnlyWarned = false;
+  private neonLoadedForUrl: string | null = null;
+  private neonRevision: string | null = null;
+  private syncPromise: Promise<void> | null = null;
 
   constructor() {
-    ensureDirs();
-    this.state = this.load();
+    this.seedTemplate = this.loadReadOnlySeedTemplate();
+    if (isNeonConfigured()) {
+      // Do not write to local disk or os.tmpdir() when Neon PostgreSQL is configured
+      this.state = structuredClone(this.seedTemplate);
+    } else {
+      ensureDirs();
+      this.state = this.loadLocal();
+    }
   }
 
   private tryReadDbFile(filePath: string): DatabaseState | null {
@@ -85,7 +101,7 @@ class MrcStore {
       }
     } catch (err) {
       console.error(`Failed to read database file at ${filePath}:`, err);
-      if (filePath === DB_FILE && !IS_SERVERLESS) {
+      if (filePath === DB_FILE && !IS_SERVERLESS && !isNeonConfigured()) {
         const backupPath = `${DB_FILE}.corrupt.${Date.now()}`;
         try {
           fs.copyFileSync(DB_FILE, backupPath);
@@ -97,14 +113,18 @@ class MrcStore {
     return null;
   }
 
-  private load(): DatabaseState {
+  private loadReadOnlySeedTemplate(): DatabaseState {
+    const bundled = this.tryReadDbFile(BUNDLED_DB_FILE);
+    if (bundled) return bundled;
+    return createInitialSeed();
+  }
+
+  private loadLocal(): DatabaseState {
     const existing = this.tryReadDbFile(DB_FILE);
     if (existing) return existing;
 
     if (IS_SERVERLESS) {
-      const bundled = this.tryReadDbFile(BUNDLED_DB_FILE);
-      if (bundled) return bundled;
-      return createInitialSeed();
+      return structuredClone(this.seedTemplate);
     }
 
     const seeded = createInitialSeed();
@@ -113,6 +133,9 @@ class MrcStore {
   }
 
   private persistSync(nextState: DatabaseState): void {
+    if (isNeonConfigured()) {
+      return;
+    }
     if (!ensureDirs()) {
       if (!this.readOnlyWarned) {
         this.readOnlyWarned = true;
@@ -137,6 +160,45 @@ class MrcStore {
     }
   }
 
+  public isUsingNeon(): boolean {
+    return isNeonConfigured();
+  }
+
+  public isNeonSynced(): boolean {
+    const url = getDatabaseUrl();
+    return Boolean(url && this.neonLoadedForUrl === url);
+  }
+
+  public async ensureFresh(force = false): Promise<void> {
+    const url = getDatabaseUrl();
+    if (!url) return;
+
+    if (this.syncPromise) {
+      await this.syncPromise;
+      if (!force) return;
+    }
+
+    this.syncPromise = (async () => {
+      const needsFullLoad = force || this.neonLoadedForUrl !== url || this.neonRevision === null;
+      if (!needsFullLoad) {
+        const remoteRev = await getCmsRevisionFromNeon();
+        if (remoteRev && remoteRev === this.neonRevision) {
+          return;
+        }
+      }
+      const loaded = await loadCmsStateFromNeon(this.seedTemplate);
+      this.state = loaded.state;
+      this.neonRevision = loaded.revision;
+      this.neonLoadedForUrl = url;
+    })();
+
+    try {
+      await this.syncPromise;
+    } finally {
+      this.syncPromise = null;
+    }
+  }
+
   public getState(): DatabaseState {
     return this.state;
   }
@@ -151,6 +213,19 @@ class MrcStore {
     await prev;
 
     try {
+      if (isNeonConfigured()) {
+        await this.ensureFresh();
+        const before = structuredClone(this.state);
+        const snapshot = structuredClone(this.state);
+        const result = await fn(snapshot);
+        const nextRev = await persistCmsDiffToNeon(before, snapshot);
+        if (nextRev) {
+          this.neonRevision = nextRev;
+        }
+        this.state = snapshot;
+        return result;
+      }
+
       const snapshot = structuredClone(this.state);
       const result = await fn(snapshot);
       this.persistSync(snapshot);

@@ -1,9 +1,9 @@
 // server/apiApp.ts
 import "dotenv/config";
-import crypto4 from "crypto";
+import crypto6 from "crypto";
 import express from "express";
-import fs3 from "fs";
-import path3 from "path";
+import fs4 from "fs";
+import path4 from "path";
 import { z as z2 } from "zod";
 
 // server/email.ts
@@ -1870,16 +1870,486 @@ async function updateQuotationInNeon(id, patch, actorName, poolOverride) {
 }
 
 // server/submissionHelpers.ts
-import crypto2 from "crypto";
+import crypto3 from "crypto";
 import fs2 from "fs";
 import path2 from "path";
 import { z } from "zod";
 
 // server/store.ts
-import crypto from "crypto";
+import crypto2 from "crypto";
 import fs from "fs";
 import os from "os";
 import path from "path";
+
+// server/neonCms.ts
+import crypto from "crypto";
+var CMS_COLLECTIONS = [
+  "users",
+  "categories",
+  "products",
+  "services",
+  "banners",
+  "pages",
+  "navigation",
+  "media"
+];
+var BOOTSTRAP_CMS_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS cms_singletons (
+    key VARCHAR(80) PRIMARY KEY,
+    data JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS cms_records (
+    collection VARCHAR(40) NOT NULL,
+    record_id VARCHAR(120) NOT NULL,
+    slug VARCHAR(200),
+    status VARCHAR(24),
+    display_order INT NOT NULL DEFAULT 0,
+    data JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (collection, record_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_cms_records_collection_order ON cms_records(collection, status, display_order)`,
+  `CREATE INDEX IF NOT EXISTS idx_cms_records_collection_slug ON cms_records(collection, slug)`,
+  `CREATE TABLE IF NOT EXISTS cms_sessions (
+    token_hash VARCHAR(128) PRIMARY KEY,
+    user_id VARCHAR(120) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMPTZ NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_cms_sessions_expires_at ON cms_sessions(expires_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_cms_sessions_user_id ON cms_sessions(user_id)`,
+  `CREATE TABLE IF NOT EXISTS cms_audit_logs (
+    id VARCHAR(120) PRIMARY KEY,
+    actor_name VARCHAR(120) NOT NULL,
+    actor_email VARCHAR(180) NOT NULL,
+    actor_role VARCHAR(40) NOT NULL,
+    action VARCHAR(40) NOT NULL,
+    entity_type VARCHAR(40) NOT NULL,
+    entity_id VARCHAR(120),
+    summary TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_cms_audit_logs_created_at ON cms_audit_logs(created_at DESC)`
+];
+var cmsSchemaEnsuredForUrl = null;
+var cmsSchemaPromise = null;
+function extractCode(err) {
+  if (typeof err === "object" && err !== null) {
+    if ("code" in err && err.code) {
+      return String(err.code);
+    }
+    if ("cause" in err) {
+      return extractCode(err.cause);
+    }
+  }
+  return "";
+}
+function isPgSqlError2(err) {
+  const code = extractCode(err);
+  return /^[0-9A-Z]{5}$/.test(code) && code !== "ETIMEDOUT";
+}
+async function cmsCoreTablesExist(pool) {
+  try {
+    const res = await pool.query(
+      `SELECT
+         to_regclass('public.cms_singletons') AS singletons,
+         to_regclass('public.cms_records') AS records,
+         to_regclass('public.cms_sessions') AS sessions,
+         to_regclass('public.cms_audit_logs') AS audit_logs`
+    );
+    const row = res.rows[0];
+    if (!row) return false;
+    return Boolean(row.singletons && row.records && row.sessions && row.audit_logs);
+  } catch (err) {
+    const code = extractCode(err);
+    if (!code || code === "28P01" || code === "3D000" || !isPgSqlError2(err)) {
+      throw err;
+    }
+    return false;
+  }
+}
+async function ensureCmsSchema(poolOverride) {
+  if (poolOverride) {
+    for (const stmt of BOOTSTRAP_CMS_STATEMENTS) {
+      await poolOverride.query(stmt);
+    }
+    return;
+  }
+  const url = getDatabaseUrl();
+  if (!url) return;
+  if (cmsSchemaEnsuredForUrl === url) return;
+  if (cmsSchemaPromise) return cmsSchemaPromise;
+  const pool = getNeonHttpPool();
+  cmsSchemaPromise = (async () => {
+    try {
+      const exists = await cmsCoreTablesExist(pool);
+      if (!exists) {
+        for (const stmt of BOOTSTRAP_CMS_STATEMENTS) {
+          await pool.query(stmt);
+        }
+      }
+      cmsSchemaEnsuredForUrl = url;
+    } catch (err) {
+      console.error(`[neon-cms] ensureCmsSchema failed: ${formatDbErrorMessage(err)}`);
+      throw err;
+    } finally {
+      cmsSchemaPromise = null;
+    }
+  })();
+  return cmsSchemaPromise;
+}
+function getRecordMeta(collection, item) {
+  const rec = item;
+  const id = String(rec.id || "");
+  const slug = typeof rec.slug === "string" && rec.slug.trim() ? rec.slug.trim() : null;
+  const status = typeof rec.status === "string" ? rec.status : collection === "users" ? rec.active === false ? "INACTIVE" : "ACTIVE" : collection === "navigation" ? rec.visible === false ? "HIDDEN" : "VISIBLE" : null;
+  const displayOrder = typeof rec.displayOrder === "number" && Number.isFinite(rec.displayOrder) ? Math.trunc(rec.displayOrder) : 0;
+  return { id, slug, status, displayOrder };
+}
+function getCollectionArray(state, collection) {
+  return state[collection];
+}
+function extractSingletons(state) {
+  return {
+    meta: state.meta,
+    banner_config: state.bannerConfig,
+    theme: state.theme,
+    settings: state.settings,
+    email_settings: state.emailSettings
+  };
+}
+function parseJsonValue(val, fallback) {
+  if (val === null || val === void 0) return fallback;
+  if (typeof val === "string") {
+    try {
+      return JSON.parse(val);
+    } catch {
+      return fallback;
+    }
+  }
+  return val;
+}
+function newRevisionId() {
+  return `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+}
+async function upsertSingleton(client, key, data) {
+  await client.query(
+    `INSERT INTO cms_singletons (key, data, updated_at)
+     VALUES ($1, $2::jsonb, NOW())
+     ON CONFLICT (key) DO UPDATE
+     SET data = EXCLUDED.data, updated_at = NOW()`,
+    [key, JSON.stringify(data)]
+  );
+}
+async function upsertRecord(client, collection, item) {
+  const { id, slug, status, displayOrder } = getRecordMeta(collection, item);
+  if (!id) return;
+  await client.query(
+    `INSERT INTO cms_records (collection, record_id, slug, status, display_order, data, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, NOW())
+     ON CONFLICT (collection, record_id) DO UPDATE
+     SET slug = EXCLUDED.slug,
+         status = EXCLUDED.status,
+         display_order = EXCLUDED.display_order,
+         data = EXCLUDED.data,
+         updated_at = NOW()`,
+    [collection, id, slug, status, displayOrder, JSON.stringify(item)]
+  );
+}
+async function migrateSeedStateToNeonIfNeeded(seedState, poolOverride) {
+  const pool = poolOverride || getNeonHttpPool();
+  await ensureCmsSchema(poolOverride);
+  const markerRes = await pool.query(
+    `SELECT data FROM cms_singletons WHERE key = 'migration_v1' LIMIT 1`
+  );
+  if (markerRes.rows.length > 0) {
+    const revRes = await pool.query(
+      `SELECT data FROM cms_singletons WHERE key = 'revision' LIMIT 1`
+    );
+    const revObj = parseJsonValue(revRes.rows[0]?.data, {});
+    return { migrated: false, revision: revObj.rev || "0" };
+  }
+  const existingCountsRes = await pool.query(
+    `SELECT collection, COUNT(*)::int AS cnt FROM cms_records GROUP BY collection`
+  );
+  const existingCounts = /* @__PURE__ */ new Map();
+  for (const row of existingCountsRes.rows) {
+    existingCounts.set(String(row.collection), Number(row.cnt || 0));
+  }
+  const revision = newRevisionId();
+  await withTransaction(pool, async (client) => {
+    const singletons = extractSingletons(seedState);
+    for (const [key, data] of Object.entries(singletons)) {
+      await client.query(
+        `INSERT INTO cms_singletons (key, data, updated_at)
+         VALUES ($1, $2::jsonb, NOW())
+         ON CONFLICT (key) DO NOTHING`,
+        [key, JSON.stringify(data)]
+      );
+    }
+    for (const collection of CMS_COLLECTIONS) {
+      if ((existingCounts.get(collection) || 0) > 0) continue;
+      for (const item of getCollectionArray(seedState, collection)) {
+        const { id, slug, status, displayOrder } = getRecordMeta(collection, item);
+        if (!id) continue;
+        await client.query(
+          `INSERT INTO cms_records (collection, record_id, slug, status, display_order, data, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6::jsonb, NOW())
+           ON CONFLICT (collection, record_id) DO NOTHING`,
+          [collection, id, slug, status, displayOrder, JSON.stringify(item)]
+        );
+      }
+    }
+    for (const log of seedState.auditLogs.slice(0, 100)) {
+      await client.query(
+        `INSERT INTO cms_audit_logs (id, actor_name, actor_email, actor_role, action, entity_type, entity_id, summary, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::timestamptz)
+         ON CONFLICT (id) DO NOTHING`,
+        [
+          log.id,
+          log.actorName,
+          log.actorEmail,
+          log.actorRole,
+          log.action,
+          log.entityType,
+          log.entityId || null,
+          log.summary,
+          log.createdAt || (/* @__PURE__ */ new Date()).toISOString()
+        ]
+      );
+    }
+    await client.query(
+      `INSERT INTO cms_singletons (key, data, updated_at)
+       VALUES ('migration_v1', $1::jsonb, NOW())
+       ON CONFLICT (key) DO NOTHING`,
+      [JSON.stringify({ version: 1, migratedAt: (/* @__PURE__ */ new Date()).toISOString() })]
+    );
+    await upsertSingleton(client, "revision", { rev: revision, updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
+  });
+  return { migrated: true, revision };
+}
+async function getCmsRevisionFromNeon(poolOverride) {
+  if (!poolOverride && !isNeonConfigured()) return null;
+  const pool = poolOverride || getNeonHttpPool();
+  await ensureCmsSchema(poolOverride);
+  const res = await pool.query(
+    `SELECT data FROM cms_singletons WHERE key = 'revision' LIMIT 1`
+  );
+  if (res.rows.length === 0) return null;
+  const parsed = parseJsonValue(res.rows[0].data, {});
+  return typeof parsed.rev === "string" ? parsed.rev : null;
+}
+async function loadCmsStateFromNeon(fallbackTemplate, poolOverride) {
+  const pool = poolOverride || getNeonHttpPool();
+  const { revision: migratedRev } = await migrateSeedStateToNeonIfNeeded(fallbackTemplate, poolOverride);
+  const [singletonsRes, recordsRes, sessionsRes, auditRes] = await Promise.all([
+    pool.query(`SELECT key, data FROM cms_singletons`),
+    pool.query(
+      `SELECT collection, record_id, data
+       FROM cms_records
+       ORDER BY collection ASC, display_order ASC, record_id ASC`
+    ),
+    pool.query(
+      `SELECT token_hash, user_id, created_at, last_activity_at, expires_at
+       FROM cms_sessions
+       WHERE expires_at > NOW()
+       ORDER BY expires_at DESC
+       LIMIT 200`
+    ),
+    pool.query(
+      `SELECT id, actor_name, actor_email, actor_role, action, entity_type, entity_id, summary, created_at
+       FROM cms_audit_logs
+       ORDER BY created_at DESC
+       LIMIT 300`
+    )
+  ]);
+  const singletonMap = /* @__PURE__ */ new Map();
+  for (const row of singletonsRes.rows) {
+    singletonMap.set(String(row.key), parseJsonValue(row.data, null));
+  }
+  const collections = {
+    users: [],
+    categories: [],
+    products: [],
+    services: [],
+    banners: [],
+    pages: [],
+    navigation: [],
+    media: []
+  };
+  for (const row of recordsRes.rows) {
+    const col = String(row.collection);
+    if (!CMS_COLLECTIONS.includes(col)) continue;
+    const item = parseJsonValue(row.data, null);
+    if (item && typeof item === "object") {
+      collections[col].push(item);
+    }
+  }
+  const sessions = sessionsRes.rows.map((r) => ({
+    tokenHash: String(r.token_hash),
+    userId: String(r.user_id),
+    createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
+    lastActivityAt: r.last_activity_at instanceof Date ? r.last_activity_at.toISOString() : String(r.last_activity_at),
+    expiresAt: r.expires_at instanceof Date ? r.expires_at.toISOString() : String(r.expires_at)
+  }));
+  const auditLogs = auditRes.rows.map((r) => ({
+    id: String(r.id),
+    actorName: String(r.actor_name),
+    actorEmail: String(r.actor_email),
+    actorRole: String(r.actor_role),
+    action: String(r.action),
+    entityType: String(r.entity_type),
+    entityId: r.entity_id ? String(r.entity_id) : void 0,
+    summary: String(r.summary),
+    createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at)
+  }));
+  const revObj = singletonMap.get("revision");
+  const revision = typeof revObj?.rev === "string" ? revObj.rev : migratedRev;
+  const state = {
+    meta: singletonMap.get("meta") || structuredClone(fallbackTemplate.meta),
+    bannerConfig: singletonMap.get("banner_config") || structuredClone(fallbackTemplate.bannerConfig),
+    theme: singletonMap.get("theme") || structuredClone(fallbackTemplate.theme),
+    settings: singletonMap.get("settings") || structuredClone(fallbackTemplate.settings),
+    emailSettings: singletonMap.get("email_settings") || structuredClone(fallbackTemplate.emailSettings),
+    users: collections.users,
+    categories: collections.categories,
+    products: collections.products,
+    services: collections.services,
+    banners: collections.banners,
+    pages: collections.pages,
+    navigation: collections.navigation,
+    media: collections.media,
+    sessions,
+    auditLogs,
+    // Commercial records live in normalized tables (enquiries, quotation_requests, email_delivery_logs) in server/neonDb.ts
+    enquiries: [],
+    quotations: [],
+    emailLogs: []
+  };
+  return { state, revision };
+}
+async function persistCmsDiffToNeon(prev, next, poolOverride) {
+  const pool = poolOverride || getNeonHttpPool();
+  await ensureCmsSchema(poolOverride);
+  const prevSingletons = extractSingletons(prev);
+  const nextSingletons = extractSingletons(next);
+  const changedSingletons = [];
+  for (const [key, data] of Object.entries(nextSingletons)) {
+    if (JSON.stringify(prevSingletons[key]) !== JSON.stringify(data)) {
+      changedSingletons.push([key, data]);
+    }
+  }
+  const upserts = [];
+  const deletes = [];
+  for (const collection of CMS_COLLECTIONS) {
+    const prevMap = /* @__PURE__ */ new Map();
+    for (const item of getCollectionArray(prev, collection)) {
+      const id = String(item.id || "");
+      if (id) prevMap.set(id, JSON.stringify(item));
+    }
+    const nextIds = /* @__PURE__ */ new Set();
+    for (const item of getCollectionArray(next, collection)) {
+      const id = String(item.id || "");
+      if (!id) continue;
+      nextIds.add(id);
+      const serialized = JSON.stringify(item);
+      if (prevMap.get(id) !== serialized) {
+        upserts.push({ collection, item });
+      }
+    }
+    for (const prevId of prevMap.keys()) {
+      if (!nextIds.has(prevId)) {
+        deletes.push({ collection, id: prevId });
+      }
+    }
+  }
+  const prevSessions = /* @__PURE__ */ new Map();
+  for (const s of prev.sessions) {
+    prevSessions.set(s.tokenHash, JSON.stringify(s));
+  }
+  const nextSessionHashes = /* @__PURE__ */ new Set();
+  const sessionUpserts = [];
+  const sessionDeletes = [];
+  for (const s of next.sessions) {
+    nextSessionHashes.add(s.tokenHash);
+    if (prevSessions.get(s.tokenHash) !== JSON.stringify(s)) {
+      sessionUpserts.push(s);
+    }
+  }
+  for (const hash of prevSessions.keys()) {
+    if (!nextSessionHashes.has(hash)) {
+      sessionDeletes.push(hash);
+    }
+  }
+  const prevAuditIds = new Set(prev.auditLogs.map((a) => a.id));
+  const newAuditLogs = next.auditLogs.filter((a) => !prevAuditIds.has(a.id));
+  const hasChanges = changedSingletons.length > 0 || upserts.length > 0 || deletes.length > 0 || sessionUpserts.length > 0 || sessionDeletes.length > 0 || newAuditLogs.length > 0;
+  if (!hasChanges) {
+    return "";
+  }
+  const revision = newRevisionId();
+  const bumpContentRevision = changedSingletons.length > 0 || upserts.length > 0 || deletes.length > 0 || newAuditLogs.length > 0;
+  await withTransaction(pool, async (client) => {
+    for (const [key, data] of changedSingletons) {
+      await upsertSingleton(client, key, data);
+    }
+    for (const entry of upserts) {
+      await upsertRecord(client, entry.collection, entry.item);
+    }
+    for (const del of deletes) {
+      await client.query(
+        `DELETE FROM cms_records WHERE collection = $1 AND record_id = $2`,
+        [del.collection, del.id]
+      );
+    }
+    for (const s of sessionUpserts) {
+      await client.query(
+        `INSERT INTO cms_sessions (token_hash, user_id, created_at, last_activity_at, expires_at)
+         VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5::timestamptz)
+         ON CONFLICT (token_hash) DO UPDATE
+         SET last_activity_at = EXCLUDED.last_activity_at,
+             expires_at = EXCLUDED.expires_at`,
+        [
+          s.tokenHash,
+          s.userId,
+          s.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+          s.lastActivityAt || s.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+          s.expiresAt
+        ]
+      );
+    }
+    for (const hash of sessionDeletes) {
+      await client.query(`DELETE FROM cms_sessions WHERE token_hash = $1`, [hash]);
+    }
+    if (sessionUpserts.length > 0 || sessionDeletes.length > 0) {
+      await client.query(`DELETE FROM cms_sessions WHERE expires_at <= NOW()`);
+    }
+    for (const log of newAuditLogs) {
+      await client.query(
+        `INSERT INTO cms_audit_logs (id, actor_name, actor_email, actor_role, action, entity_type, entity_id, summary, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::timestamptz)
+         ON CONFLICT (id) DO NOTHING`,
+        [
+          log.id,
+          log.actorName,
+          log.actorEmail,
+          log.actorRole,
+          log.action,
+          log.entityType,
+          log.entityId || null,
+          log.summary,
+          log.createdAt || (/* @__PURE__ */ new Date()).toISOString()
+        ]
+      );
+    }
+    if (bumpContentRevision) {
+      await upsertSingleton(client, "revision", { rev: revision, updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
+    }
+  });
+  return bumpContentRevision ? revision : "";
+}
 
 // server/seed.ts
 var IMG = {
@@ -3149,32 +3619,40 @@ function ensureDirs() {
   }
 }
 function hashPassword(password, existingSalt) {
-  const salt = existingSalt || crypto.randomBytes(16).toString("hex");
-  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
+  const salt = existingSalt || crypto2.randomBytes(16).toString("hex");
+  const derived = crypto2.scryptSync(password, salt, 64).toString("hex");
   return { hash: derived, salt };
 }
 function verifyPassword(password, expectedHash, salt) {
-  const derived = crypto.scryptSync(password, salt, 64);
+  const derived = crypto2.scryptSync(password, salt, 64);
   const expectedBuf = Buffer.from(expectedHash, "hex");
   if (derived.length !== expectedBuf.length) return false;
-  return crypto.timingSafeEqual(derived, expectedBuf);
+  return crypto2.timingSafeEqual(derived, expectedBuf);
 }
 function hashToken(token) {
-  return crypto.createHash("sha256").update(token).digest("hex");
+  return crypto2.createHash("sha256").update(token).digest("hex");
 }
 function sanitizeUser(user) {
   const { passwordHash: _ph, passwordSalt: _ps, ...safe } = user;
   return safe;
 }
 function generateId(prefix) {
-  return `${prefix}-${crypto.randomUUID().slice(0, 12)}`;
+  return `${prefix}-${crypto2.randomUUID().slice(0, 12)}`;
 }
 var MrcStore = class {
   constructor() {
     this.lock = Promise.resolve();
     this.readOnlyWarned = false;
-    ensureDirs();
-    this.state = this.load();
+    this.neonLoadedForUrl = null;
+    this.neonRevision = null;
+    this.syncPromise = null;
+    this.seedTemplate = this.loadReadOnlySeedTemplate();
+    if (isNeonConfigured()) {
+      this.state = structuredClone(this.seedTemplate);
+    } else {
+      ensureDirs();
+      this.state = this.loadLocal();
+    }
   }
   tryReadDbFile(filePath) {
     if (!fs.existsSync(filePath)) return null;
@@ -3190,7 +3668,7 @@ var MrcStore = class {
       }
     } catch (err) {
       console.error(`Failed to read database file at ${filePath}:`, err);
-      if (filePath === DB_FILE && !IS_SERVERLESS) {
+      if (filePath === DB_FILE && !IS_SERVERLESS && !isNeonConfigured()) {
         const backupPath = `${DB_FILE}.corrupt.${Date.now()}`;
         try {
           fs.copyFileSync(DB_FILE, backupPath);
@@ -3200,19 +3678,25 @@ var MrcStore = class {
     }
     return null;
   }
-  load() {
+  loadReadOnlySeedTemplate() {
+    const bundled = this.tryReadDbFile(BUNDLED_DB_FILE);
+    if (bundled) return bundled;
+    return createInitialSeed();
+  }
+  loadLocal() {
     const existing = this.tryReadDbFile(DB_FILE);
     if (existing) return existing;
     if (IS_SERVERLESS) {
-      const bundled = this.tryReadDbFile(BUNDLED_DB_FILE);
-      if (bundled) return bundled;
-      return createInitialSeed();
+      return structuredClone(this.seedTemplate);
     }
     const seeded = createInitialSeed();
     this.persistSync(seeded);
     return seeded;
   }
   persistSync(nextState) {
+    if (isNeonConfigured()) {
+      return;
+    }
     if (!ensureDirs()) {
       if (!this.readOnlyWarned) {
         this.readOnlyWarned = true;
@@ -3236,6 +3720,39 @@ var MrcStore = class {
       throw err;
     }
   }
+  isUsingNeon() {
+    return isNeonConfigured();
+  }
+  isNeonSynced() {
+    const url = getDatabaseUrl();
+    return Boolean(url && this.neonLoadedForUrl === url);
+  }
+  async ensureFresh(force = false) {
+    const url = getDatabaseUrl();
+    if (!url) return;
+    if (this.syncPromise) {
+      await this.syncPromise;
+      if (!force) return;
+    }
+    this.syncPromise = (async () => {
+      const needsFullLoad = force || this.neonLoadedForUrl !== url || this.neonRevision === null;
+      if (!needsFullLoad) {
+        const remoteRev = await getCmsRevisionFromNeon();
+        if (remoteRev && remoteRev === this.neonRevision) {
+          return;
+        }
+      }
+      const loaded = await loadCmsStateFromNeon(this.seedTemplate);
+      this.state = loaded.state;
+      this.neonRevision = loaded.revision;
+      this.neonLoadedForUrl = url;
+    })();
+    try {
+      await this.syncPromise;
+    } finally {
+      this.syncPromise = null;
+    }
+  }
   getState() {
     return this.state;
   }
@@ -3248,6 +3765,18 @@ var MrcStore = class {
     this.lock = prev.then(() => next);
     await prev;
     try {
+      if (isNeonConfigured()) {
+        await this.ensureFresh();
+        const before = structuredClone(this.state);
+        const snapshot2 = structuredClone(this.state);
+        const result2 = await fn(snapshot2);
+        const nextRev = await persistCmsDiffToNeon(before, snapshot2);
+        if (nextRev) {
+          this.neonRevision = nextRev;
+        }
+        this.state = snapshot2;
+        return result2;
+      }
       const snapshot = structuredClone(this.state);
       const result = await fn(snapshot);
       this.persistSync(snapshot);
@@ -3485,7 +4014,7 @@ function saveIncomingAttachments(incoming, attachmentsDir) {
       if (!verifyAttachmentSignature(ext, buf)) {
         throw new Error(`Attachment "${displayName}" does not match its declared file format.`);
       }
-      const storedName = `att-${Date.now()}-${crypto2.randomBytes(8).toString("hex")}${ext}`;
+      const storedName = `att-${Date.now()}-${crypto3.randomBytes(8).toString("hex")}${ext}`;
       let persistedToDisk = false;
       if (diskWritable) {
         const targetPath = path2.resolve(safeBase, storedName);
@@ -4131,7 +4660,7 @@ function moveNavItem(items, id, direction) {
 }
 
 // server/auth.ts
-import crypto3 from "node:crypto";
+import crypto4 from "node:crypto";
 var SESSION_INACTIVITY_MS = 60 * 60 * 1e3;
 var SESSION_TOUCH_THROTTLE_MS = 60 * 1e3;
 function createSessionExpiry(nowMs = Date.now()) {
@@ -4165,11 +4694,11 @@ function touchSessionRecord(session, nowMs = Date.now()) {
   };
 }
 function deriveSessionSigningKey(secretMaterial) {
-  return crypto3.createHash("sha256").update(`mrc-cms-session:v1:${secretMaterial}`).digest();
+  return crypto4.createHash("sha256").update(`mrc-cms-session:v1:${secretMaterial}`).digest();
 }
 function signStatelessSessionToken(payload, secretMaterial) {
   const body = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
-  const sig = crypto3.createHmac("sha256", deriveSessionSigningKey(secretMaterial)).update(body).digest("base64url");
+  const sig = crypto4.createHmac("sha256", deriveSessionSigningKey(secretMaterial)).update(body).digest("base64url");
   return `v1.${body}.${sig}`;
 }
 function parseStatelessSessionPayload(token) {
@@ -4192,7 +4721,7 @@ function verifyStatelessSessionToken(token, secretMaterial, nowMs = Date.now()) 
   const payload = parseStatelessSessionPayload(token);
   if (!payload || payload.exp <= nowMs) return null;
   if (!secretMaterial) return null;
-  const expectedSig = crypto3.createHmac("sha256", deriveSessionSigningKey(secretMaterial)).update(parts[1]).digest();
+  const expectedSig = crypto4.createHmac("sha256", deriveSessionSigningKey(secretMaterial)).update(parts[1]).digest();
   let actualSig;
   try {
     actualSig = Buffer.from(parts[2], "base64url");
@@ -4200,8 +4729,268 @@ function verifyStatelessSessionToken(token, secretMaterial, nowMs = Date.now()) 
     return null;
   }
   if (actualSig.length !== expectedSig.length) return null;
-  if (!crypto3.timingSafeEqual(actualSig, expectedSig)) return null;
+  if (!crypto4.timingSafeEqual(actualSig, expectedSig)) return null;
   return payload;
+}
+
+// server/mediaStorage.ts
+import crypto5 from "crypto";
+import fs3 from "fs";
+import path3 from "path";
+function getActiveMediaProvider() {
+  const hasCloudinary = Boolean(
+    process.env.CLOUDINARY_CLOUD_NAME?.trim() && process.env.CLOUDINARY_API_KEY?.trim() && process.env.CLOUDINARY_API_SECRET?.trim()
+  );
+  if (hasCloudinary) return "cloudinary";
+  const hasS3 = Boolean(
+    process.env.S3_BUCKET?.trim() && process.env.S3_REGION?.trim() && process.env.S3_ACCESS_KEY_ID?.trim() && process.env.S3_SECRET_ACCESS_KEY?.trim()
+  );
+  if (hasS3) return "s3";
+  return "local";
+}
+function isDurableMediaConfigured() {
+  return getActiveMediaProvider() !== "local";
+}
+function cloudinaryResourceType(mimeType) {
+  if (mimeType.startsWith("image/")) return "image";
+  if (mimeType.startsWith("video/")) return "video";
+  return "raw";
+}
+async function uploadToCloudinary(buffer, fileName, mimeType, fetchFn) {
+  const cloudName = (process.env.CLOUDINARY_CLOUD_NAME || "").trim();
+  const apiKey = (process.env.CLOUDINARY_API_KEY || "").trim();
+  const apiSecret = (process.env.CLOUDINARY_API_SECRET || "").trim();
+  const folder = "mrc-international";
+  const timestamp = String(Math.floor(Date.now() / 1e3));
+  const resourceType = cloudinaryResourceType(mimeType);
+  const signaturePayload = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
+  const signature = crypto5.createHash("sha1").update(signaturePayload).digest("hex");
+  const form = new FormData();
+  form.append("file", new Blob([new Uint8Array(buffer)], { type: mimeType }), fileName);
+  form.append("api_key", apiKey);
+  form.append("timestamp", timestamp);
+  form.append("folder", folder);
+  form.append("signature", signature);
+  const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${resourceType}/upload`;
+  const res = await fetchFn(endpoint, { method: "POST", body: form });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Cloudinary upload failed (${res.status}): ${errText.slice(0, 200)}`);
+  }
+  const data = await res.json();
+  if (!data.secure_url) {
+    throw new Error("Cloudinary upload did not return a secure URL.");
+  }
+  return {
+    url: data.secure_url,
+    provider: "cloudinary",
+    storageKey: `${resourceType}:${data.public_id || ""}`
+  };
+}
+async function deleteFromCloudinary(storageKey, fetchFn) {
+  const cloudName = (process.env.CLOUDINARY_CLOUD_NAME || "").trim();
+  const apiKey = (process.env.CLOUDINARY_API_KEY || "").trim();
+  const apiSecret = (process.env.CLOUDINARY_API_SECRET || "").trim();
+  if (!cloudName || !apiKey || !apiSecret) return;
+  const sepIdx = storageKey.indexOf(":");
+  const resourceType = sepIdx > 0 ? storageKey.slice(0, sepIdx) : "image";
+  const publicId = sepIdx > 0 ? storageKey.slice(sepIdx + 1) : storageKey;
+  if (!publicId) return;
+  const timestamp = String(Math.floor(Date.now() / 1e3));
+  const signature = crypto5.createHash("sha1").update(`public_id=${publicId}&timestamp=${timestamp}${apiSecret}`).digest("hex");
+  const body = new URLSearchParams({
+    public_id: publicId,
+    timestamp,
+    api_key: apiKey,
+    signature
+  });
+  await fetchFn(
+    `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${encodeURIComponent(resourceType)}/destroy`,
+    { method: "POST", body }
+  ).catch(() => {
+  });
+}
+function hmacSha256(key, msg) {
+  return crypto5.createHmac("sha256", key).update(msg, "utf8").digest();
+}
+function sha256Hex(data) {
+  return crypto5.createHash("sha256").update(data).digest("hex");
+}
+function buildS3SigV4Headers(params) {
+  const now = /* @__PURE__ */ new Date();
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
+  const dateStamp = amzDate.slice(0, 8);
+  const service = "s3";
+  const headerPairs = [
+    ["host", params.host],
+    ["x-amz-content-sha256", params.payloadHash],
+    ["x-amz-date", amzDate]
+  ];
+  if (params.contentType) {
+    headerPairs.push(["content-type", params.contentType]);
+  }
+  headerPairs.sort((a, b) => a[0].localeCompare(b[0]));
+  const canonicalHeaders = headerPairs.map(([k, v]) => `${k}:${v}
+`).join("");
+  const signedHeaders = headerPairs.map(([k]) => k).join(";");
+  const canonicalRequest = [
+    params.method,
+    params.canonicalUri,
+    "",
+    canonicalHeaders,
+    signedHeaders,
+    params.payloadHash
+  ].join("\n");
+  const credentialScope = `${dateStamp}/${params.region}/${service}/aws4_request`;
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    credentialScope,
+    sha256Hex(canonicalRequest)
+  ].join("\n");
+  const kDate = hmacSha256(`AWS4${params.secretAccessKey}`, dateStamp);
+  const kRegion = hmacSha256(kDate, params.region);
+  const kService = hmacSha256(kRegion, service);
+  const kSigning = hmacSha256(kService, "aws4_request");
+  const signature = crypto5.createHmac("sha256", kSigning).update(stringToSign, "utf8").digest("hex");
+  const headers = {
+    Authorization: `AWS4-HMAC-SHA256 Credential=${params.accessKeyId}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`,
+    "x-amz-content-sha256": params.payloadHash,
+    "x-amz-date": amzDate
+  };
+  if (params.contentType) {
+    headers["Content-Type"] = params.contentType;
+  }
+  return headers;
+}
+async function uploadToS3(buffer, fileName, mimeType, fetchFn) {
+  const bucket = (process.env.S3_BUCKET || "").trim();
+  const region = (process.env.S3_REGION || "").trim();
+  const accessKeyId = (process.env.S3_ACCESS_KEY_ID || "").trim();
+  const secretAccessKey = (process.env.S3_SECRET_ACCESS_KEY || "").trim();
+  const safeKey = `mrc-media/${Date.now()}-${crypto5.randomUUID().slice(0, 8)}-${path3.basename(fileName).replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+  const host = `${bucket}.s3.${region}.amazonaws.com`;
+  const canonicalUri = `/${safeKey.split("/").map(encodeURIComponent).join("/")}`;
+  const payloadHash = sha256Hex(buffer);
+  const headers = buildS3SigV4Headers({
+    method: "PUT",
+    host,
+    canonicalUri,
+    region,
+    accessKeyId,
+    secretAccessKey,
+    payloadHash,
+    contentType: mimeType
+  });
+  const url = `https://${host}${canonicalUri}`;
+  const res = await fetchFn(url, {
+    method: "PUT",
+    headers,
+    body: new Uint8Array(buffer)
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`S3 upload failed (${res.status}): ${errText.slice(0, 200)}`);
+  }
+  return {
+    url,
+    provider: "s3",
+    storageKey: safeKey
+  };
+}
+async function deleteFromS3(storageKey, fetchFn) {
+  const bucket = (process.env.S3_BUCKET || "").trim();
+  const region = (process.env.S3_REGION || "").trim();
+  const accessKeyId = (process.env.S3_ACCESS_KEY_ID || "").trim();
+  const secretAccessKey = (process.env.S3_SECRET_ACCESS_KEY || "").trim();
+  if (!bucket || !region || !accessKeyId || !secretAccessKey || !storageKey) return;
+  const host = `${bucket}.s3.${region}.amazonaws.com`;
+  const canonicalUri = `/${storageKey.split("/").map(encodeURIComponent).join("/")}`;
+  const headers = buildS3SigV4Headers({
+    method: "DELETE",
+    host,
+    canonicalUri,
+    region,
+    accessKeyId,
+    secretAccessKey,
+    payloadHash: sha256Hex("")
+  });
+  await fetchFn(`https://${host}${canonicalUri}`, { method: "DELETE", headers }).catch(() => {
+  });
+}
+async function uploadMediaAsset(buffer, fileName, mimeType, ext, options) {
+  const provider = getActiveMediaProvider();
+  const fetchFn = options?.fetchFn || fetch;
+  if (provider === "cloudinary") {
+    return uploadToCloudinary(buffer, fileName, mimeType, fetchFn);
+  }
+  if (provider === "s3") {
+    return uploadToS3(buffer, fileName, mimeType, fetchFn);
+  }
+  if (options?.isServerless) {
+    throw new Error(
+      "Durable media storage is not configured. Set Cloudinary (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET) or S3 (S3_BUCKET, S3_REGION, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY) environment variables, or add an external HTTPS media URL."
+    );
+  }
+  const storedName = `${Date.now()}-${crypto5.randomBytes(6).toString("hex")}${ext}`;
+  const targetPath = path3.resolve(UPLOADS_DIR, storedName);
+  if (!targetPath.startsWith(UPLOADS_DIR + path3.sep)) {
+    throw new Error("Invalid upload target path.");
+  }
+  fs3.mkdirSync(UPLOADS_DIR, { recursive: true });
+  fs3.writeFileSync(targetPath, buffer);
+  return {
+    url: `/uploads/${storedName}`,
+    provider: "local",
+    storageKey: storedName
+  };
+}
+async function deleteStoredMediaObject(asset, fetchFn = fetch) {
+  if (asset.storageProvider === "cloudinary" && asset.storageKey) {
+    await deleteFromCloudinary(asset.storageKey, fetchFn);
+    return;
+  }
+  if (asset.storageProvider === "s3" && asset.storageKey) {
+    await deleteFromS3(asset.storageKey, fetchFn);
+    return;
+  }
+  if (asset.url.startsWith("/uploads/")) {
+    const fileName = path3.basename(asset.url);
+    const resolved = path3.resolve(UPLOADS_DIR, fileName);
+    if (resolved.startsWith(UPLOADS_DIR + path3.sep) && fs3.existsSync(resolved)) {
+      fs3.unlinkSync(resolved);
+    }
+  }
+}
+function findMediaAssetReferences(state, targetUrl) {
+  const url = targetUrl.trim();
+  if (!url) return [];
+  const refs = [];
+  for (const cat of state.categories) {
+    if (cat.imageUrl === url) refs.push({ type: "Category", id: cat.id, label: cat.name });
+  }
+  for (const prod of state.products) {
+    if (prod.imageUrl === url || prod.gallery.includes(url) || prod.documents.some((d) => d.url === url)) {
+      refs.push({ type: "Product", id: prod.id, label: prod.name });
+    }
+  }
+  for (const srv of state.services) {
+    if (srv.imageUrl === url) refs.push({ type: "Service", id: srv.id, label: srv.title });
+  }
+  for (const slide of state.banners) {
+    if (slide.desktopImageUrl === url || slide.mobileImageUrl === url || slide.videoUrl === url || slide.videoPosterUrl === url) {
+      refs.push({ type: "Banner", id: slide.id, label: slide.headline });
+    }
+  }
+  for (const page of state.pages) {
+    if (page.sections.some((s) => s.imageUrl === url)) {
+      refs.push({ type: "Page", id: page.id, label: page.name });
+    }
+  }
+  if (state.theme.logoImageUrl === url) {
+    refs.push({ type: "Theme", id: "theme", label: "Brand Logo" });
+  }
+  return refs;
 }
 
 // server/botProtection.ts
@@ -4454,7 +5243,7 @@ function issueSessionToken(user, nowMs, expiresAtMs) {
       secret
     );
   }
-  return crypto4.randomBytes(32).toString("base64url");
+  return crypto6.randomBytes(32).toString("base64url");
 }
 function requireAuth(allowedRoles) {
   return async (req, res, next) => {
@@ -4563,7 +5352,7 @@ var CAN_EDIT_CONTENT = ["SUPER_ADMIN", "CONTENT_ADMIN"];
 var CAN_MANAGE_SALES = ["SUPER_ADMIN", "SALES_USER"];
 var ONLY_SUPER_ADMIN = ["SUPER_ADMIN"];
 var safeUrlSchema = z2.string().max(500).refine((v) => isSafeUrl(v), { message: "URL must use http, https, mailto, tel, or a relative path." });
-var ATTACHMENTS_DIR = path3.resolve(UPLOADS_DIR, "attachments");
+var ATTACHMENTS_DIR = path4.resolve(UPLOADS_DIR, "attachments");
 var setupSchema = z2.object({
   name: z2.string().trim().min(2).max(100),
   email: z2.string().trim().email().max(180),
@@ -4612,6 +5401,19 @@ function createApiApp(options = {}) {
   if (options.mountExtraRoutes) {
     options.mountExtraRoutes(app2);
   }
+  app2.use("/api", async (req, res, next) => {
+    if (req.path === "/health" || !isNeonConfigured()) {
+      return next();
+    }
+    try {
+      await store.ensureFresh();
+      return next();
+    } catch (err) {
+      const hint = describeDbErrorHint(err);
+      console.error("[api] Neon CMS sync failed:", redactErrorText(err));
+      return res.status(500).json({ error: `Unable to load data from the database. ${hint}` });
+    }
+  });
   app2.use("/api/public", publicApiHeadersMiddleware, publicBurstLimit, publicReadLimit);
   app2.get("/api/public/products", publicSearchLimit);
   app2.get("/api/health", (_req, res) => {
@@ -4624,6 +5426,8 @@ function createApiApp(options = {}) {
       authAvailable: true,
       storageMode: neonConfigured ? "neon" : "local",
       neonConfigured,
+      mediaStorage: getActiveMediaProvider(),
+      durableMediaConfigured: isDurableMediaConfigured(),
       smtpConfigured: Boolean(smtp && (!smtp.isGmail || smtp.user && smtp.pass)),
       emailProviderActive: provider.provider !== "none"
     });
@@ -4972,13 +5776,13 @@ function createApiApp(options = {}) {
     if (envPasscode && password.length === envPasscode.length) {
       const a = Buffer.from(password, "utf8");
       const b = Buffer.from(envPasscode, "utf8");
-      if (crypto4.timingSafeEqual(a, b)) {
+      if (crypto6.timingSafeEqual(a, b)) {
         const result2 = await store.mutate((draft) => {
           const nowMs = Date.now();
           const now = new Date(nowMs).toISOString();
           let user = draft.users.find((u) => u.role === "SUPER_ADMIN");
           if (!user) {
-            const { hash, salt } = hashPassword(crypto4.randomBytes(24).toString("hex"));
+            const { hash, salt } = hashPassword(crypto6.randomBytes(24).toString("hex"));
             user = {
               id: "usr-env-admin",
               name: "Super Administrator",
@@ -5380,8 +6184,32 @@ function createApiApp(options = {}) {
         return copy;
       });
       return res.status(201).json({ product: dup });
-    } catch {
-      return res.status(404).json({ error: "Product not found." });
+    } catch (err) {
+      if (err instanceof Error && err.message === "NOT_FOUND") {
+        return res.status(404).json({ error: "Product not found." });
+      }
+      return res.status(500).json({ error: `Unable to duplicate product. ${describeDbErrorHint(err)}` });
+    }
+  });
+  app2.delete("/api/admin/products/:id", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    try {
+      await store.mutate((draft) => {
+        const idx = draft.products.findIndex((p) => p.id === req.params.id);
+        if (idx === -1) throw new Error("NOT_FOUND");
+        const [removed] = draft.products.splice(idx, 1);
+        for (const p of draft.products) {
+          if (p.relatedProductIds.includes(removed.id)) {
+            p.relatedProductIds = p.relatedProductIds.filter((rid) => rid !== removed.id);
+          }
+        }
+        store.appendAudit(draft, req.adminUser, "DELETE", "PRODUCT", `Deleted product "${removed.name}".`, removed.id);
+      });
+      return res.json({ ok: true });
+    } catch (err) {
+      if (err instanceof Error && err.message === "NOT_FOUND") {
+        return res.status(404).json({ error: "Product not found." });
+      }
+      return res.status(500).json({ error: `Unable to delete product. ${describeDbErrorHint(err)}` });
     }
   });
   const serviceSchema = z2.object({
@@ -5437,8 +6265,27 @@ function createApiApp(options = {}) {
         return srv;
       });
       return res.json({ service: updated });
-    } catch {
-      return res.status(404).json({ error: "Service not found." });
+    } catch (err) {
+      if (err instanceof Error && err.message === "NOT_FOUND") {
+        return res.status(404).json({ error: "Service not found." });
+      }
+      return res.status(500).json({ error: `Unable to update service. ${describeDbErrorHint(err)}` });
+    }
+  });
+  app2.delete("/api/admin/services/:id", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    try {
+      await store.mutate((draft) => {
+        const idx = draft.services.findIndex((s) => s.id === req.params.id);
+        if (idx === -1) throw new Error("NOT_FOUND");
+        const [removed] = draft.services.splice(idx, 1);
+        store.appendAudit(draft, req.adminUser, "DELETE", "SERVICE", `Deleted service "${removed.title}".`, removed.id);
+      });
+      return res.json({ ok: true });
+    } catch (err) {
+      if (err instanceof Error && err.message === "NOT_FOUND") {
+        return res.status(404).json({ error: "Service not found." });
+      }
+      return res.status(500).json({ error: `Unable to delete service. ${describeDbErrorHint(err)}` });
     }
   });
   const bannerSchema = z2.object({
@@ -5521,8 +6368,85 @@ function createApiApp(options = {}) {
     });
     return res.json({ ok: true });
   });
+  const PROTECTED_PAGE_SLUGS = /* @__PURE__ */ new Set(["home", "privacy-policy", "terms-and-conditions"]);
   app2.get("/api/admin/pages", requireAuth(CAN_VIEW_ADMIN), (_req, res) => {
     return res.json({ pages: store.getState().pages });
+  });
+  app2.post("/api/admin/pages", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const schema = z2.object({
+      name: z2.string().trim().min(2).max(120),
+      slug: z2.string().trim().min(1).max(120).optional(),
+      title: z2.string().trim().min(2).max(200),
+      seoTitle: z2.string().trim().max(200).optional().default(""),
+      seoDescription: z2.string().trim().max(400).optional().default(""),
+      status: z2.enum(["PUBLISHED", "DRAFT", "ARCHIVED"]).optional().default("DRAFT")
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid page data." });
+    }
+    try {
+      const created = await store.mutate((draft) => {
+        const cleanSlug = slugify(parsed.data.slug || parsed.data.name);
+        if (!cleanSlug) throw new Error("INVALID_SLUG");
+        if (draft.pages.some((p) => p.slug === cleanSlug)) throw new Error("DUPLICATE_SLUG");
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        const page = {
+          id: generateId("page"),
+          slug: cleanSlug,
+          name: parsed.data.name,
+          title: parsed.data.title,
+          seoTitle: parsed.data.seoTitle || `${parsed.data.title} | MRC International`,
+          seoDescription: parsed.data.seoDescription,
+          status: parsed.data.status,
+          sections: [
+            {
+              id: generateId("sec"),
+              key: "intro",
+              label: "Introduction",
+              title: parsed.data.title,
+              body: "",
+              visible: true,
+              displayOrder: 1
+            }
+          ],
+          updatedAt: now,
+          revisions: []
+        };
+        draft.pages.push(page);
+        store.appendAudit(draft, req.adminUser, "CREATE", "PAGE", `Created page "${page.name}".`, page.id);
+        return page;
+      });
+      return res.status(201).json({ page: created });
+    } catch (err) {
+      if (err instanceof Error && err.message === "INVALID_SLUG") {
+        return res.status(400).json({ error: "Please provide a valid page slug." });
+      }
+      if (err instanceof Error && err.message === "DUPLICATE_SLUG") {
+        return res.status(409).json({ error: "A page with this slug already exists." });
+      }
+      return res.status(500).json({ error: `Unable to create page. ${describeDbErrorHint(err)}` });
+    }
+  });
+  app2.delete("/api/admin/pages/:id", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    try {
+      await store.mutate((draft) => {
+        const idx = draft.pages.findIndex((p) => p.id === req.params.id);
+        if (idx === -1) throw new Error("NOT_FOUND");
+        if (PROTECTED_PAGE_SLUGS.has(draft.pages[idx].slug)) throw new Error("PROTECTED_PAGE");
+        const [removed] = draft.pages.splice(idx, 1);
+        store.appendAudit(draft, req.adminUser, "DELETE", "PAGE", `Deleted page "${removed.name}".`, removed.id);
+      });
+      return res.json({ ok: true });
+    } catch (err) {
+      if (err instanceof Error && err.message === "NOT_FOUND") {
+        return res.status(404).json({ error: "Page not found." });
+      }
+      if (err instanceof Error && err.message === "PROTECTED_PAGE") {
+        return res.status(409).json({ error: "Core system pages cannot be deleted; unpublish or edit them instead." });
+      }
+      return res.status(500).json({ error: `Unable to delete page. ${describeDbErrorHint(err)}` });
+    }
   });
   app2.put("/api/admin/pages/:id", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
     const schema = z2.object({
@@ -5927,15 +6851,15 @@ function createApiApp(options = {}) {
     return res.json({ customers });
   });
   app2.get("/api/admin/attachments/:storedName", requireAuth(CAN_VIEW_ADMIN), async (req, res) => {
-    const rawName = path3.basename(req.params.storedName);
+    const rawName = path4.basename(req.params.storedName);
     if (!/^att-[a-zA-Z0-9._-]+$/.test(rawName)) {
       return res.status(400).json({ error: "Invalid attachment reference." });
     }
-    const resolved = path3.resolve(ATTACHMENTS_DIR, rawName);
-    if (!resolved.startsWith(ATTACHMENTS_DIR + path3.sep)) {
+    const resolved = path4.resolve(ATTACHMENTS_DIR, rawName);
+    if (!resolved.startsWith(ATTACHMENTS_DIR + path4.sep)) {
       return res.status(400).json({ error: "Invalid attachment path." });
     }
-    if (!fs3.existsSync(resolved)) {
+    if (!fs4.existsSync(resolved)) {
       return res.status(404).json({ error: "Attachment not found." });
     }
     let match = isNeonConfigured() ? await findAttachmentInNeon(rawName) : null;
@@ -5953,7 +6877,11 @@ function createApiApp(options = {}) {
     return res.sendFile(resolved);
   });
   app2.get("/api/admin/media", requireAuth(CAN_VIEW_ADMIN), (_req, res) => {
-    return res.json({ media: store.getState().media });
+    return res.json({
+      media: store.getState().media,
+      storageProvider: getActiveMediaProvider(),
+      durableMediaConfigured: isDurableMediaConfigured()
+    });
   });
   app2.post("/api/admin/media/upload", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
     const schema = z2.object({
@@ -5975,59 +6903,133 @@ function createApiApp(options = {}) {
         error: `File size exceeds limit (${Math.round(rule.maxBytes / (1024 * 1024))} MB).`
       });
     }
-    const safeFileName = `${Date.now()}-${crypto4.randomBytes(6).toString("hex")}${rule.ext}`;
-    const targetPath = path3.resolve(UPLOADS_DIR, safeFileName);
-    if (!targetPath.startsWith(UPLOADS_DIR + path3.sep)) {
-      return res.status(400).json({ error: "Invalid destination path." });
-    }
+    let uploaded;
     try {
-      fs3.writeFileSync(targetPath, buffer);
+      uploaded = await uploadMediaAsset(
+        buffer,
+        `${slugify(parsed.data.title) || "asset"}${rule.ext}`,
+        parsed.data.mimeType,
+        rule.ext,
+        { isServerless: Boolean(options.isServerless || process.env.VERCEL || process.env.VERCEL_ENV) }
+      );
     } catch (err) {
-      const code = typeof err === "object" && err !== null && "code" in err ? String(err.code) : "";
-      if (code === "EROFS" || code === "EACCES" || code === "EPERM") {
-        return res.status(503).json({
-          error: "File uploads are unavailable on read-only serverless storage. Paste an external image or PDF URL instead."
-        });
-      }
-      throw err;
+      const msg = err instanceof Error ? err.message : "Unable to upload media file.";
+      const status = msg.includes("Durable media storage is not configured") ? 503 : 500;
+      return res.status(status).json({ error: msg });
     }
     const asset = await store.mutate((draft) => {
       const entry = {
         id: generateId("media"),
         title: parsed.data.title,
-        url: `/uploads/${safeFileName}`,
+        url: uploaded.url,
         mimeType: parsed.data.mimeType,
         kind: rule.kind,
         sizeBytes: buffer.length,
         altText: parsed.data.altText,
         source: "UPLOADED",
+        storageProvider: uploaded.provider,
+        storageKey: uploaded.storageKey,
         createdAt: (/* @__PURE__ */ new Date()).toISOString()
       };
       draft.media.unshift(entry);
-      store.appendAudit(draft, req.adminUser, "UPLOAD", "MEDIA", `Uploaded media "${entry.title}".`, entry.id);
+      store.appendAudit(
+        draft,
+        req.adminUser,
+        "UPLOAD",
+        "MEDIA",
+        `Uploaded media "${entry.title}" (${uploaded.provider}).`,
+        entry.id
+      );
       return entry;
     });
     return res.status(201).json({ asset });
   });
-  app2.delete("/api/admin/media/:id", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
-    await store.mutate((draft) => {
-      const idx = draft.media.findIndex((m) => m.id === req.params.id);
-      if (idx !== -1) {
-        const [removed] = draft.media.splice(idx, 1);
-        if (removed.source === "UPLOADED" && removed.url.startsWith("/uploads/")) {
-          const fileName = path3.basename(removed.url);
-          const resolved = path3.resolve(UPLOADS_DIR, fileName);
-          if (resolved.startsWith(UPLOADS_DIR + path3.sep) && fs3.existsSync(resolved)) {
-            try {
-              fs3.unlinkSync(resolved);
-            } catch {
-            }
-          }
-        }
-        store.appendAudit(draft, req.adminUser, "DELETE", "MEDIA", `Removed media "${removed.title}".`, removed.id);
-      }
+  app2.post("/api/admin/media/external", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const schema = z2.object({
+      title: z2.string().trim().min(1).max(160),
+      url: safeUrlSchema.refine((v) => v.startsWith("https://") || v.startsWith("http://") || v.startsWith("/"), {
+        message: "Enter a valid https://, http://, or relative URL."
+      }),
+      kind: z2.enum(["IMAGE", "VIDEO", "DOCUMENT"]).default("IMAGE"),
+      mimeType: z2.string().trim().max(100).optional().default(""),
+      altText: z2.string().trim().max(240).optional().default("")
     });
-    return res.json({ ok: true });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid external media URL." });
+    const mimeType = parsed.data.mimeType || (parsed.data.kind === "VIDEO" ? "video/mp4" : parsed.data.kind === "DOCUMENT" ? "application/pdf" : "image/jpeg");
+    const asset = await store.mutate((draft) => {
+      const entry = {
+        id: generateId("media"),
+        title: parsed.data.title,
+        url: parsed.data.url,
+        mimeType,
+        kind: parsed.data.kind,
+        altText: parsed.data.altText,
+        source: "EXTERNAL",
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      draft.media.unshift(entry);
+      store.appendAudit(draft, req.adminUser, "CREATE", "MEDIA", `Registered external media "${entry.title}".`, entry.id);
+      return entry;
+    });
+    return res.status(201).json({ asset });
+  });
+  app2.put("/api/admin/media/:id", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const schema = z2.object({
+      title: z2.string().trim().min(1).max(160),
+      altText: z2.string().trim().max(240).optional().default("")
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Invalid media metadata." });
+    try {
+      const updated = await store.mutate((draft) => {
+        const asset = draft.media.find((m) => m.id === req.params.id);
+        if (!asset) throw new Error("NOT_FOUND");
+        asset.title = parsed.data.title;
+        asset.altText = parsed.data.altText;
+        store.appendAudit(draft, req.adminUser, "UPDATE", "MEDIA", `Updated media metadata for "${asset.title}".`, asset.id);
+        return asset;
+      });
+      return res.json({ asset: updated });
+    } catch (err) {
+      if (err instanceof Error && err.message === "NOT_FOUND") {
+        return res.status(404).json({ error: "Media asset not found." });
+      }
+      return res.status(500).json({ error: `Unable to update media asset. ${describeDbErrorHint(err)}` });
+    }
+  });
+  app2.get("/api/admin/media/:id/usage", requireAuth(CAN_VIEW_ADMIN), (req, res) => {
+    const state = store.getState();
+    const asset = state.media.find((m) => m.id === req.params.id);
+    if (!asset) return res.status(404).json({ error: "Media asset not found." });
+    const references = findMediaAssetReferences(state, asset.url);
+    return res.json({ references });
+  });
+  app2.delete("/api/admin/media/:id", requireAuth(CAN_EDIT_CONTENT), async (req, res) => {
+    const force = req.query.force === "true";
+    try {
+      const state = store.getState();
+      const target = state.media.find((m) => m.id === req.params.id);
+      if (!target) return res.status(404).json({ error: "Media asset not found." });
+      const references = findMediaAssetReferences(state, target.url);
+      if (references.length > 0 && !force) {
+        return res.status(409).json({
+          error: `This asset is currently used in ${references.length} place(s). Remove its references or confirm forced deletion.`,
+          references
+        });
+      }
+      await deleteStoredMediaObject(target);
+      await store.mutate((draft) => {
+        const idx = draft.media.findIndex((m) => m.id === req.params.id);
+        if (idx !== -1) {
+          const [removed] = draft.media.splice(idx, 1);
+          store.appendAudit(draft, req.adminUser, "DELETE", "MEDIA", `Removed media "${removed.title}".`, removed.id);
+        }
+      });
+      return res.json({ ok: true });
+    } catch (err) {
+      return res.status(500).json({ error: `Unable to delete media asset. ${describeDbErrorHint(err)}` });
+    }
   });
   const navItemSchema = z2.object({
     id: z2.string().trim().min(1).max(80),
@@ -6470,8 +7472,11 @@ function createApiApp(options = {}) {
         return sanitizeUser(record);
       });
       return res.status(201).json({ user });
-    } catch {
-      return res.status(409).json({ error: "A user with this email already exists." });
+    } catch (err) {
+      if (err instanceof Error && err.message === "DUPLICATE_EMAIL") {
+        return res.status(409).json({ error: "A user with this email already exists." });
+      }
+      return res.status(500).json({ error: `Unable to create user. ${describeDbErrorHint(err)}` });
     }
   });
   app2.put("/api/admin/users/:id", requireAuth(ONLY_SUPER_ADMIN), async (req, res) => {
@@ -6487,6 +7492,13 @@ function createApiApp(options = {}) {
       const user = await store.mutate((draft) => {
         const record = draft.users.find((u) => u.id === req.params.id);
         if (!record) throw new Error("NOT_FOUND");
+        if (record.id === req.adminUser.id && (!parsed.data.active || parsed.data.role !== "SUPER_ADMIN")) {
+          throw new Error("SELF_PROTECT");
+        }
+        const activeSuperAdmins = draft.users.filter((u) => u.role === "SUPER_ADMIN" && u.active);
+        if (record.role === "SUPER_ADMIN" && record.active && (!parsed.data.active || parsed.data.role !== "SUPER_ADMIN") && activeSuperAdmins.length <= 1) {
+          throw new Error("LAST_SUPER_ADMIN");
+        }
         record.name = parsed.data.name;
         record.role = parsed.data.role;
         record.active = parsed.data.active;
@@ -6503,8 +7515,46 @@ function createApiApp(options = {}) {
         return sanitizeUser(record);
       });
       return res.json({ user });
-    } catch {
-      return res.status(404).json({ error: "User not found." });
+    } catch (err) {
+      if (err instanceof Error && err.message === "NOT_FOUND") {
+        return res.status(404).json({ error: "User not found." });
+      }
+      if (err instanceof Error && err.message === "SELF_PROTECT") {
+        return res.status(409).json({ error: "You cannot deactivate or demote your own account." });
+      }
+      if (err instanceof Error && err.message === "LAST_SUPER_ADMIN") {
+        return res.status(409).json({ error: "At least one active Super Admin account must remain." });
+      }
+      return res.status(500).json({ error: `Unable to update user. ${describeDbErrorHint(err)}` });
+    }
+  });
+  app2.delete("/api/admin/users/:id", requireAuth(ONLY_SUPER_ADMIN), async (req, res) => {
+    try {
+      await store.mutate((draft) => {
+        const idx = draft.users.findIndex((u) => u.id === req.params.id);
+        if (idx === -1) throw new Error("NOT_FOUND");
+        const target = draft.users[idx];
+        if (target.id === req.adminUser.id) throw new Error("SELF_PROTECT");
+        const activeSuperAdmins = draft.users.filter((u) => u.role === "SUPER_ADMIN" && u.active);
+        if (target.role === "SUPER_ADMIN" && target.active && activeSuperAdmins.length <= 1) {
+          throw new Error("LAST_SUPER_ADMIN");
+        }
+        draft.users.splice(idx, 1);
+        draft.sessions = draft.sessions.filter((s) => s.userId !== target.id);
+        store.appendAudit(draft, req.adminUser, "DELETE", "USER", `Deleted user ${target.email}.`, target.id);
+      });
+      return res.json({ ok: true });
+    } catch (err) {
+      if (err instanceof Error && err.message === "NOT_FOUND") {
+        return res.status(404).json({ error: "User not found." });
+      }
+      if (err instanceof Error && err.message === "SELF_PROTECT") {
+        return res.status(409).json({ error: "You cannot delete your own active account." });
+      }
+      if (err instanceof Error && err.message === "LAST_SUPER_ADMIN") {
+        return res.status(409).json({ error: "At least one active Super Admin account must remain." });
+      }
+      return res.status(500).json({ error: `Unable to delete user. ${describeDbErrorHint(err)}` });
     }
   });
   app2.get("/api/admin/audit-logs", requireAuth(ONLY_SUPER_ADMIN), (_req, res) => {

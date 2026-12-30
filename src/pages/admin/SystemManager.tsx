@@ -84,6 +84,22 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
 }) => {
   const { applyThemePreview } = useApp();
   const [media, setMedia] = useState<MediaAsset[]>([]);
+  const [mediaStorageProvider, setMediaStorageProvider] = useState<string>('local');
+  const [durableMediaConfigured, setDurableMediaConfigured] = useState<boolean>(false);
+  const [externalMedia, setExternalMedia] = useState<{
+    title: string;
+    url: string;
+    kind: 'IMAGE' | 'VIDEO' | 'DOCUMENT';
+    altText: string;
+  }>({ title: '', url: '', kind: 'IMAGE', altText: '' });
+  const [editingMedia, setEditingMedia] = useState<{ id: string; title: string; altText: string } | null>(null);
+  const [editingUser, setEditingUser] = useState<{
+    id: string;
+    name: string;
+    role: UserRole;
+    active: boolean;
+    newPassword: string;
+  } | null>(null);
   const [theme, setTheme] = useState<ThemeSettings | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [settings, setSettings] = useState<WebsiteSettings | null>(null);
@@ -108,8 +124,14 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
     setError(null);
     try {
       if (mode === 'media') {
-        const res = await apiRequest<{ media: MediaAsset[] }>('/api/admin/media', { token });
+        const res = await apiRequest<{
+          media: MediaAsset[];
+          storageProvider?: string;
+          durableMediaConfigured?: boolean;
+        }>('/api/admin/media', { token });
         setMedia(res.media);
+        setMediaStorageProvider(res.storageProvider || 'local');
+        setDurableMediaConfigured(Boolean(res.durableMediaConfigured));
       } else if (mode === 'theme') {
         const res = await apiRequest<{ theme: ThemeSettings }>('/api/admin/theme', { token });
         setTheme({
@@ -207,59 +229,191 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
           )}
         </div>
 
+        {!durableMediaConfigured && (
+          <div className="p-3.5 rounded-lg bg-[#FCF5E7] border border-[var(--color-gold)] text-xs text-[#6B4A11]">
+            Direct file uploads are using <strong>{mediaStorageProvider}</strong> mode. For permanent serverless uploads on Vercel, configure Cloudinary or S3 environment variables—or register a persistent HTTPS media URL below.
+          </div>
+        )}
+
         {error && (
           <div className="p-3.5 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-sm text-[#8F2826]">
             {error}
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {media.map((asset) => (
-            <div
-              key={asset.id}
-              className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden"
+        {canEditContent && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setError(null);
+              try {
+                await apiRequest('/api/admin/media/external', {
+                  method: 'POST',
+                  token,
+                  body: externalMedia,
+                });
+                setExternalMedia({ title: '', url: '', kind: 'IMAGE', altText: '' });
+                onNotify('External media asset added.');
+                await load();
+              } catch (err) {
+                setError(err instanceof Error ? err.message : 'Unable to register external media URL.');
+              }
+            }}
+            className="p-4 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-alt)] grid grid-cols-1 md:grid-cols-5 gap-3 items-end"
+          >
+            <input
+              required
+              placeholder="Asset Title"
+              className="mrc-input !min-h-[40px]"
+              value={externalMedia.title}
+              onChange={(e) => setExternalMedia({ ...externalMedia, title: e.target.value })}
+            />
+            <input
+              required
+              placeholder="https://... or /assets/..."
+              className="mrc-input !min-h-[40px] md:col-span-2"
+              value={externalMedia.url}
+              onChange={(e) => setExternalMedia({ ...externalMedia, url: e.target.value })}
+            />
+            <select
+              className="mrc-input !min-h-[40px]"
+              value={externalMedia.kind}
+              onChange={(e) =>
+                setExternalMedia({ ...externalMedia, kind: e.target.value as 'IMAGE' | 'VIDEO' | 'DOCUMENT' })
+              }
             >
-              {asset.kind === 'IMAGE' ? (
-                <img
-                  src={asset.url}
-                  alt={asset.altText || asset.title}
-                  className="w-full h-44 object-cover bg-[var(--color-surface-alt)]"
-                />
-              ) : (
-                <div className="w-full h-44 bg-[var(--color-surface-alt)] flex items-center justify-center text-sm font-semibold text-[var(--color-text-secondary)]">
-                  {asset.kind}
-                </div>
-              )}
-              <div className="p-4 space-y-2">
-                <p className="text-sm font-semibold text-[var(--color-ink)] truncate">{asset.title}</p>
-                <input readOnly value={asset.url} className="mrc-input !min-h-[34px] !py-1 !text-xs" />
-                <div className="flex items-center justify-between pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(asset.url);
-                      onNotify('URL copied.');
-                    }}
-                    className="text-xs font-semibold text-[var(--color-ink)] underline decoration-[var(--color-gold)] underline-offset-4 cursor-pointer"
-                  >
-                    Copy URL
-                  </button>
-                  {canEditContent && asset.source === 'UPLOADED' && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await apiRequest(`/api/admin/media/${asset.id}`, { method: 'DELETE', token });
-                        await load();
-                      }}
-                      className="text-xs text-[var(--color-text-muted)] hover:text-[#C93E3C] cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+              <option value="IMAGE">Image</option>
+              <option value="DOCUMENT">PDF / Document</option>
+              <option value="VIDEO">Video</option>
+            </select>
+            <button type="submit" className="btn-secondary !min-h-[40px] !py-1.5 !text-sm">
+              Add External URL
+            </button>
+          </form>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {media.map((asset) => {
+            const isEditing = editingMedia?.id === asset.id;
+            return (
+              <div
+                key={asset.id}
+                className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden"
+              >
+                {asset.kind === 'IMAGE' ? (
+                  <img
+                    src={asset.url}
+                    alt={asset.altText || asset.title}
+                    className="w-full h-44 object-cover bg-[var(--color-surface-alt)]"
+                  />
+                ) : (
+                  <div className="w-full h-44 bg-[var(--color-surface-alt)] flex items-center justify-center text-sm font-semibold text-[var(--color-text-secondary)]">
+                    {asset.kind}
+                  </div>
+                )}
+                <div className="p-4 space-y-2">
+                  {isEditing ? (
+                    <div className="space-y-2">
+                      <input
+                        className="mrc-input !min-h-[34px] !py-1 !text-xs"
+                        value={editingMedia.title}
+                        onChange={(e) => setEditingMedia({ ...editingMedia, title: e.target.value })}
+                        placeholder="Title"
+                      />
+                      <input
+                        className="mrc-input !min-h-[34px] !py-1 !text-xs"
+                        value={editingMedia.altText}
+                        onChange={(e) => setEditingMedia({ ...editingMedia, altText: e.target.value })}
+                        placeholder="Alt text"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await apiRequest(`/api/admin/media/${asset.id}`, {
+                                method: 'PUT',
+                                token,
+                                body: { title: editingMedia.title, altText: editingMedia.altText },
+                              });
+                              setEditingMedia(null);
+                              onNotify('Media metadata saved.');
+                              await load();
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : 'Unable to save media metadata.');
+                            }
+                          }}
+                          className="btn-primary !min-h-[32px] !py-1 !px-3 !text-xs"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingMedia(null)}
+                          className="btn-secondary !min-h-[32px] !py-1 !px-3 !text-xs"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-sm font-semibold text-[var(--color-ink)] truncate">{asset.title}</p>
+                      <input readOnly value={asset.url} className="mrc-input !min-h-[34px] !py-1 !text-xs" />
+                      <div className="flex items-center justify-between pt-1">
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void navigator.clipboard?.writeText(asset.url);
+                              onNotify('URL copied.');
+                            }}
+                            className="text-xs font-semibold text-[var(--color-ink)] underline decoration-[var(--color-gold)] underline-offset-4 cursor-pointer"
+                          >
+                            Copy URL
+                          </button>
+                          {canEditContent && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditingMedia({
+                                  id: asset.id,
+                                  title: asset.title,
+                                  altText: asset.altText || '',
+                                })
+                              }
+                              className="text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-ink)] cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                          )}
+                        </div>
+                        {canEditContent && (
+                          <button
+                            type="button"
+                            aria-label={`Delete ${asset.title}`}
+                            onClick={async () => {
+                              setError(null);
+                              try {
+                                await apiRequest(`/api/admin/media/${asset.id}`, { method: 'DELETE', token });
+                                onNotify(`Removed "${asset.title}".`);
+                                await load();
+                              } catch (err) {
+                                setError(err instanceof Error ? err.message : 'Unable to delete media asset.');
+                              }
+                            }}
+                            className="text-xs text-[var(--color-text-muted)] hover:text-[#C93E3C] cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </>
                   )}
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     );
@@ -1325,24 +1479,150 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
           </button>
         </form>
         <div className="overflow-x-auto bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[10px]">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full text-left border-collapse min-w-[680px]">
             <thead className="bg-[var(--color-surface-alt)] text-xs uppercase tracking-wider text-[var(--color-text-secondary)]">
               <tr>
                 <th className="py-3 px-4">Name</th>
                 <th className="py-3 px-4">Email</th>
                 <th className="py-3 px-4">Role</th>
                 <th className="py-3 px-4">Active</th>
+                <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {users.map((u) => (
-                <tr key={u.id} className="border-t border-[var(--color-border)] text-sm">
-                  <td className="py-3 px-4 font-semibold">{u.name}</td>
-                  <td className="py-3 px-4 text-[var(--color-text-secondary)]">{u.email}</td>
-                  <td className="py-3 px-4">{u.role}</td>
-                  <td className="py-3 px-4">{u.active ? 'Active' : 'Disabled'}</td>
-                </tr>
-              ))}
+              {users.map((u) => {
+                const isEditing = editingUser?.id === u.id;
+                return (
+                  <tr key={u.id} className="border-t border-[var(--color-border)] text-sm">
+                    <td className="py-3 px-4 font-semibold">
+                      {isEditing ? (
+                        <input
+                          className="mrc-input !min-h-[34px] !py-1 !text-xs"
+                          value={editingUser.name}
+                          onChange={(e) => setEditingUser({ ...editingUser, name: e.target.value })}
+                        />
+                      ) : (
+                        u.name
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-[var(--color-text-secondary)]">{u.email}</td>
+                    <td className="py-3 px-4">
+                      {isEditing ? (
+                        <select
+                          className="mrc-input !min-h-[34px] !py-1 !text-xs"
+                          value={editingUser.role}
+                          onChange={(e) => setEditingUser({ ...editingUser, role: e.target.value as UserRole })}
+                        >
+                          <option value="CONTENT_ADMIN">Content Admin</option>
+                          <option value="SALES_USER">Sales User</option>
+                          <option value="READ_ONLY">Read-Only</option>
+                          <option value="SUPER_ADMIN">Super Admin</option>
+                        </select>
+                      ) : (
+                        u.role
+                      )}
+                    </td>
+                    <td className="py-3 px-4">
+                      {isEditing ? (
+                        <label className="inline-flex items-center gap-1.5 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={editingUser.active}
+                            onChange={(e) => setEditingUser({ ...editingUser, active: e.target.checked })}
+                          />
+                          <span>{editingUser.active ? 'Active' : 'Disabled'}</span>
+                        </label>
+                      ) : u.active ? (
+                        'Active'
+                      ) : (
+                        'Disabled'
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-right whitespace-nowrap space-x-2">
+                      {isEditing ? (
+                        <div className="inline-flex items-center gap-2">
+                          <input
+                            type="password"
+                            minLength={10}
+                            placeholder="New password (optional)"
+                            className="mrc-input !min-h-[34px] !py-1 !text-xs !w-44"
+                            value={editingUser.newPassword}
+                            onChange={(e) => setEditingUser({ ...editingUser, newPassword: e.target.value })}
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setError(null);
+                              try {
+                                await apiRequest(`/api/admin/users/${u.id}`, {
+                                  method: 'PUT',
+                                  token,
+                                  body: {
+                                    name: editingUser.name,
+                                    role: editingUser.role,
+                                    active: editingUser.active,
+                                    newPassword: editingUser.newPassword || '',
+                                  },
+                                });
+                                setEditingUser(null);
+                                onNotify(`Updated user ${u.email}.`);
+                                await load();
+                              } catch (err) {
+                                setError(err instanceof Error ? err.message : 'Unable to update user.');
+                              }
+                            }}
+                            className="text-xs font-semibold text-[var(--color-navy)] hover:underline cursor-pointer"
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingUser(null)}
+                            className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-ink)] cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingUser({
+                                id: u.id,
+                                name: u.name,
+                                role: u.role,
+                                active: u.active,
+                                newPassword: '',
+                              })
+                            }
+                            className="text-xs font-semibold text-[var(--color-ink)] hover:text-[var(--color-navy)] cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setError(null);
+                              try {
+                                await apiRequest(`/api/admin/users/${u.id}`, { method: 'DELETE', token });
+                                onNotify(`Removed user ${u.email}.`);
+                                await load();
+                              } catch (err) {
+                                setError(err instanceof Error ? err.message : 'Unable to delete user.');
+                              }
+                            }}
+                            aria-label={`Delete ${u.email}`}
+                            className="inline-flex items-center text-[var(--color-text-muted)] hover:text-[#C93E3C] cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
