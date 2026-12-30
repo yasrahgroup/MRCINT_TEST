@@ -268,6 +268,208 @@ export interface QuickConnectSettings {
   topics: QuickConnectTopic[];
 }
 
+export type LiveMetricSource = 'none' | 'products' | 'categories' | 'services';
+
+export interface HomeMetricItem {
+  id: string;
+  value: number;
+  suffix: string;
+  label: string;
+  detail: string;
+  accentHex: string;
+  useLiveCount?: LiveMetricSource;
+  visible: boolean;
+}
+
+export interface PartnershipItem {
+  id: string;
+  index: string;
+  title: string;
+  body: string;
+  visible: boolean;
+}
+
+export interface PurposeCardItem {
+  id: string;
+  index: string;
+  title: string;
+  tag: string;
+  quote: string;
+  accentHex: string;
+  iconName: string;
+  visible: boolean;
+}
+
+export interface CorePillarItem {
+  id: string;
+  number: string;
+  label: string;
+  headline: string;
+  description: string;
+  points: string[];
+  accentHex: string;
+  iconName: string;
+  visible: boolean;
+}
+
+export interface PartnerBrandItem {
+  id: string;
+  name: string;
+  categoryLabel: string;
+  accentHex: string;
+  wordmarkKey?: string;
+  logoImageUrl?: string;
+  websiteUrl?: string;
+  visible: boolean;
+}
+
+export interface SiteUiCopy {
+  home: {
+    whoWeAreImageAlt: string;
+    exploreCategoryLabel: string;
+    keyAreasLabel: string;
+    fullDetailsLabel: string;
+    corePillarPrefix: string;
+  };
+  footer: {
+    backToTop: string;
+    headOffice: string;
+    getDirections: string;
+    emailDesk: string;
+    sendEmail: string;
+    directMobile: string;
+    callMobile: string;
+    officeLandline: string;
+    callOffice: string;
+  };
+  quickConnectUi: {
+    messagePlaceholder: string;
+    whatsappButton: string;
+    emailButton: string;
+    callMobileFallback: string;
+  };
+  services: {
+    breadcrumbLabel: string;
+    backToAllLabel: string;
+    otherServicesHeading: string;
+    viewFullPageLabel: string;
+    defaultHeroLabel: string;
+    defaultHeroTitle: string;
+    defaultHeroBody: string;
+  };
+  catalogue: {
+    title: string;
+    subtitle: string;
+    breadcrumbLabel: string;
+    searchPlaceholder: string;
+    filterHeading: string;
+    filterButtonLabel: string;
+    clearAllLabel: string;
+    categoryHeading: string;
+    allProductsLabel: string;
+    sortFeatured: string;
+    sortNameAsc: string;
+    sortNameDesc: string;
+    addToQuoteLabel: string;
+    addedLabel: string;
+    detailsLabel: string;
+    emptyHeading: string;
+    emptyFallbackBody: string;
+    enquireItemLabel: string;
+    clearFiltersLabel: string;
+  };
+  productDetail: {
+    manufacturerLabel: string;
+    modelNumberLabel: string;
+    skuLabel: string;
+    selectVariantLabel: string;
+    quantityLabel: string;
+    addToQuoteLabel: string;
+    addedToQuoteLabel: string;
+    enquireProductLabel: string;
+    downloadDatasheetLabel: string;
+    openQuoteListLabel: string;
+    quotationNotice: string;
+    overviewHeading: string;
+    specificationsHeading: string;
+    applicationsHeading: string;
+    documentsHeading: string;
+    relatedHeading: string;
+    viewCategoryLabel: string;
+  };
+  forms: {
+    defaultCountry: string;
+    officeAddressLabel: string;
+    openDirectionsLabel: string;
+    emailLabel: string;
+    mobileLabel: string;
+    landlineLabel: string;
+    enquiryFormHeading: string;
+    enquiryTypeLabel: string;
+    typeGeneralLabel: string;
+    typeProductLabel: string;
+    typeServiceLabel: string;
+    typeQuotationLabel: string;
+    enquiryMessagePlaceholder: string;
+    enquiryAttachmentLabel: string;
+    enquirySubmitLabel: string;
+    rfqBreadcrumbLabel: string;
+    rfqHeading: string;
+    rfqSubtitle: string;
+    rfqContactHeading: string;
+    rfqNotesPlaceholder: string;
+    rfqAttachmentLabel: string;
+    rfqPrivacyPrefix: string;
+    rfqPrivacyLinkLabel: string;
+    rfqPrivacySuffix: string;
+    rfqSubmitLabel: string;
+    rfqSelectedHeading: string;
+    rfqAddMoreLabel: string;
+    rfqEmptyText: string;
+    rfqBrowseProductsLabel: string;
+  };
+  quoteList: {
+    breadcrumbLabel: string;
+    heading: string;
+    subtitle: string;
+    emptyHeading: string;
+    emptyBody: string;
+    exploreProductsLabel: string;
+    continueBrowsingLabel: string;
+    requestQuoteLabel: string;
+  };
+  quoteDrawer: {
+    heading: string;
+    emptyHeading: string;
+    emptyBody: string;
+    exploreProductsLabel: string;
+    noObligationNotice: string;
+    proceedLabel: string;
+    reviewFullListLabel: string;
+    clearListLabel: string;
+  };
+  confirmation: {
+    rfqBadge: string;
+    enquiryBadge: string;
+    thankYouHeading: string;
+    duplicateHeading: string;
+    rfqBody: string;
+    enquiryBody: string;
+    duplicateNotice: string;
+    referenceLabel: string;
+    urgentAssistLabel: string;
+    browseProductsLabel: string;
+    returnHomeLabel: string;
+  };
+  notFound: {
+    code: string;
+    heading: string;
+    body: string;
+    returnHomeLabel: string;
+    exploreProductsLabel: string;
+  };
+}
+
 export interface WebsiteSettings {
   companyName: string;
   companyIntro: string;
@@ -283,9 +485,17 @@ export interface WebsiteSettings {
   partnersEyebrow?: string;
   partnersHeadline?: string;
   partnersDescription?: string;
+  partnersEnabled?: boolean;
+  partnerBrands?: PartnerBrandItem[];
   whyChooseUsEyebrow?: string;
   whyChooseUsHeadline?: string;
   whyChooseUsDescription?: string;
+  whyChooseUsEnabled?: boolean;
+  purposeCards?: PurposeCardItem[];
+  corePillars?: CorePillarItem[];
+  homeMetrics?: HomeMetricItem[];
+  partnerships?: PartnershipItem[];
+  uiCopy?: SiteUiCopy;
   quickConnect?: QuickConnectSettings;
   maintenanceMode: boolean;
   defaultSeoTitle: string;

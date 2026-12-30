@@ -18,6 +18,11 @@ import {
 import { PartnerBrandsSection } from '../components/PartnerBrandsSection.tsx';
 import { SafeImage } from '../components/SafeImage.tsx';
 import { WhyChooseUsSection } from '../components/WhyChooseUsSection.tsx';
+import {
+  resolveHomeMetrics,
+  resolvePartnerships,
+  resolveSiteUiCopy,
+} from '../../shared/defaults.ts';
 import { useApp } from '../lib/appContext.tsx';
 
 const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -37,15 +42,31 @@ export const HomePage: React.FC = () => {
     intervalMs: 7000,
     pauseOnHover: true,
   };
+  const uiCopy = resolveSiteUiCopy(bootstrap?.settings.uiCopy);
 
   useEffect(() => {
     document.title =
       homePage?.seoTitle || bootstrap?.settings.defaultSeoTitle || 'MRC International FZE';
-  }, [homePage?.seoTitle, bootstrap?.settings.defaultSeoTitle]);
+    const desc = homePage?.seoDescription || bootstrap?.settings.defaultSeoDescription;
+    if (desc) {
+      let meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+      if (!meta) {
+        meta = document.createElement('meta');
+        meta.name = 'description';
+        document.head.appendChild(meta);
+      }
+      meta.content = desc;
+    }
+  }, [
+    homePage?.seoTitle,
+    homePage?.seoDescription,
+    bootstrap?.settings.defaultSeoTitle,
+    bootstrap?.settings.defaultSeoDescription,
+  ]);
 
-  const whoWeAre = homePage?.sections.find((s) => s.key === 'who_we_are');
-  const categoriesSection = homePage?.sections.find((s) => s.key === 'product_categories');
-  const servicesSection = homePage?.sections.find((s) => s.key === 'our_services');
+  const whoWeAre = homePage?.sections.find((s) => s.key === 'who_we_are' && s.visible !== false);
+  const categoriesSection = homePage?.sections.find((s) => s.key === 'product_categories' && s.visible !== false);
+  const servicesSection = homePage?.sections.find((s) => s.key === 'our_services' && s.visible !== false);
 
   const activeService = services[selectedServiceIdx] || services[0];
 
@@ -54,56 +75,36 @@ export const HomePage: React.FC = () => {
     [categories]
   );
 
-  // Verified facts directly sourced from mrcint.com homepage + live catalogue count
-  const companyMetrics = [
-    {
-      value: 20,
-      suffix: '+',
-      label: 'Years of Experience',
-      detail: 'Two decades supplying industrial projects from Ajman Freezone, UAE.',
-      accent: 'bg-[#1A4378]',
-    },
-    {
-      value: 200,
-      suffix: '+',
-      label: 'Organizations Worldwide',
-      detail: 'Companies across regions trusting MRC International for sourcing.',
-      accent: 'bg-[#C89028]',
-    },
-    {
-      value: 150,
-      suffix: '+',
-      label: 'Global Manufacturers',
-      detail: 'International semiconductor and industrial component lines supported.',
-      accent: 'bg-[#C93E3C]',
-    },
-    {
-      value: totalProductsCount || 21,
-      suffix: '',
-      label: 'Core Product Families',
-      detail: `Across ${categories.length || 3} dedicated verticals ready for tailored quotations.`,
-      accent: 'bg-[#1A4378]',
-    },
-  ];
+  // CMS-configurable company overview metrics (defaults match verified mrcint.com facts)
+  const companyMetrics = useMemo(() => {
+    const raw = resolveHomeMetrics(bootstrap?.settings.homeMetrics).filter((m) => m.visible !== false);
+    const liveValues = {
+      products: totalProductsCount || 21,
+      categories: categories.length || 3,
+      services: services.length || 6,
+    };
+    return raw.map((m) => {
+      const value =
+        m.useLiveCount && m.useLiveCount !== 'none'
+          ? liveValues[m.useLiveCount]
+          : m.value;
+      const detail = m.detail
+        .replace(/\{productCount\}/g, String(liveValues.products))
+        .replace(/\{categoryCount\}/g, String(liveValues.categories))
+        .replace(/\{serviceCount\}/g, String(liveValues.services));
+      return {
+        ...m,
+        value,
+        detail,
+      };
+    });
+  }, [bootstrap?.settings.homeMetrics, totalProductsCount, categories.length, services.length]);
 
-  // Authentic value propositions from mrcint.com
-  const partnerships = [
-    {
-      index: '01',
-      title: 'Resourceful Supply Chain',
-      body: 'Connecting organizations directly with dependable sourcing across semiconductors, power electronics, HVAC fans, motors, tools, measurement devices, and high-voltage safety gear.',
-    },
-    {
-      index: '02',
-      title: 'Contract-Tailored Stock',
-      body: 'Supporting recurring operational needs with customer-tailored stock availability backed by structured contractual agreements.',
-    },
-    {
-      index: '03',
-      title: 'Flexible Commercial Terms',
-      body: 'Providing technical selection support alongside flexible payment terms designed for industrial buyers and long-term partners.',
-    },
-  ];
+  // CMS-configurable partnership commitments (defaults match mrcint.com)
+  const partnerships = useMemo(
+    () => resolvePartnerships(bootstrap?.settings.partnerships).filter((p) => p.visible !== false),
+    [bootstrap?.settings.partnerships]
+  );
 
   const selectService = (idx: number, scrollToStage = false) => {
     setSelectedServiceIdx(idx);
@@ -119,41 +120,47 @@ export const HomePage: React.FC = () => {
       <HeroCarousel slides={banners} config={bannerConfig} />
 
       {/* SECTION 02: Verified Statistics Strip from mrcint.com */}
-      <section className="bg-[#FFFFFF]/72 border-b border-[#E6EBF1]" aria-label="Company Overview Metrics">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10">
-          <div className="grid grid-cols-2 lg:grid-cols-4 lg:divide-x divide-[#E6EBF1]">
-            {companyMetrics.map((metric, idx) => (
-              <StaggerReveal
-                key={metric.label}
-                delay={idx * 0.08}
-                y={24}
-                className={`py-5 sm:py-8 ${
-                  idx === 0
-                    ? 'pr-4 sm:pr-0 lg:pr-8'
-                    : idx === companyMetrics.length - 1
-                      ? 'pl-4 sm:pl-8 lg:pl-8'
-                      : idx % 2 === 1
-                        ? 'pl-4 sm:pl-8 lg:px-8'
-                        : 'pr-4 sm:pr-0 lg:px-8'
-                } ${idx >= 2 ? 'border-t lg:border-t-0 border-[#E6EBF1]' : ''} ${
-                  idx % 2 === 1 ? 'border-l lg:border-l-0 border-[#E6EBF1]' : ''
-                }`}
-              >
-                <div className={`w-6 sm:w-7 h-[2px] ${metric.accent} mb-2.5 sm:mb-3.5`} aria-hidden="true" />
-                <div className="font-display text-[1.95rem] sm:text-[clamp(2.35rem,3.6vw,3.35rem)] leading-none font-medium text-[#182230]">
-                  <CountUpMetric value={metric.value} suffix={metric.suffix} />
-                </div>
-                <p className="mt-2 sm:mt-3 text-[0.82rem] sm:text-[0.95rem] font-semibold text-[#182230]">
-                  {metric.label}
-                </p>
-                <p className="mt-1 sm:mt-1.5 text-[0.74rem] sm:text-[0.85rem] leading-relaxed text-[#657283] max-w-[260px]">
-                  {metric.detail}
-                </p>
-              </StaggerReveal>
-            ))}
+      {companyMetrics.length > 0 && (
+        <section className="bg-[#FFFFFF]/72 border-b border-[#E6EBF1]" aria-label="Company Overview Metrics">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10">
+            <div className="grid grid-cols-2 lg:grid-cols-4 lg:divide-x divide-[#E6EBF1]">
+              {companyMetrics.map((metric, idx) => (
+                <StaggerReveal
+                  key={metric.id}
+                  delay={idx * 0.08}
+                  y={24}
+                  className={`py-5 sm:py-8 ${
+                    idx === 0
+                      ? 'pr-4 sm:pr-0 lg:pr-8'
+                      : idx === companyMetrics.length - 1
+                        ? 'pl-4 sm:pl-8 lg:pl-8'
+                        : idx % 2 === 1
+                          ? 'pl-4 sm:pl-8 lg:px-8'
+                          : 'pr-4 sm:pr-0 lg:px-8'
+                  } ${idx >= 2 ? 'border-t lg:border-t-0 border-[#E6EBF1]' : ''} ${
+                    idx % 2 === 1 ? 'border-l lg:border-l-0 border-[#E6EBF1]' : ''
+                  }`}
+                >
+                  <div
+                    className="w-6 sm:w-7 h-[2px] mb-2.5 sm:mb-3.5"
+                    style={{ backgroundColor: metric.accentHex }}
+                    aria-hidden="true"
+                  />
+                  <div className="font-display text-[1.95rem] sm:text-[clamp(2.35rem,3.6vw,3.35rem)] leading-none font-medium text-[#182230]">
+                    <CountUpMetric value={metric.value} suffix={metric.suffix} />
+                  </div>
+                  <p className="mt-2 sm:mt-3 text-[0.82rem] sm:text-[0.95rem] font-semibold text-[#182230]">
+                    {metric.label}
+                  </p>
+                  <p className="mt-1 sm:mt-1.5 text-[0.74rem] sm:text-[0.85rem] leading-relaxed text-[#657283] max-w-[260px]">
+                    {metric.detail}
+                  </p>
+                </StaggerReveal>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* SECTION 03: Who We Are + Authentic MRC Commitments */}
       {whoWeAre && (
@@ -168,7 +175,7 @@ export const HomePage: React.FC = () => {
                   <EditorialParallax distance={32} className="w-full h-full">
                     <SafeImage
                       src={whoWeAre.imageUrl}
-                      alt="MRC International FZE engineering workspace"
+                      alt={uiCopy.home.whoWeAreImageAlt}
                       className="w-full h-[116%] -mt-[8%] object-cover"
                     />
                   </EditorialParallax>
@@ -211,24 +218,26 @@ export const HomePage: React.FC = () => {
             </div>
 
             {/* 3-Column Authentic Partnership Commitments from mrcint.com */}
-            <div className="mt-10 pt-8 border-t border-[#DCE3EC] grid grid-cols-1 md:grid-cols-3 gap-7 lg:gap-10">
-              {partnerships.map((item, idx) => (
-                <StaggerReveal key={item.index} delay={idx * 0.1} y={26}>
-                  <div className="flex items-baseline gap-3 mb-3">
-                    <span className="text-xs font-semibold tabular-nums text-[#C89028]">
-                      {item.index}
-                    </span>
-                    <ScrollRule className="h-px flex-1 bg-[#DCE3EC]" delay={idx * 0.12} />
-                  </div>
-                  <h3 className="font-display text-[1.45rem] leading-snug text-[#182230] font-medium">
-                    {item.title}
-                  </h3>
-                  <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-[#4B5868]">
-                    {item.body}
-                  </p>
-                </StaggerReveal>
-              ))}
-            </div>
+            {partnerships.length > 0 && (
+              <div className="mt-10 pt-8 border-t border-[#DCE3EC] grid grid-cols-1 md:grid-cols-3 gap-7 lg:gap-10">
+                {partnerships.map((item, idx) => (
+                  <StaggerReveal key={item.id} delay={idx * 0.1} y={26}>
+                    <div className="flex items-baseline gap-3 mb-3">
+                      <span className="text-xs font-semibold tabular-nums text-[#C89028]">
+                        {item.index}
+                      </span>
+                      <ScrollRule className="h-px flex-1 bg-[#DCE3EC]" delay={idx * 0.12} />
+                    </div>
+                    <h3 className="font-display text-[1.45rem] leading-snug text-[#182230] font-medium">
+                      {item.title}
+                    </h3>
+                    <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-[#4B5868]">
+                      {item.body}
+                    </p>
+                  </StaggerReveal>
+                ))}
+              </div>
+            )}
           </div>
         </section>
       )}
@@ -303,7 +312,7 @@ export const HomePage: React.FC = () => {
                           to={`/products/category/${cat.slug}`}
                           className="inline-flex items-center gap-2 text-[0.9rem] font-semibold text-[#182230] group-hover:text-[#1A4378] transition-colors"
                         >
-                          <span>Explore Category</span>
+                          <span>{uiCopy.home.exploreCategoryLabel}</span>
                           <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1.5" />
                         </Link>
                         <span
@@ -457,7 +466,7 @@ export const HomePage: React.FC = () => {
                         {activeService.highlights && activeService.highlights.length > 0 && (
                           <div className="mt-7 pt-6 border-t border-[#E6EBF1]">
                             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#657283] mb-3.5">
-                              Key Areas Covered
+                              {uiCopy.home.keyAreasLabel}
                             </p>
                             <ul className="space-y-2.5">
                               {activeService.highlights.slice(0, 4).map((item) => (
@@ -485,7 +494,7 @@ export const HomePage: React.FC = () => {
                           to={`/services/${activeService.slug}`}
                           className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1A4378] hover:text-[#C93E3C] transition-colors"
                         >
-                          <span>Full Details</span>
+                          <span>{uiCopy.home.fullDetailsLabel}</span>
                           <ArrowUpRight className="w-4 h-4" />
                         </Link>
                       </div>

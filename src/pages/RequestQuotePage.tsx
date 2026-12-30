@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Loader2, Minus, Plus, Trash2 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { resolveSiteUiCopy } from '../../shared/defaults.ts';
 import { AttachmentUploader, type PendingAttachment } from '../components/AttachmentUploader.tsx';
 import { apiRequest } from '../lib/api.ts';
 import { useApp } from '../lib/appContext.tsx';
@@ -11,13 +12,14 @@ type RfqFieldErrors = Partial<
 
 export const RequestQuotePage: React.FC = () => {
   const navigate = useNavigate();
-  const { quoteItems, updateQuoteQuantity, removeFromQuote, clearQuote } = useApp();
+  const { bootstrap, quoteItems, updateQuoteQuantity, removeFromQuote, clearQuote } = useApp();
+  const formsCopy = resolveSiteUiCopy(bootstrap?.settings.uiCopy).forms;
 
   const [fullName, setFullName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [country, setCountry] = useState('United Arab Emirates');
+  const [country, setCountry] = useState(formsCopy.defaultCountry);
   const [additionalRequirements, setAdditionalRequirements] = useState('');
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
@@ -154,13 +156,13 @@ export const RequestQuotePage: React.FC = () => {
               Quote List
             </Link>
             <span aria-hidden="true">/</span>
-            <span className="text-[#182230] font-medium">Request a Quote</span>
+            <span className="text-[#182230] font-medium">{formsCopy.rfqBreadcrumbLabel}</span>
           </nav>
           <h1 className="font-display text-[clamp(2rem,3.6vw,3.1rem)] text-[#182230] font-medium">
-            Request for Quotation
+            {formsCopy.rfqHeading}
           </h1>
           <p className="mt-2 text-[#4B5868] max-w-2xl">
-            Complete your contact details below. Submitting a quotation request does not create any payment obligation.
+            {formsCopy.rfqSubtitle}
           </p>
         </div>
       </section>
@@ -173,7 +175,7 @@ export const RequestQuotePage: React.FC = () => {
             noValidate
             className="order-2 lg:order-1 lg:col-span-7 bg-[#FFFFFF] border border-[#DCE3EC] rounded-[10px] p-6 sm:p-8 space-y-5 relative"
           >
-            <h2 className="font-display text-2xl text-[#182230]">Contact Information</h2>
+            <h2 className="font-display text-2xl text-[#182230]">{formsCopy.rfqContactHeading}</h2>
 
             {/* Honeypot anti-spam trap (hidden from real users and assistive tech) */}
             <div className="absolute -left-[9999px] w-px h-px overflow-hidden" aria-hidden="true">
@@ -324,7 +326,7 @@ export const RequestQuotePage: React.FC = () => {
                 value={additionalRequirements}
                 onChange={(e) => setAdditionalRequirements(e.target.value)}
                 className="mrc-input resize-y"
-                placeholder="Share preferred models, delivery destination, target timelines, or application notes..."
+                placeholder={formsCopy.rfqNotesPlaceholder}
               />
             </div>
 
@@ -332,7 +334,7 @@ export const RequestQuotePage: React.FC = () => {
               id="rfq-attachments"
               value={attachments}
               onChange={setAttachments}
-              label="Attach BOQ, Specs, or Drawings (optional)"
+              label={formsCopy.rfqAttachmentLabel}
             />
 
             <div>
@@ -350,11 +352,11 @@ export const RequestQuotePage: React.FC = () => {
                   className="mt-1 w-4 h-4 accent-[#C93E3C]"
                 />
                 <span>
-                  I acknowledge the{' '}
+                  {formsCopy.rfqPrivacyPrefix}{' '}
                   <Link to="/privacy-policy" className="underline decoration-[#1A4378] underline-offset-4 text-[#182230]">
-                    Privacy Policy
+                    {formsCopy.rfqPrivacyLinkLabel}
                   </Link>{' '}
-                  and understand this request is for a non-binding commercial quotation.
+                  {formsCopy.rfqPrivacySuffix}
                 </span>
               </label>
               {fieldErrors.privacyAccepted && (
@@ -377,7 +379,7 @@ export const RequestQuotePage: React.FC = () => {
                   </>
                 ) : (
                   <>
-                    <span>Submit Quotation Request</span>
+                    <span>{formsCopy.rfqSubmitLabel}</span>
                     <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
                   </>
                 )}
@@ -388,17 +390,17 @@ export const RequestQuotePage: React.FC = () => {
           {/* Right: Selected Products Summary */}
           <aside className="order-1 lg:order-2 lg:col-span-5 bg-[#F2F5F8] border border-[#DCE3EC] rounded-[10px] p-6 sm:p-7 space-y-5">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-2xl text-[#182230]">Selected Products</h2>
+              <h2 className="font-display text-2xl text-[#182230]">{formsCopy.rfqSelectedHeading}</h2>
               <Link to="/products" className="text-xs font-semibold text-[#182230] underline underline-offset-4">
-                Add more
+                {formsCopy.rfqAddMoreLabel}
               </Link>
             </div>
 
             {quoteItems.length === 0 ? (
               <div className="py-10 text-center border border-dashed border-[#C89028] rounded-lg bg-[#FAFBFC] px-4">
-                <p className="text-sm text-[#4B5868]">Your quote list is currently empty.</p>
+                <p className="text-sm text-[#4B5868]">{formsCopy.rfqEmptyText}</p>
                 <Link to="/products" className="btn-primary !min-h-[42px] !py-2 !px-5 !text-sm mt-4">
-                  Browse Products
+                  {formsCopy.rfqBrowseProductsLabel}
                 </Link>
               </div>
             ) : (

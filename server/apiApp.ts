@@ -50,7 +50,13 @@ import {
   DEFAULT_LOGO_URL,
   DEFAULT_PARTNERS_COPY,
   DEFAULT_WHY_CHOOSE_COPY,
+  resolveCorePillars,
+  resolveHomeMetrics,
+  resolvePartnerBrands,
+  resolvePartnerships,
+  resolvePurposeCards,
   resolveQuickConnect,
+  resolveSiteUiCopy,
 } from '../shared/defaults.ts';
 import {
   addNavItem,
@@ -445,17 +451,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
       logoImageUrl: state.theme.logoImageUrl || DEFAULT_LOGO_URL,
       colorMode: state.theme.colorMode || 'light',
     };
-    const settings = {
-      ...state.settings,
-      footerCreditText: state.settings.footerCreditText ?? DEFAULT_FOOTER_CREDIT,
-      partnersEyebrow: state.settings.partnersEyebrow ?? DEFAULT_PARTNERS_COPY.eyebrow,
-      partnersHeadline: state.settings.partnersHeadline ?? DEFAULT_PARTNERS_COPY.headline,
-      partnersDescription: state.settings.partnersDescription ?? DEFAULT_PARTNERS_COPY.description,
-      whyChooseUsEyebrow: state.settings.whyChooseUsEyebrow ?? DEFAULT_WHY_CHOOSE_COPY.eyebrow,
-      whyChooseUsHeadline: state.settings.whyChooseUsHeadline ?? DEFAULT_WHY_CHOOSE_COPY.headline,
-      whyChooseUsDescription: state.settings.whyChooseUsDescription ?? DEFAULT_WHY_CHOOSE_COPY.description,
-      quickConnect: resolveQuickConnect(state.settings.quickConnect),
-    };
+    const settings = enrichSettingsForResponse(state.settings);
 
     return {
       settings,
@@ -2363,24 +2359,110 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
   });
 
   // General Settings & SEO
+  function enrichSettingsForResponse(s: ReturnType<typeof store.getState>['settings']) {
+    return {
+      ...s,
+      footerCreditText: s.footerCreditText ?? DEFAULT_FOOTER_CREDIT,
+      partnersEyebrow: s.partnersEyebrow ?? DEFAULT_PARTNERS_COPY.eyebrow,
+      partnersHeadline: s.partnersHeadline ?? DEFAULT_PARTNERS_COPY.headline,
+      partnersDescription: s.partnersDescription ?? DEFAULT_PARTNERS_COPY.description,
+      partnersEnabled: s.partnersEnabled ?? true,
+      partnerBrands: resolvePartnerBrands(s.partnerBrands),
+      whyChooseUsEyebrow: s.whyChooseUsEyebrow ?? DEFAULT_WHY_CHOOSE_COPY.eyebrow,
+      whyChooseUsHeadline: s.whyChooseUsHeadline ?? DEFAULT_WHY_CHOOSE_COPY.headline,
+      whyChooseUsDescription: s.whyChooseUsDescription ?? DEFAULT_WHY_CHOOSE_COPY.description,
+      whyChooseUsEnabled: s.whyChooseUsEnabled ?? true,
+      purposeCards: resolvePurposeCards(s.purposeCards),
+      corePillars: resolveCorePillars(s.corePillars),
+      homeMetrics: resolveHomeMetrics(s.homeMetrics),
+      partnerships: resolvePartnerships(s.partnerships),
+      uiCopy: resolveSiteUiCopy(s.uiCopy),
+      quickConnect: resolveQuickConnect(s.quickConnect),
+    };
+  }
+
   app.get('/api/admin/settings', requireAuth(CAN_VIEW_ADMIN), (_req, res) => {
-    const s = store.getState().settings;
     return res.json({
-      settings: {
-        ...s,
-        footerCreditText: s.footerCreditText ?? DEFAULT_FOOTER_CREDIT,
-        partnersEyebrow: s.partnersEyebrow ?? DEFAULT_PARTNERS_COPY.eyebrow,
-        partnersHeadline: s.partnersHeadline ?? DEFAULT_PARTNERS_COPY.headline,
-        partnersDescription: s.partnersDescription ?? DEFAULT_PARTNERS_COPY.description,
-        whyChooseUsEyebrow: s.whyChooseUsEyebrow ?? DEFAULT_WHY_CHOOSE_COPY.eyebrow,
-        whyChooseUsHeadline: s.whyChooseUsHeadline ?? DEFAULT_WHY_CHOOSE_COPY.headline,
-        whyChooseUsDescription: s.whyChooseUsDescription ?? DEFAULT_WHY_CHOOSE_COPY.description,
-        quickConnect: resolveQuickConnect(s.quickConnect),
-      },
+      settings: enrichSettingsForResponse(store.getState().settings),
     });
   });
 
   app.put('/api/admin/settings', requireAuth(CAN_EDIT_CONTENT), async (req: AuthedRequest, res) => {
+    const hexColorSchema = z
+      .string()
+      .trim()
+      .regex(/^#[0-9a-fA-F]{6}$/, 'Accent color must be a valid 6-digit hex color (e.g. #1A4378).');
+    const optionalHttpUrlSchema = z
+      .string()
+      .trim()
+      .max(500)
+      .refine((v) => v === '' || v.startsWith('/') || /^https?:\/\//i.test(v), {
+        message: 'URL must start with https://, http://, or /.',
+      })
+      .optional();
+    const homeMetricSchema = z.object({
+      id: z.string().trim().min(1).max(80),
+      value: z.number().finite().min(0).max(1000000),
+      suffix: z.string().max(16).default(''),
+      label: z.string().trim().min(1).max(120),
+      detail: z.string().trim().max(260).default(''),
+      accentHex: hexColorSchema,
+      useLiveCount: z.enum(['none', 'products', 'categories', 'services']).optional().default('none'),
+      visible: z.boolean().default(true),
+    });
+    const partnershipSchema = z.object({
+      id: z.string().trim().min(1).max(80),
+      index: z.string().trim().min(1).max(12),
+      title: z.string().trim().min(1).max(120),
+      body: z.string().trim().max(600).default(''),
+      visible: z.boolean().default(true),
+    });
+    const purposeCardSchema = z.object({
+      id: z.string().trim().min(1).max(80),
+      index: z.string().trim().min(1).max(12),
+      title: z.string().trim().min(1).max(100),
+      tag: z.string().trim().max(80).default(''),
+      quote: z.string().trim().max(600).default(''),
+      accentHex: hexColorSchema,
+      iconName: z.string().trim().min(1).max(40).default('Layers'),
+      visible: z.boolean().default(true),
+    });
+    const corePillarSchema = z.object({
+      id: z.string().trim().min(1).max(80),
+      number: z.string().trim().min(1).max(12),
+      label: z.string().trim().min(1).max(60),
+      headline: z.string().trim().min(1).max(140),
+      description: z.string().trim().max(700).default(''),
+      points: z.array(z.string().trim().max(160)).max(8).default([]),
+      accentHex: hexColorSchema,
+      iconName: z.string().trim().min(1).max(40).default('Wrench'),
+      visible: z.boolean().default(true),
+    });
+    const partnerBrandSchema = z.object({
+      id: z.string().trim().min(1).max(80),
+      name: z.string().trim().min(1).max(100),
+      categoryLabel: z.string().trim().max(100).default(''),
+      accentHex: hexColorSchema,
+      wordmarkKey: z.string().trim().max(60).optional(),
+      logoImageUrl: optionalHttpUrlSchema,
+      websiteUrl: optionalHttpUrlSchema,
+      visible: z.boolean().default(true),
+    });
+    const uiCopySchema = z
+      .object({
+        home: z.record(z.string(), z.string().trim().max(300)).optional(),
+        footer: z.record(z.string(), z.string().trim().max(200)).optional(),
+        quickConnectUi: z.record(z.string(), z.string().trim().max(200)).optional(),
+        services: z.record(z.string(), z.string().trim().max(500)).optional(),
+        catalogue: z.record(z.string(), z.string().trim().max(300)).optional(),
+        productDetail: z.record(z.string(), z.string().trim().max(400)).optional(),
+        forms: z.record(z.string(), z.string().trim().max(400)).optional(),
+        quoteList: z.record(z.string(), z.string().trim().max(400)).optional(),
+        quoteDrawer: z.record(z.string(), z.string().trim().max(400)).optional(),
+        confirmation: z.record(z.string(), z.string().trim().max(500)).optional(),
+        notFound: z.record(z.string(), z.string().trim().max(400)).optional(),
+      })
+      .optional();
     const quickConnectTopicSchema = z.object({
       id: z.string().trim().min(1).max(80),
       label: z.string().trim().min(1).max(80),
@@ -2414,9 +2496,17 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
       partnersEyebrow: z.string().trim().max(100).optional(),
       partnersHeadline: z.string().trim().max(240).optional(),
       partnersDescription: z.string().trim().max(500).optional(),
+      partnersEnabled: z.boolean().optional(),
+      partnerBrands: z.array(partnerBrandSchema).max(30).optional(),
       whyChooseUsEyebrow: z.string().trim().max(100).optional(),
       whyChooseUsHeadline: z.string().trim().max(240).optional(),
       whyChooseUsDescription: z.string().trim().max(500).optional(),
+      whyChooseUsEnabled: z.boolean().optional(),
+      purposeCards: z.array(purposeCardSchema).max(12).optional(),
+      corePillars: z.array(corePillarSchema).max(12).optional(),
+      homeMetrics: z.array(homeMetricSchema).max(12).optional(),
+      partnerships: z.array(partnershipSchema).max(12).optional(),
+      uiCopy: uiCopySchema,
       quickConnect: quickConnectSchema.optional(),
       maintenanceMode: z.boolean(),
       defaultSeoTitle: z.string().trim().max(200),
@@ -2427,14 +2517,35 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid settings.' });
     const settings = await store.mutate((draft) => {
       draft.settings = {
+        ...draft.settings,
         ...parsed.data,
+        partnersEnabled: parsed.data.partnersEnabled ?? draft.settings.partnersEnabled ?? true,
+        partnerBrands: parsed.data.partnerBrands
+          ? resolvePartnerBrands(parsed.data.partnerBrands)
+          : draft.settings.partnerBrands,
+        whyChooseUsEnabled: parsed.data.whyChooseUsEnabled ?? draft.settings.whyChooseUsEnabled ?? true,
+        purposeCards: parsed.data.purposeCards
+          ? resolvePurposeCards(parsed.data.purposeCards)
+          : draft.settings.purposeCards,
+        corePillars: parsed.data.corePillars
+          ? resolveCorePillars(parsed.data.corePillars)
+          : draft.settings.corePillars,
+        homeMetrics: parsed.data.homeMetrics
+          ? resolveHomeMetrics(parsed.data.homeMetrics)
+          : draft.settings.homeMetrics,
+        partnerships: parsed.data.partnerships
+          ? resolvePartnerships(parsed.data.partnerships)
+          : draft.settings.partnerships,
+        uiCopy: parsed.data.uiCopy
+          ? resolveSiteUiCopy(parsed.data.uiCopy)
+          : draft.settings.uiCopy,
         quickConnect: parsed.data.quickConnect
           ? resolveQuickConnect(parsed.data.quickConnect)
           : resolveQuickConnect(draft.settings.quickConnect),
         updatedAt: new Date().toISOString(),
       };
-      store.appendAudit(draft, req.adminUser!, 'UPDATE', 'SETTINGS', 'Updated global company, Quick Connect, and SEO settings.');
-      return draft.settings;
+      store.appendAudit(draft, req.adminUser!, 'UPDATE', 'SETTINGS', 'Updated global company, homepage modules, Quick Connect, UI copy, and SEO settings.');
+      return enrichSettingsForResponse(draft.settings);
     });
     return res.json({ settings });
   });

@@ -119,6 +119,21 @@ const HeroCarouselContent: React.FC<HeroCarouselProps> = ({ slides, config }) =>
               >
                 <source src={activeSlide.videoUrl} />
               </video>
+            ) : activeSlide.mobileImageUrl && activeSlide.mobileImageUrl !== activeSlide.desktopImageUrl ? (
+              <>
+                <SafeImage
+                  src={activeSlide.desktopImageUrl}
+                  alt={activeSlide.headline}
+                  priority
+                  className="hidden md:block w-full h-full object-cover object-right"
+                />
+                <SafeImage
+                  src={activeSlide.mobileImageUrl}
+                  alt={activeSlide.headline}
+                  priority
+                  className="md:hidden w-full h-full object-cover object-[74%_center]"
+                />
+              </>
             ) : (
               <SafeImage
                 src={activeSlide.desktopImageUrl}
@@ -129,7 +144,16 @@ const HeroCarouselContent: React.FC<HeroCarouselProps> = ({ slides, config }) =>
             )}
 
             {/* Soft porcelain scrims: left copy clarity + top header legibility directly over banner */}
-            <div className="absolute inset-0 bg-gradient-to-r from-[#FAFBFC] via-[#FAFBFC]/85 to-transparent md:via-[#FAFBFC]/68" />
+            <div
+              className="absolute inset-0 bg-gradient-to-r from-[#FAFBFC] via-[#FAFBFC]/85 to-transparent md:via-[#FAFBFC]/68"
+              style={
+                typeof activeSlide.overlayOpacity === 'number' &&
+                Math.abs(activeSlide.overlayOpacity - 0.72) > 0.04 &&
+                Math.abs(activeSlide.overlayOpacity - 0.75) > 0.04
+                  ? { opacity: Math.max(0.1, Math.min(1, activeSlide.overlayOpacity / 0.72)) }
+                  : undefined
+              }
+            />
             <div className="absolute inset-0 bg-gradient-to-b from-white/75 via-transparent to-[#FAFBFC]/45 h-full" />
           </motion.div>
         </AnimatePresence>
@@ -196,7 +220,8 @@ const HeroCarouselContent: React.FC<HeroCarouselProps> = ({ slides, config }) =>
               {activeSlide.description}
             </motion.p>
 
-            {activeSlide.primaryCtaLabel && activeSlide.primaryCtaLink && (
+            {((activeSlide.primaryCtaLabel && activeSlide.primaryCtaLink) ||
+              (activeSlide.secondaryCtaLabel && activeSlide.secondaryCtaLink)) && (
               <motion.div
                 initial={prefersReducedMotion ? {} : { opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -205,10 +230,17 @@ const HeroCarouselContent: React.FC<HeroCarouselProps> = ({ slides, config }) =>
                   activeSlide.textAlignment === 'center' ? 'justify-center' : 'justify-start'
                 }`}
               >
-                <Link to={activeSlide.primaryCtaLink} className="btn-primary group">
-                  <span>{activeSlide.primaryCtaLabel}</span>
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                </Link>
+                {activeSlide.primaryCtaLabel && activeSlide.primaryCtaLink && (
+                  <Link to={activeSlide.primaryCtaLink} className="btn-primary group">
+                    <span>{activeSlide.primaryCtaLabel}</span>
+                    <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                  </Link>
+                )}
+                {activeSlide.secondaryCtaLabel && activeSlide.secondaryCtaLink && (
+                  <Link to={activeSlide.secondaryCtaLink} className="btn-secondary">
+                    <span>{activeSlide.secondaryCtaLabel}</span>
+                  </Link>
+                )}
               </motion.div>
             )}
           </motion.div>

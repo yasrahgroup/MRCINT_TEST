@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpRight, Mail, MessageCircle, Phone, Send, X } from 'lucide-react';
-import { resolveQuickConnect } from '../../shared/defaults.ts';
+import { resolveQuickConnect, resolveSiteUiCopy } from '../../shared/defaults.ts';
 import { safeExternalHref } from '../lib/api.ts';
 import { useApp } from '../lib/appContext.tsx';
 
@@ -11,6 +11,7 @@ export const InstantChatWidget: React.FC = () => {
   const { bootstrap } = useApp();
   const prefersReducedMotion = useReducedMotion();
   const qc = resolveQuickConnect(bootstrap?.settings.quickConnect);
+  const qcUi = resolveSiteUiCopy(bootstrap?.settings.uiCopy).quickConnectUi;
 
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState(qc.defaultMessage);
@@ -119,7 +120,7 @@ export const InstantChatWidget: React.FC = () => {
                   rows={2}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Write your message..."
+                  placeholder={qcUi.messagePlaceholder}
                   className="w-full px-3 py-2 rounded-[8px] bg-[var(--color-surface)] border border-[var(--color-border)] text-[0.84rem] text-[var(--color-ink)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-navy)] focus:ring-2 focus:ring-[var(--color-navy)]/12 resize-none"
                 />
               </div>
@@ -133,7 +134,7 @@ export const InstantChatWidget: React.FC = () => {
                   className="w-full min-h-[42px] px-4 py-2 rounded-[8px] bg-[#1E8E5A] hover:bg-[#17754A] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors shadow-[0_10px_22px_-10px_rgba(30,142,90,0.48)]"
                 >
                   <Send className="w-3.5 h-3.5" strokeWidth={2} />
-                  <span>Send on WhatsApp</span>
+                  <span>{qcUi.whatsappButton}</span>
                 </a>
               )}
 
@@ -145,7 +146,7 @@ export const InstantChatWidget: React.FC = () => {
                       className="min-h-[38px] px-3 py-1.5 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:border-[var(--color-navy)]/40 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <Phone className="w-3.5 h-3.5 text-[var(--color-navy)] shrink-0" />
-                      <span className="truncate">{qc.mobile || 'Call Mobile'}</span>
+                      <span className="truncate">{qc.mobile || qcUi.callMobileFallback}</span>
                     </a>
                   )}
                   {hasEmail && (
@@ -154,7 +155,7 @@ export const InstantChatWidget: React.FC = () => {
                       className="min-h-[38px] px-3 py-1.5 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:border-[var(--color-navy)]/40 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <Mail className="w-3.5 h-3.5 text-[var(--color-gold)] shrink-0" />
-                      <span className="truncate">Email Us</span>
+                      <span className="truncate">{qcUi.emailButton}</span>
                     </a>
                   )}
                 </div>

@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Check, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { Product } from '../../shared/types.ts';
+import { resolveSiteUiCopy } from '../../shared/defaults.ts';
 import { SafeImage } from '../components/SafeImage.tsx';
 import { apiRequest, isBackendUnavailable } from '../lib/api.ts';
 import { getStaticProducts } from '../lib/staticPublicData.ts';
@@ -31,6 +32,7 @@ export const ProductsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { bootstrap, addToQuote } = useApp();
+  const catCopy = resolveSiteUiCopy(bootstrap?.settings.uiCopy).catalogue;
 
   const urlQuery = searchParams.get('q') || '';
   const urlSort = searchParams.get('sort') || 'order';
@@ -170,7 +172,7 @@ export const ProductsPage: React.FC = () => {
               to="/products"
               className={activeCatObj ? 'hover:text-[#1A4378]' : 'text-[#182230] font-medium'}
             >
-              All Products
+              {catCopy.breadcrumbLabel}
             </Link>
             {activeCatObj && (
               <>
@@ -183,12 +185,10 @@ export const ProductsPage: React.FC = () => {
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
               <h1 className="font-display text-[clamp(1.85rem,3vw,2.5rem)] leading-[1.12] text-[#182230] font-medium">
-                {activeCatObj ? activeCatObj.name : 'Industrial & Technical Catalogue'}
+                {activeCatObj ? activeCatObj.name : catCopy.title}
               </h1>
               <p className="mt-1.5 text-sm text-[#4B5868] max-w-xl">
-                {activeCatObj
-                  ? activeCatObj.shortDescription
-                  : 'Select equipment to inspect details or add directly to your B2B quotation request.'}
+                {activeCatObj ? activeCatObj.shortDescription : catCopy.subtitle}
               </p>
             </div>
 
@@ -202,8 +202,8 @@ export const ProductsPage: React.FC = () => {
                   type="text"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search products..."
-                  aria-label="Search products"
+                  placeholder={catCopy.searchPlaceholder}
+                  aria-label={catCopy.searchPlaceholder}
                   className="flex-1 min-w-0 bg-transparent text-[0.9rem] text-[#182230] placeholder:text-[#7B8797] focus:outline-none"
                 />
                 {searchInput && (
@@ -229,14 +229,14 @@ export const ProductsPage: React.FC = () => {
           <aside className="hidden lg:block w-[256px] shrink-0 sticky top-[88px]">
             <div className="bg-white border border-[#DCE3EC] rounded-[8px] p-5">
               <div className="flex items-center justify-between pb-3.5 border-b border-[#E6EBF1]">
-                <h2 className="text-sm font-bold text-[#182230]">Filter Catalogue</h2>
+                <h2 className="text-sm font-bold text-[#182230]">{catCopy.filterHeading}</h2>
                 {hasActiveFilter && (
                   <button
                     type="button"
                     onClick={handleClearFilters}
                     className="text-xs font-semibold text-[#C93E3C] hover:underline cursor-pointer"
                   >
-                    Clear all
+                    {catCopy.clearAllLabel}
                   </button>
                 )}
               </div>
@@ -244,7 +244,7 @@ export const ProductsPage: React.FC = () => {
               {/* Category Checkbox Group */}
               <div className="pt-4">
                 <p className="text-[11px] font-semibold tracking-[0.08em] uppercase text-[#657283] mb-3">
-                  Category
+                  {catCopy.categoryHeading}
                 </p>
                 <div className="space-y-2.5">
                   <label className="flex items-center justify-between gap-2 text-[0.875rem] text-[#182230] cursor-pointer group">
@@ -255,7 +255,7 @@ export const ProductsPage: React.FC = () => {
                         onChange={() => handleCategoryToggle('all')}
                         className="w-4 h-4 rounded border-[#B4C0CE] accent-[#1A4378] cursor-pointer"
                       />
-                      <span className="truncate group-hover:text-[#1A4378]">All Products</span>
+                      <span className="truncate group-hover:text-[#1A4378]">{catCopy.allProductsLabel}</span>
                     </span>
                     <span className="text-xs text-[#657283] tabular-nums">{totalCatalogueCount}</span>
                   </label>
@@ -297,7 +297,7 @@ export const ProductsPage: React.FC = () => {
                 className="lg:hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[6px] bg-white border border-[#DCE3EC] text-xs font-semibold text-[#182230] hover:bg-[#F2F5F8]"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>Filter</span>
+                <span>{catCopy.filterButtonLabel}</span>
               </button>
 
               <div className="flex items-center">
@@ -310,9 +310,9 @@ export const ProductsPage: React.FC = () => {
                   onChange={(e) => handleSortChange(e.target.value)}
                   className="mrc-input !w-auto !min-h-[40px] !py-1.5 !px-3.5 text-xs font-semibold text-[#182230] bg-white cursor-pointer"
                 >
-                  <option value="order">Sort: Featured</option>
-                  <option value="name_asc">Sort: Name A–Z</option>
-                  <option value="name_desc">Sort: Name Z–A</option>
+                  <option value="order">{catCopy.sortFeatured}</option>
+                  <option value="name_asc">{catCopy.sortNameAsc}</option>
+                  <option value="name_desc">{catCopy.sortNameDesc}</option>
                 </select>
               </div>
             </div>
@@ -354,19 +354,19 @@ export const ProductsPage: React.FC = () => {
             {!loading && !error && displayedProducts.length === 0 && (
               <div className="my-8 max-w-[540px] mx-auto text-center py-10 px-6 rounded-[8px] border border-[#DCE3EC] bg-white">
                 <h2 className="font-display text-2xl text-[#182230]">
-                  Can&apos;t find the product you need?
+                  {catCopy.emptyHeading}
                 </h2>
                 <p className="mt-2.5 text-sm leading-relaxed text-[#4B5868]">
                   {debouncedQuery.trim()
                     ? `No catalogue items matched "${debouncedQuery.trim()}". Send your requirement directly to our team.`
-                    : 'No products match the current filters.'}
+                    : catCopy.emptyFallbackBody}
                 </p>
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                   <Link
                     to={`/lets-talk?type=PRODUCT&search=${encodeURIComponent(debouncedQuery.trim())}`}
                     className="btn-primary !min-h-[42px] !py-2 !px-5 !text-sm"
                   >
-                    <span>Enquire About This Item</span>
+                    <span>{catCopy.enquireItemLabel}</span>
                     <ArrowRight className="w-4 h-4" />
                   </Link>
                   <button
@@ -374,7 +374,7 @@ export const ProductsPage: React.FC = () => {
                     onClick={handleClearFilters}
                     className="btn-secondary !min-h-[42px] !py-2 !px-5 !text-sm"
                   >
-                    Clear Filters
+                    {catCopy.clearFiltersLabel}
                   </button>
                 </div>
               </div>
@@ -452,17 +452,17 @@ export const ProductsPage: React.FC = () => {
                             {justAdded ? (
                               <>
                                 <Check className="w-3.5 h-3.5" />
-                                <span>Added</span>
+                                <span>{catCopy.addedLabel}</span>
                               </>
                             ) : (
-                              <span>Add to Quote</span>
+                              <span>{catCopy.addToQuoteLabel}</span>
                             )}
                           </button>
                           <Link
                             to={`/products/${product.slug}`}
                             className="min-h-[30px] sm:min-h-[38px] px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-[4px] border border-[#DCE3EC] text-[0.72rem] sm:text-xs font-semibold text-[#182230] hover:border-[#1A4378] hover:text-[#1A4378] inline-flex items-center justify-center transition-colors whitespace-nowrap"
                           >
-                            Details
+                            {catCopy.detailsLabel}
                           </Link>
                         </div>
                       </div>
@@ -484,7 +484,7 @@ export const ProductsPage: React.FC = () => {
           />
           <div className="relative w-full bg-white rounded-t-xl border-t-2 border-[#1A4378] p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-xl text-[#182230]">Filter Catalogue</h2>
+              <h2 className="font-display text-xl text-[#182230]">{catCopy.filterHeading}</h2>
               <button
                 type="button"
                 onClick={() => setMobileFilterOpen(false)}
@@ -503,7 +503,7 @@ export const ProductsPage: React.FC = () => {
                     onChange={() => handleCategoryToggle('all')}
                     className="w-4 h-4 accent-[#1A4378]"
                   />
-                  All Products
+                  {catCopy.allProductsLabel}
                 </span>
                 <span className="text-xs text-[#657283] tabular-nums">{totalCatalogueCount}</span>
               </label>

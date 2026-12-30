@@ -3,10 +3,12 @@ import { AlertTriangle, ArrowRight, CheckCircle2, Clock3, Mail, Phone } from 'lu
 import { Link, useSearchParams } from 'react-router-dom';
 import { safeExternalHref } from '../lib/api.ts';
 import { useApp } from '../lib/appContext.tsx';
+import { resolveSiteUiCopy } from '../../shared/defaults.ts';
 
 export const ConfirmationPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const { bootstrap } = useApp();
+  const copy = resolveSiteUiCopy(bootstrap?.settings.uiCopy).confirmation;
 
   const ref = searchParams.get('ref') || '';
   const type = searchParams.get('type') === 'rfq' ? 'rfq' : 'enquiry';
@@ -54,29 +56,27 @@ export const ConfirmationPage: React.FC = () => {
             isFailed ? 'text-[#B2312F]' : 'text-[#8A6017]'
           }`}
         >
-          {type === 'rfq' ? 'Quotation Request Recorded' : 'Enquiry Recorded'}
+          {type === 'rfq' ? copy.rfqBadge : copy.enquiryBadge}
         </p>
 
         <h1 className="font-display text-[clamp(2rem,3.6vw,2.8rem)] leading-tight text-[#182230] font-medium">
-          {isDuplicate ? 'Your request is already on file.' : 'Thank you for reaching out.'}
+          {isDuplicate ? copy.duplicateHeading : copy.thankYouHeading}
         </h1>
 
         <p className="mt-4 text-[0.98rem] leading-relaxed text-[#4B5868] max-w-lg mx-auto">
-          {type === 'rfq'
-            ? 'Your multi-product quotation request has been recorded with the reference below. Submitting a quotation request does not create a payment obligation.'
-            : 'Your enquiry has been recorded and assigned for review by our team in Ajman, United Arab Emirates.'}
+          {type === 'rfq' ? copy.rfqBody : copy.enquiryBody}
         </p>
 
         {isDuplicate && (
           <p className="mt-2 text-xs text-[#657283] max-w-md mx-auto">
-            We detected a duplicate submission and kept your original request without creating a second copy.
+            {copy.duplicateNotice}
           </p>
         )}
 
         {ref && (
           <div className="mt-7 inline-block px-6 py-3.5 rounded-lg bg-[#F2F5F8] border border-[#C89028]/55">
             <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#657283]">
-              Reference Number
+              {copy.referenceLabel}
             </span>
             <span className="block mt-1 text-lg sm:text-xl font-bold text-[#182230] tabular-nums tracking-wide">
               {ref}
@@ -121,7 +121,7 @@ export const ConfirmationPage: React.FC = () => {
 
             {(isFailed || !isSent) && (
               <p className="text-[#4B5868] pt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span>Need urgent assistance? Contact us directly:</span>
+                <span>{copy.urgentAssistLabel}</span>
                 <a
                   href={`mailto:${contactEmail}${ref ? `?subject=${encodeURIComponent(`Follow-up: ${ref}`)}` : ''}`}
                   className="inline-flex items-center gap-1 font-semibold text-[#182230] underline underline-offset-2 hover:text-[#C93E3C]"
@@ -143,11 +143,11 @@ export const ConfirmationPage: React.FC = () => {
 
         <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
           <Link to="/products" className="btn-primary group">
-            <span>Browse Products</span>
+            <span>{copy.browseProductsLabel}</span>
             <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
           </Link>
           <Link to="/" className="btn-secondary">
-            Return Home
+            {copy.returnHomeLabel}
           </Link>
         </div>
       </div>

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ExternalLink, Loader2, Mail, MapPin, Phone } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { EnquiryType, Product } from '../../shared/types.ts';
+import { resolveSiteUiCopy } from '../../shared/defaults.ts';
 import { AttachmentUploader, type PendingAttachment } from '../components/AttachmentUploader.tsx';
 import { apiRequest, isBackendUnavailable, safeExternalHref } from '../lib/api.ts';
 import { getStaticProducts } from '../lib/staticPublicData.ts';
@@ -17,6 +18,7 @@ export const LetsTalkPage: React.FC = () => {
   const { bootstrap, quoteItems } = useApp();
 
   const settings = bootstrap?.settings;
+  const formsCopy = resolveSiteUiCopy(settings?.uiCopy).forms;
   const categories = bootstrap?.categories || [];
   const services = bootstrap?.services || [];
   const page = bootstrap?.pages['lets-talk'];
@@ -36,7 +38,7 @@ export const LetsTalkPage: React.FC = () => {
   const [companyName, setCompanyName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [country, setCountry] = useState('United Arab Emirates');
+  const [country, setCountry] = useState(formsCopy.defaultCountry);
   const [categoryId, setCategoryId] = useState('');
   const [productId, setProductId] = useState(initialProduct);
   const [serviceId, setServiceId] = useState(initialService);
@@ -267,7 +269,7 @@ export const LetsTalkPage: React.FC = () => {
               <div className="flex items-start gap-3.5">
                 <MapPin className="w-5 h-5 text-[#8A6017] mt-0.5 shrink-0" />
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#8A6017]">Office Address</p>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#8A6017]">{formsCopy.officeAddressLabel}</p>
                   <p className="text-[0.95rem] text-[#182230] mt-1 leading-relaxed">
                     {settings?.address || 'Suite 208, Ajman Freezone, Ajman – UAE'}
                   </p>
@@ -278,7 +280,7 @@ export const LetsTalkPage: React.FC = () => {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 mt-2 text-sm font-semibold text-[#182230] underline decoration-[#1A4378] underline-offset-4 hover:text-[#C93E3C]"
                     >
-                      <span>Open Directions</span>
+                      <span>{formsCopy.openDirectionsLabel}</span>
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
                   )}
@@ -288,7 +290,7 @@ export const LetsTalkPage: React.FC = () => {
               <div className="flex items-start gap-3.5">
                 <Mail className="w-5 h-5 text-[#8A6017] mt-0.5 shrink-0" />
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#8A6017]">Email</p>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#8A6017]">{formsCopy.emailLabel}</p>
                   <a
                     href={`mailto:${settings?.email || 'info@mrcint.com'}`}
                     className="block text-[0.95rem] text-[#182230] mt-1 hover:text-[#C93E3C] underline decoration-transparent hover:decoration-[#1A4378] underline-offset-4"
@@ -302,7 +304,7 @@ export const LetsTalkPage: React.FC = () => {
                 <Phone className="w-5 h-5 text-[#8A6017] mt-0.5 shrink-0" />
                 <div className="space-y-2">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-[#8A6017]">Mobile</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#8A6017]">{formsCopy.mobileLabel}</p>
                     <a
                       href={safeExternalHref(settings?.mobileHref || 'tel:+971505508798')}
                       className="block text-[0.95rem] text-[#182230] mt-0.5 tabular-nums hover:text-[#C93E3C]"
@@ -311,7 +313,7 @@ export const LetsTalkPage: React.FC = () => {
                     </a>
                   </div>
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-[#8A6017]">Landline</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#8A6017]">{formsCopy.landlineLabel}</p>
                     <a
                       href={safeExternalHref(settings?.landlineHref || 'tel:+97142546217')}
                       className="block text-[0.95rem] text-[#182230] mt-0.5 tabular-nums hover:text-[#C93E3C]"
@@ -330,7 +332,7 @@ export const LetsTalkPage: React.FC = () => {
             noValidate
             className="lg:col-span-7 bg-[#FFFFFF] border border-[#DCE3EC] rounded-[10px] p-6 sm:p-8 space-y-5 relative"
           >
-            <h2 className="font-display text-2xl text-[#182230]">Send an Enquiry</h2>
+            <h2 className="font-display text-2xl text-[#182230]">{formsCopy.enquiryFormHeading}</h2>
 
             {/* Honeypot anti-spam trap (hidden from real users and assistive tech) */}
             <div className="absolute -left-[9999px] w-px h-px overflow-hidden" aria-hidden="true">
@@ -359,7 +361,7 @@ export const LetsTalkPage: React.FC = () => {
 
             <div>
               <label htmlFor="enq-type" className="block text-sm font-semibold text-[#182230] mb-1.5">
-                Enquiry Type
+                {formsCopy.enquiryTypeLabel}
               </label>
               <select
                 id="enq-type"
@@ -371,10 +373,10 @@ export const LetsTalkPage: React.FC = () => {
                 }}
                 className="mrc-input"
               >
-                <option value="GENERAL">General Enquiry</option>
-                <option value="PRODUCT">Product Enquiry</option>
-                <option value="SERVICE">Service Enquiry</option>
-                <option value="QUOTATION">Request for Quotation</option>
+                <option value="GENERAL">{formsCopy.typeGeneralLabel}</option>
+                <option value="PRODUCT">{formsCopy.typeProductLabel}</option>
+                <option value="SERVICE">{formsCopy.typeServiceLabel}</option>
+                <option value="QUOTATION">{formsCopy.typeQuotationLabel}</option>
               </select>
             </div>
 
@@ -602,7 +604,7 @@ export const LetsTalkPage: React.FC = () => {
                     aria-invalid={Boolean(fieldErrors.message)}
                     aria-describedby={fieldErrors.message ? 'enq-message-error' : undefined}
                     className={`mrc-input resize-y ${fieldErrors.message ? '!border-[#C93E3C]' : ''}`}
-                    placeholder="Share your requirements, operating conditions, or questions..."
+                    placeholder={formsCopy.enquiryMessagePlaceholder}
                   />
                   {fieldErrors.message && (
                     <p id="enq-message-error" className="mt-1 text-xs font-medium text-[#B2312F]">
@@ -615,7 +617,7 @@ export const LetsTalkPage: React.FC = () => {
                   id="enq-attachments"
                   value={attachments}
                   onChange={setAttachments}
-                  label="Attach Documents or Specs (optional)"
+                  label={formsCopy.enquiryAttachmentLabel}
                 />
 
                 <div className="pt-2 space-y-2.5">
@@ -631,7 +633,7 @@ export const LetsTalkPage: React.FC = () => {
                       </>
                     ) : (
                       <>
-                        <span>Submit Enquiry</span>
+                        <span>{formsCopy.enquirySubmitLabel}</span>
                         <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
                       </>
                     )}

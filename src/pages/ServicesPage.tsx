@@ -13,6 +13,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
+import { resolveSiteUiCopy } from '../../shared/defaults.ts';
 import { PartnerBrandsSection } from '../components/PartnerBrandsSection.tsx';
 import { SafeImage } from '../components/SafeImage.tsx';
 import { useApp } from '../lib/appContext.tsx';
@@ -40,6 +41,7 @@ export const ServicesPage: React.FC = () => {
   const services = bootstrap?.services || [];
   const page = bootstrap?.pages['services'];
   const hero = page?.sections.find((s) => s.key === 'hero');
+  const srvCopy = resolveSiteUiCopy(bootstrap?.settings.uiCopy).services;
 
   const [selectedId, setSelectedId] = useState<string>('');
   const [mobileOpenId, setMobileOpenId] = useState<string>('');
@@ -79,7 +81,7 @@ export const ServicesPage: React.FC = () => {
             </Link>
             <span aria-hidden="true">/</span>
             <Link to="/services" className="hover:text-[#182230] transition-colors">
-              Our Services
+              {srvCopy.breadcrumbLabel}
             </Link>
             <span aria-hidden="true">/</span>
             <span className="text-[#182230] font-medium">{focusedService.title}</span>
@@ -124,7 +126,7 @@ export const ServicesPage: React.FC = () => {
                   to="/services"
                   className="text-sm font-semibold text-[#4B5868] hover:text-[#182230] underline decoration-[#DCE3EC] hover:decoration-[#1A4378] underline-offset-4 transition-colors"
                 >
-                  Back to all services
+                  {srvCopy.backToAllLabel}
                 </Link>
               </div>
             </div>
@@ -145,7 +147,7 @@ export const ServicesPage: React.FC = () => {
           {otherServices.length > 0 && (
             <div className="mt-16 pt-10 border-t border-[#E6EBF1]">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8A6017] mb-5">
-                Explore Other Services
+                {srvCopy.otherServicesHeading}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-4">
                 {otherServices.map((srv) => (
@@ -182,22 +184,21 @@ export const ServicesPage: React.FC = () => {
               Home
             </Link>
             <span aria-hidden="true">/</span>
-            <span className="text-[#182230] font-medium">Our Services</span>
+            <span className="text-[#182230] font-medium">{srvCopy.breadcrumbLabel}</span>
           </nav>
 
           <p className="inline-flex items-center justify-center gap-3.5 text-xs font-semibold tracking-[0.16em] uppercase text-[#8A6017] mb-3.5">
             <span className="w-8 h-[1.5px] bg-[#C89028]" aria-hidden="true" />
-            <span>{hero?.label || 'Our Services'}</span>
+            <span>{hero?.label || srvCopy.defaultHeroLabel}</span>
             <span className="w-8 h-[1.5px] bg-[#C89028]" aria-hidden="true" />
           </p>
 
           <h1 className="font-display text-[clamp(2.25rem,4.5vw,3.75rem)] leading-[1.1] tracking-[-0.015em] text-[#182230] font-medium">
-            {hero?.title || 'Engineering Support Across Every Stage.'}
+            {hero?.title || srvCopy.defaultHeroTitle}
           </h1>
 
           <p className="mt-4 text-[1rem] sm:text-[1.06rem] leading-[1.7] text-[#4B5868] max-w-[600px] mx-auto">
-            {hero?.body ||
-              'Practical technical support covering consultation, installation, maintenance, equipment upgrades, and operational optimization.'}
+            {hero?.body || srvCopy.defaultHeroBody}
           </p>
 
           <div
@@ -333,7 +334,7 @@ export const ServicesPage: React.FC = () => {
                             to={`/services/${activeService.slug}`}
                             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1A4378] hover:text-[#143560] underline decoration-[#1A4378]/35 underline-offset-4 transition-colors"
                           >
-                            <span>View full page</span>
+                            <span>{srvCopy.viewFullPageLabel}</span>
                             <ArrowUpRight className="w-4 h-4" />
                           </Link>
                         </div>
@@ -423,7 +424,7 @@ export const ServicesPage: React.FC = () => {
                                 to={`/services/${service.slug}`}
                                 className="text-sm font-semibold text-[#1A4378] underline underline-offset-4"
                               >
-                                View full page
+                                {srvCopy.viewFullPageLabel}
                               </Link>
                             </div>
                           </div>

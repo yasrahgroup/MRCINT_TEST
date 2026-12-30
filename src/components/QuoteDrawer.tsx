@@ -4,9 +4,11 @@ import { ArrowRight, Minus, Plus, Trash2, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../lib/appContext.tsx';
 import { SafeImage } from './SafeImage.tsx';
+import { resolveSiteUiCopy } from '../../shared/defaults.ts';
 
 export const QuoteDrawer: React.FC = () => {
   const {
+    bootstrap,
     drawerOpen,
     setDrawerOpen,
     quoteItems,
@@ -16,6 +18,7 @@ export const QuoteDrawer: React.FC = () => {
     clearQuote,
   } = useApp();
   const [confirmClear, setConfirmClear] = useState(false);
+  const copy = resolveSiteUiCopy(bootstrap?.settings.uiCopy).quoteDrawer;
 
   useEffect(() => {
     if (!drawerOpen) {
@@ -61,7 +64,7 @@ export const QuoteDrawer: React.FC = () => {
             {/* Header */}
             <div className="px-6 py-5 border-b border-[#DCE3EC] flex items-center justify-between">
               <div>
-                <h2 className="font-display text-2xl text-[#182230]">Quote List</h2>
+                <h2 className="font-display text-2xl text-[#182230]">{copy.heading}</h2>
                 <p className="text-xs text-[#4B5868] mt-0.5 tabular-nums">
                   {quoteItems.length} product{quoteItems.length === 1 ? '' : 's'} · {quoteCount} total unit
                   {quoteCount === 1 ? '' : 's'}
@@ -81,16 +84,16 @@ export const QuoteDrawer: React.FC = () => {
             <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
               {quoteItems.length === 0 ? (
                 <div className="py-16 text-center">
-                  <p className="font-display text-xl text-[#182230]">Your quote list is empty.</p>
+                  <p className="font-display text-xl text-[#182230]">{copy.emptyHeading}</p>
                   <p className="text-sm text-[#4B5868] mt-2 max-w-xs mx-auto leading-relaxed">
-                    Browse industrial products and add the items you wish to include in a quotation request.
+                    {copy.emptyBody}
                   </p>
                   <Link
                     to="/products"
                     onClick={() => setDrawerOpen(false)}
                     className="btn-primary mt-6"
                   >
-                    Explore Products
+                    {copy.exploreProductsLabel}
                   </Link>
                 </div>
               ) : (
@@ -180,14 +183,14 @@ export const QuoteDrawer: React.FC = () => {
             {quoteItems.length > 0 && (
               <div className="px-6 py-5 border-t border-[#DCE3EC] bg-[#F2F5F8] space-y-3">
                 <p className="text-xs text-[#4B5868]">
-                  No payment obligation is created when submitting a quotation request.
+                  {copy.noObligationNotice}
                 </p>
                 <Link
                   to="/request-quote"
                   onClick={() => setDrawerOpen(false)}
                   className="btn-primary w-full group"
                 >
-                  <span>Proceed to Request Quote</span>
+                  <span>{copy.proceedLabel}</span>
                   <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
                 </Link>
                 <div className="flex items-center justify-between gap-3 pt-1">
@@ -196,7 +199,7 @@ export const QuoteDrawer: React.FC = () => {
                     onClick={() => setDrawerOpen(false)}
                     className="text-sm font-medium text-[#182230] hover:text-[#C93E3C] underline underline-offset-4"
                   >
-                    Review full list
+                    {copy.reviewFullListLabel}
                   </Link>
                   {confirmClear ? (
                     <div className="flex items-center gap-2 text-xs">
@@ -224,7 +227,7 @@ export const QuoteDrawer: React.FC = () => {
                       onClick={() => setConfirmClear(true)}
                       className="text-xs font-medium text-[#4B5868] hover:text-[#182230] cursor-pointer"
                     >
-                      Clear list
+                      {copy.clearListLabel}
                     </button>
                   )}
                 </div>

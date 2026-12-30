@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import type { Product } from '../../shared/types.ts';
+import { resolveSiteUiCopy } from '../../shared/defaults.ts';
 import { SafeImage } from '../components/SafeImage.tsx';
 import { apiRequest, isBackendUnavailable, safeExternalHref } from '../lib/api.ts';
 import { getStaticProductBySlug } from '../lib/staticPublicData.ts';
@@ -19,7 +20,8 @@ type EnrichedProduct = Product & { categoryName: string; categorySlug: string };
 
 export const ProductDetailPage: React.FC = () => {
   const { productSlug } = useParams<{ productSlug: string }>();
-  const { addToQuote, setDrawerOpen } = useApp();
+  const { bootstrap, addToQuote, setDrawerOpen } = useApp();
+  const pdCopy = resolveSiteUiCopy(bootstrap?.settings.uiCopy).productDetail;
 
   const [product, setProduct] = useState<EnrichedProduct | null>(null);
   const [related, setRelated] = useState<EnrichedProduct[]>([]);
@@ -220,13 +222,13 @@ export const ProductDetailPage: React.FC = () => {
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-5 border-y border-[#DCE3EC]">
                 {product.manufacturer && (
                   <div>
-                    <dt className="text-xs font-medium text-[#657283]">Manufacturer</dt>
+                    <dt className="text-xs font-medium text-[#657283]">{pdCopy.manufacturerLabel}</dt>
                     <dd className="text-sm font-semibold text-[#182230] mt-0.5">{product.manufacturer}</dd>
                   </div>
                 )}
                 {(activeVariant?.modelNumber || product.modelNumber) && (
                   <div>
-                    <dt className="text-xs font-medium text-[#657283]">Model Number</dt>
+                    <dt className="text-xs font-medium text-[#657283]">{pdCopy.modelNumberLabel}</dt>
                     <dd className="text-sm font-semibold text-[#182230] mt-0.5 tabular-nums">
                       {activeVariant?.modelNumber || product.modelNumber}
                     </dd>
@@ -234,7 +236,7 @@ export const ProductDetailPage: React.FC = () => {
                 )}
                 {(activeVariant?.sku || product.sku) && (
                   <div>
-                    <dt className="text-xs font-medium text-[#657283]">SKU</dt>
+                    <dt className="text-xs font-medium text-[#657283]">{pdCopy.skuLabel}</dt>
                     <dd className="text-sm font-semibold text-[#182230] mt-0.5 tabular-nums">
                       {activeVariant?.sku || product.sku}
                     </dd>
@@ -247,7 +249,7 @@ export const ProductDetailPage: React.FC = () => {
             {product.variants.length > 0 && (
               <div>
                 <label htmlFor="variant-select" className="block text-sm font-semibold text-[#182230] mb-2">
-                  Select Model / Variant
+                  {pdCopy.selectVariantLabel}
                 </label>
                 <select
                   id="variant-select"
@@ -268,7 +270,7 @@ export const ProductDetailPage: React.FC = () => {
             <div className="pt-2 space-y-4">
               <div>
                 <label htmlFor="product-qty" className="block text-sm font-semibold text-[#182230] mb-2">
-                  Quantity
+                  {pdCopy.quantityLabel}
                 </label>
                 <div className="inline-flex items-center gap-2">
                   <button
@@ -308,12 +310,12 @@ export const ProductDetailPage: React.FC = () => {
                   {justAdded ? (
                     <>
                       <Check className="w-4.5 h-4.5" />
-                      <span>Added to Quote</span>
+                      <span>{pdCopy.addedToQuoteLabel}</span>
                     </>
                   ) : (
                     <>
                       <Plus className="w-4.5 h-4.5" />
-                      <span>Add to Quote</span>
+                      <span>{pdCopy.addToQuoteLabel}</span>
                     </>
                   )}
                 </button>
@@ -322,7 +324,7 @@ export const ProductDetailPage: React.FC = () => {
                   to={`/lets-talk?type=PRODUCT&product=${encodeURIComponent(product.id)}`}
                   className="btn-secondary"
                 >
-                  Enquire About This Product
+                  {pdCopy.enquireProductLabel}
                 </Link>
 
                 {firstDatasheet && (
@@ -333,7 +335,7 @@ export const ProductDetailPage: React.FC = () => {
                     className="btn-secondary"
                   >
                     <Download className="w-4 h-4" />
-                    <span>Download Datasheet</span>
+                    <span>{pdCopy.downloadDatasheetLabel}</span>
                   </a>
                 )}
               </div>
@@ -346,13 +348,13 @@ export const ProductDetailPage: React.FC = () => {
                     onClick={() => setDrawerOpen(true)}
                     className="font-semibold underline decoration-[#1A4378] underline-offset-4 hover:text-[#C93E3C] cursor-pointer"
                   >
-                    Open quote list
+                    {pdCopy.openQuoteListLabel}
                   </button>
                 </p>
               )}
 
               <p className="text-xs text-[#657283] pt-1">
-                Products are supplied on a quotation basis. Exact models, availability, and technical documentation are confirmed by our team.
+                {pdCopy.quotationNotice}
               </p>
             </div>
           </div>
@@ -365,7 +367,7 @@ export const ProductDetailPage: React.FC = () => {
           {/* Overview Description */}
           {product.description && (
             <div className="max-w-[780px]">
-              <h2 className="font-display text-3xl text-[#182230] font-medium">Product Overview</h2>
+              <h2 className="font-display text-3xl text-[#182230] font-medium">{pdCopy.overviewHeading}</h2>
               <div className="w-12 h-px bg-[#C89028] my-4" aria-hidden="true" />
               <p className="text-[1rem] leading-[1.75] text-[#4B5868] whitespace-pre-line">
                 {product.description}
@@ -376,7 +378,7 @@ export const ProductDetailPage: React.FC = () => {
           {/* Technical Specifications (hidden if empty) */}
           {sortedSpecs.length > 0 && (
             <div>
-              <h2 className="font-display text-3xl text-[#182230] font-medium">Technical Specifications</h2>
+              <h2 className="font-display text-3xl text-[#182230] font-medium">{pdCopy.specificationsHeading}</h2>
               <div className="mt-6 overflow-x-auto border border-[#DCE3EC] rounded-[10px] bg-[#FFFFFF]">
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -403,7 +405,7 @@ export const ProductDetailPage: React.FC = () => {
           {/* Applications */}
           {product.applications.length > 0 && (
             <div>
-              <h2 className="font-display text-3xl text-[#182230] font-medium">Typical Applications</h2>
+              <h2 className="font-display text-3xl text-[#182230] font-medium">{pdCopy.applicationsHeading}</h2>
               <ul className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {product.applications.map((app) => (
                   <li
@@ -420,7 +422,7 @@ export const ProductDetailPage: React.FC = () => {
           {/* Technical Documents (hidden if empty) */}
           {product.documents.length > 0 && (
             <div>
-              <h2 className="font-display text-3xl text-[#182230] font-medium">Technical Documents</h2>
+              <h2 className="font-display text-3xl text-[#182230] font-medium">{pdCopy.documentsHeading}</h2>
               <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4">
                 {product.documents.map((doc) => (
                   <a
@@ -451,12 +453,12 @@ export const ProductDetailPage: React.FC = () => {
         <section className="border-t border-[#DCE3EC] bg-[#F2F5F8] py-16">
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10">
             <div className="flex items-end justify-between gap-4 mb-8">
-              <h2 className="font-display text-3xl text-[#182230] font-medium">Related Products</h2>
+              <h2 className="font-display text-3xl text-[#182230] font-medium">{pdCopy.relatedHeading}</h2>
               <Link
                 to={`/products/category/${product.categorySlug}`}
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#182230] hover:text-[#C93E3C]"
               >
-                <span>View category</span>
+                <span>{pdCopy.viewCategoryLabel}</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>

@@ -3,14 +3,16 @@ import { ArrowRight, Minus, Plus, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { SafeImage } from '../components/SafeImage.tsx';
 import { useApp } from '../lib/appContext.tsx';
+import { resolveSiteUiCopy } from '../../shared/defaults.ts';
 
 export const QuoteListPage: React.FC = () => {
-  const { quoteItems, quoteCount, updateQuoteQuantity, removeFromQuote, clearQuote } = useApp();
+  const { bootstrap, quoteItems, quoteCount, updateQuoteQuantity, removeFromQuote, clearQuote } = useApp();
   const [confirmClear, setConfirmClear] = useState(false);
+  const copy = resolveSiteUiCopy(bootstrap?.settings.uiCopy).quoteList;
 
   useEffect(() => {
-    document.title = 'My Quote List | MRC International';
-  }, []);
+    document.title = `${copy.heading} | ${bootstrap?.settings.companyName || 'MRC International'}`;
+  }, [copy.heading, bootstrap?.settings.companyName]);
 
   return (
     <main className="pt-[72px] min-h-screen bg-transparent">
@@ -21,13 +23,13 @@ export const QuoteListPage: React.FC = () => {
               Home
             </Link>
             <span aria-hidden="true">/</span>
-            <span className="text-[#182230] font-medium">My Quote List</span>
+            <span className="text-[#182230] font-medium">{copy.breadcrumbLabel}</span>
           </nav>
           <h1 className="font-display text-[clamp(2rem,3.6vw,3.1rem)] text-[#182230] font-medium">
-            My Quote List
+            {copy.heading}
           </h1>
           <p className="mt-2 text-[#4B5868]">
-            Review your selected products and adjust quantities before submitting your quotation request.
+            {copy.subtitle}
           </p>
         </div>
       </section>
@@ -35,12 +37,12 @@ export const QuoteListPage: React.FC = () => {
       <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-10 py-12">
         {quoteItems.length === 0 ? (
           <div className="max-w-[540px] mx-auto text-center py-14 px-6 bg-[#FFFFFF] border border-[#DCE3EC] rounded-[10px]">
-            <h2 className="font-display text-2xl text-[#182230]">No products selected yet</h2>
+            <h2 className="font-display text-2xl text-[#182230]">{copy.emptyHeading}</h2>
             <p className="mt-2.5 text-sm leading-relaxed text-[#4B5868]">
-              Browse our industrial catalogue to add fans and motors, semiconductors, or personal safety equipment.
+              {copy.emptyBody}
             </p>
             <Link to="/products" className="btn-primary mt-7">
-              Explore Products
+              {copy.exploreProductsLabel}
             </Link>
           </div>
         ) : (
