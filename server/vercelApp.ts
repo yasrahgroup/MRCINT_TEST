@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import crypto from 'crypto';
-import express from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { z } from 'zod';
@@ -17,11 +17,11 @@ import {
   botProtectionMiddleware,
   createBoundedRateLimiter,
   publicApiHeadersMiddleware,
-} from '../server/botProtection.ts';
-import { resolveActiveProvider, resolveSmtpConfig } from '../server/email.ts';
-import { isNeonConfigured } from '../server/neonDb.ts';
-import { generateId, store, UPLOADS_DIR } from '../server/store.ts';
-import { processEnquirySubmission, processRfqSubmission } from '../server/submissions.ts';
+} from './botProtection.ts';
+import { resolveActiveProvider, resolveSmtpConfig } from './email.ts';
+import { isNeonConfigured } from './neonDb.ts';
+import { generateId, store, UPLOADS_DIR } from './store.ts';
+import { processEnquirySubmission, processRfqSubmission } from './submissions.ts';
 
 const ATTACHMENT_MAX_FILES = 5;
 const ATTACHMENT_MAX_FILE_BYTES = 4 * 1024 * 1024;
@@ -311,6 +311,16 @@ function buildPublicBootstrap() {
   };
 }
 
+function redactErrorText(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err ?? 'Unknown error');
+  let safe = raw.replace(/postgres(?:ql)?:\/\/[^\s'"]+/gi, 'postgresql://[redacted]');
+  const smtpPass = (process.env.SMTP_PASS || '').trim();
+  if (smtpPass.length >= 4) {
+    safe = safe.split(smtpPass).join('[redacted]');
+  }
+  return safe;
+}
+
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
@@ -518,7 +528,7 @@ app.post('/api/public/rfq', rfqLimit, async (req, res) => {
     });
   } catch (err) {
     cleanupFiles(writtenPaths);
-    const message = err instanceof Error ? err.message : 'Unable to process quotation request.';
+    const message = redactErrorText(err);
     const isClientError =
       message.includes('no longer available') ||
       message.includes('attach up to') ||
@@ -587,7 +597,7 @@ app.post('/api/public/enquiries', enquiryLimit, async (req, res) => {
     });
   } catch (err) {
     cleanupFiles(writtenPaths);
-    const message = err instanceof Error ? err.message : 'Unable to submit enquiry.';
+    const message = redactErrorText(err);
     const isClientError =
       message.includes('attach up to') ||
       message.includes('attachment') ||
@@ -603,6 +613,18 @@ app.post('/api/public/enquiries', enquiryLimit, async (req, res) => {
 
 app.use('/api', (_req, res) => {
   return res.status(404).json({ error: 'API endpoint not found.' });
+});
+
+app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  const status =
+    typeof err === 'object' && err !== null && 'status' in err && Number.isInteger((err as { status?: unknown }).status)
+      ? Number((err as { status: number }).status)
+      : 500;
+  console.error('[api] Unhandled error:', redactErrorText(err));
+  if (res.headersSent) return;
+  return res.status(status >= 400 && status < 600 ? status : 500).json({
+    error: status === 413 ? 'Request payload is too large.' : status === 400 ? 'Invalid request body.' : 'Server error. Please try again shortly.',
+  });
 });
 
 export default app;

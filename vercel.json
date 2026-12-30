@@ -4,17 +4,17 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/index.ts": {
+    "api/index.mjs": {
       "includeFiles": "data/mrc-db.json"
     }
   },
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "/api/index"
+      "source": "/api/:match*",
+      "destination": "/api/index.mjs"
     },
     {
-      "source": "/((?!assets/|src/assets/|uploads/|api/|robots\\.txt$).*)",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ],
