@@ -23,6 +23,7 @@ import {
   describeDbErrorHint,
   findAttachmentInNeon,
   getEmailLogByIdFromNeon,
+  getSubmissionAttachmentsFromNeon,
   isNeonConfigured,
   listCustomersFromNeon,
   listEmailLogsFromNeon,
@@ -320,7 +321,6 @@ export interface CreateApiAppOptions {
 }
 
 export function createApiApp(options: CreateApiAppOptions = {}): express.Express {
-  const isServerless = Boolean(options.isServerless || process.env.VERCEL || process.env.VERCEL_ENV);
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -352,7 +352,6 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
 
   app.use(express.json({ limit: '20mb' }));
 
-  const mediaRateLimit = rateLimit('media-assets', 120, 60 * 1000);
   const publicBurstLimit = rateLimit('public-burst', 25, 5 * 1000);
   const publicReadLimit = rateLimit('public-read', 90, 60 * 1000);
   const publicSearchLimit = rateLimit('public-search', 45, 60 * 1000);
@@ -360,10 +359,6 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
   if (options.mountExtraRoutes) {
     options.mountExtraRoutes(app);
   }
-
-  const _unusedMediaRateLimit = mediaRateLimit;
-  void _unusedMediaRateLimit;
-  void isServerless;
 
   // Apply non-caching, same-origin resource policy, and rate limits across public APIs
   app.use('/api/public', publicApiHeadersMiddleware, publicBurstLimit, publicReadLimit);
@@ -2262,6 +2257,10 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
         if (log.status === 'SENT') {
           return res.json({ log, alreadySent: true });
         }
+        const relatedAttachments =
+          log.recipientRole === 'INTERNAL'
+            ? await getSubmissionAttachmentsFromNeon(log.relatedType, log.relatedId)
+            : undefined;
         const result = await dispatchEmail({
           settings: resolveRuntimeEmailSettings(store.getState().emailSettings),
           to: log.to,
@@ -2269,6 +2268,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
           replyTo: log.replyTo,
           subject: log.subject,
           htmlBody: log.htmlBody,
+          attachments: loadSavedEmailAttachments(relatedAttachments, ATTACHMENTS_DIR),
         });
         const updated = await updateEmailLogResultInNeon({
           logId: log.id,

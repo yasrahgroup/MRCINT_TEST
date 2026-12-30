@@ -490,6 +490,45 @@ const BOOTSTRAP_SCHEMA_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_email_logs_reference ON email_delivery_logs(reference_number)`,
 ];
 
+// Columns the application requires on email_delivery_logs. CREATE TABLE IF NOT EXISTS
+// cannot heal pre-existing tables that predate these columns, so drift is repaired here.
+const EMAIL_LOG_REQUIRED_COLUMNS: Record<string, string> = {
+  related_type: 'VARCHAR(20)',
+  related_id: 'VARCHAR(64)',
+  reference_number: 'VARCHAR(32)',
+  recipients: 'TEXT[]',
+  cc: "TEXT[] NOT NULL DEFAULT '{}'",
+  reply_to: 'VARCHAR(180)',
+  html_body: 'TEXT',
+  provider_used: 'VARCHAR(32)',
+  error_message: 'TEXT',
+};
+
+async function ensureEmailDeliveryLogColumns(pool: DbPoolLike): Promise<void> {
+  try {
+    const res = await pool.query<{ column_name: string; data_type: string; column_default: string | null }>(
+      `SELECT column_name, data_type, column_default
+       FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'email_delivery_logs'`
+    );
+    if (res.rows.length === 0) return; // table absent; full bootstrap creates it
+    const byName = new Map(res.rows.map((r) => [r.column_name, r]));
+    for (const [col, type] of Object.entries(EMAIL_LOG_REQUIRED_COLUMNS)) {
+      if (!byName.has(col)) {
+        await pool.query(`ALTER TABLE email_delivery_logs ADD COLUMN IF NOT EXISTS ${col} ${type}`);
+      }
+    }
+    // Legacy deployments may have id as text without a default; inserts rely on gen_random_uuid()
+    const idCol = byName.get('id');
+    if (idCol && idCol.data_type === 'text' && !idCol.column_default) {
+      await pool.query(`ALTER TABLE email_delivery_logs ALTER COLUMN id SET DEFAULT gen_random_uuid()::text`);
+    }
+  } catch (err) {
+    logDbError('ensureEmailDeliveryLogColumns failed', err);
+    // Non-fatal: submission queries will surface the real error if the table is truly incompatible
+  }
+}
+
 async function coreTablesExist(pool: DbPoolLike): Promise<boolean> {
   try {
     const res = await pool.query<Record<string, unknown>>(
@@ -563,6 +602,7 @@ export async function ensureSubmissionsSchema(poolOverride?: DbPoolLike): Promis
       if (!exists) {
         await runBootstrapStatements(pool);
       }
+      await ensureEmailDeliveryLogColumns(pool);
       schemaEnsuredForUrl = url;
     } catch (err) {
       logDbError('ensureSubmissionsSchema failed', err);
@@ -1335,6 +1375,26 @@ export async function findAttachmentInNeon(
   } catch (err) {
     logDbError('findAttachmentInNeon failed', err);
     return null;
+  }
+}
+
+export async function getSubmissionAttachmentsFromNeon(
+  relatedType: 'ENQUIRY' | 'QUOTATION' | 'TEST',
+  relatedId: string,
+  poolOverride?: DbPoolLike
+): Promise<FormAttachment[]> {
+  if (relatedType === 'TEST' || !isUuid(relatedId)) return [];
+  const pool = await resolvePool(poolOverride);
+  try {
+    const table = relatedType === 'ENQUIRY' ? 'enquiries' : 'quotation_requests';
+    const res = await pool.query<{ attachments: unknown }>(
+      `SELECT attachments FROM ${table} WHERE id = $1 LIMIT 1`,
+      [relatedId]
+    );
+    return parseJsonArray<FormAttachment>(res.rows[0]?.attachments);
+  } catch (err) {
+    logDbError('getSubmissionAttachmentsFromNeon failed', err);
+    return [];
   }
 }
 

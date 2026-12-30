@@ -1045,6 +1045,39 @@ var BOOTSTRAP_SCHEMA_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_email_logs_status ON email_delivery_logs(status)`,
   `CREATE INDEX IF NOT EXISTS idx_email_logs_reference ON email_delivery_logs(reference_number)`
 ];
+var EMAIL_LOG_REQUIRED_COLUMNS = {
+  related_type: "VARCHAR(20)",
+  related_id: "VARCHAR(64)",
+  reference_number: "VARCHAR(32)",
+  recipients: "TEXT[]",
+  cc: "TEXT[] NOT NULL DEFAULT '{}'",
+  reply_to: "VARCHAR(180)",
+  html_body: "TEXT",
+  provider_used: "VARCHAR(32)",
+  error_message: "TEXT"
+};
+async function ensureEmailDeliveryLogColumns(pool) {
+  try {
+    const res = await pool.query(
+      `SELECT column_name, data_type, column_default
+       FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'email_delivery_logs'`
+    );
+    if (res.rows.length === 0) return;
+    const byName = new Map(res.rows.map((r) => [r.column_name, r]));
+    for (const [col, type] of Object.entries(EMAIL_LOG_REQUIRED_COLUMNS)) {
+      if (!byName.has(col)) {
+        await pool.query(`ALTER TABLE email_delivery_logs ADD COLUMN IF NOT EXISTS ${col} ${type}`);
+      }
+    }
+    const idCol = byName.get("id");
+    if (idCol && idCol.data_type === "text" && !idCol.column_default) {
+      await pool.query(`ALTER TABLE email_delivery_logs ALTER COLUMN id SET DEFAULT gen_random_uuid()::text`);
+    }
+  } catch (err) {
+    logDbError("ensureEmailDeliveryLogColumns failed", err);
+  }
+}
 async function coreTablesExist(pool) {
   try {
     const res = await pool.query(
@@ -1105,6 +1138,7 @@ async function ensureSubmissionsSchema(poolOverride) {
       if (!exists) {
         await runBootstrapStatements(pool);
       }
+      await ensureEmailDeliveryLogColumns(pool);
       schemaEnsuredForUrl = url;
     } catch (err) {
       logDbError("ensureSubmissionsSchema failed", err);
@@ -1569,7 +1603,7 @@ async function updateEmailLogResultInNeon(params, poolOverride) {
              error_message = $5,
              attempts = attempts + $6,
              last_attempt_at = NOW(),
-             sent_at = CASE WHEN $2 = 'SENT' THEN NOW() ELSE sent_at END
+             sent_at = CASE WHEN $2::varchar = 'SENT' THEN NOW() ELSE sent_at END
          WHERE id = $1
          RETURNING *`,
         [
@@ -1727,6 +1761,21 @@ async function findAttachmentInNeon(storedName, poolOverride) {
   } catch (err) {
     logDbError("findAttachmentInNeon failed", err);
     return null;
+  }
+}
+async function getSubmissionAttachmentsFromNeon(relatedType, relatedId, poolOverride) {
+  if (relatedType === "TEST" || !isUuid(relatedId)) return [];
+  const pool = await resolvePool(poolOverride);
+  try {
+    const table = relatedType === "ENQUIRY" ? "enquiries" : "quotation_requests";
+    const res = await pool.query(
+      `SELECT attachments FROM ${table} WHERE id = $1 LIMIT 1`,
+      [relatedId]
+    );
+    return parseJsonArray(res.rows[0]?.attachments);
+  } catch (err) {
+    logDbError("getSubmissionAttachmentsFromNeon failed", err);
+    return [];
   }
 }
 async function updateEnquiryInNeon(id, patch, actorName, poolOverride) {
@@ -4534,7 +4583,6 @@ var ALLOWED_UPLOAD_MIMES = {
   "video/webm": { ext: ".webm", kind: "VIDEO", maxBytes: 16 * 1024 * 1024 }
 };
 function createApiApp(options = {}) {
-  const isServerless = Boolean(options.isServerless || process.env.VERCEL || process.env.VERCEL_ENV);
   const app2 = express();
   app2.disable("x-powered-by");
   app2.set("trust proxy", 1);
@@ -4558,16 +4606,12 @@ function createApiApp(options = {}) {
     return next();
   });
   app2.use(express.json({ limit: "20mb" }));
-  const mediaRateLimit = rateLimit("media-assets", 120, 60 * 1e3);
   const publicBurstLimit = rateLimit("public-burst", 25, 5 * 1e3);
   const publicReadLimit = rateLimit("public-read", 90, 60 * 1e3);
   const publicSearchLimit = rateLimit("public-search", 45, 60 * 1e3);
   if (options.mountExtraRoutes) {
     options.mountExtraRoutes(app2);
   }
-  const _unusedMediaRateLimit = mediaRateLimit;
-  void _unusedMediaRateLimit;
-  void isServerless;
   app2.use("/api/public", publicApiHeadersMiddleware, publicBurstLimit, publicReadLimit);
   app2.get("/api/public/products", publicSearchLimit);
   app2.get("/api/health", (_req, res) => {
@@ -6236,13 +6280,15 @@ function createApiApp(options = {}) {
         if (log2.status === "SENT") {
           return res.json({ log: log2, alreadySent: true });
         }
+        const relatedAttachments2 = log2.recipientRole === "INTERNAL" ? await getSubmissionAttachmentsFromNeon(log2.relatedType, log2.relatedId) : void 0;
         const result2 = await dispatchEmail({
           settings: resolveRuntimeEmailSettings(store.getState().emailSettings),
           to: log2.to,
           cc: log2.cc,
           replyTo: log2.replyTo,
           subject: log2.subject,
-          htmlBody: log2.htmlBody
+          htmlBody: log2.htmlBody,
+          attachments: loadSavedEmailAttachments(relatedAttachments2, ATTACHMENTS_DIR)
         });
         const updated2 = await updateEmailLogResultInNeon({
           logId: log2.id,
