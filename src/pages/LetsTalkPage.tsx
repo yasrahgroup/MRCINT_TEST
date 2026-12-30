@@ -3,7 +3,8 @@ import { ArrowRight, ExternalLink, Loader2, Mail, MapPin, Phone } from 'lucide-r
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { EnquiryType, Product } from '../../shared/types.ts';
 import { AttachmentUploader, type PendingAttachment } from '../components/AttachmentUploader.tsx';
-import { apiRequest, safeExternalHref } from '../lib/api.ts';
+import { apiRequest, isBackendUnavailable, safeExternalHref } from '../lib/api.ts';
+import { getStaticProducts } from '../lib/staticPublicData.ts';
 import { useApp } from '../lib/appContext.tsx';
 
 export const LetsTalkPage: React.FC = () => {
@@ -80,8 +81,19 @@ export const LetsTalkPage: React.FC = () => {
           setProductId('');
         }
       })
-      .catch(() => {
-        // leave empty safely
+      .catch((err) => {
+        if (!isBackendUnavailable(err)) return;
+        const fallback = getStaticProducts();
+        setAllProducts(fallback.products);
+        if (initialProduct) {
+          const found = fallback.products.find((p) => p.id === initialProduct || p.slug === initialProduct);
+          if (found) {
+            setProductId(found.id);
+            setCategoryId(found.categoryId);
+          }
+        } else {
+          setProductId('');
+        }
       });
   }, [initialProduct]);
 

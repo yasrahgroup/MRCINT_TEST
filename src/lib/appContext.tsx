@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { PublicBootstrapPayload, QuoteCartItem, ThemeSettings } from '../../shared/types.ts';
-import { apiRequest } from './api.ts';
+import { apiRequest, isBackendUnavailable } from './api.ts';
+import { getStaticBootstrapPayload } from './staticPublicData.ts';
 
 const QUOTE_STORAGE_KEY = 'mrc_quote_list_v1';
 
@@ -131,9 +132,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const fallback = await apiRequest<PublicBootstrapPayload>('/api/public/bootstrap');
           setBootstrap(fallback);
           return;
-        } catch {
-          // fall through to error
+        } catch (fallbackErr) {
+          if (isBackendUnavailable(fallbackErr)) {
+            setBootstrap(getStaticBootstrapPayload());
+            return;
+          }
         }
+      }
+      if (isBackendUnavailable(err)) {
+        setBootstrap(getStaticBootstrapPayload());
+        return;
       }
       setError(err instanceof Error ? err.message : 'Unable to load website content.');
     } finally {

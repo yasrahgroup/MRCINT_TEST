@@ -11,7 +11,8 @@ import {
 import { Link, useParams } from 'react-router-dom';
 import type { Product } from '../../shared/types.ts';
 import { SafeImage } from '../components/SafeImage.tsx';
-import { apiRequest, safeExternalHref } from '../lib/api.ts';
+import { apiRequest, isBackendUnavailable, safeExternalHref } from '../lib/api.ts';
+import { getStaticProductBySlug } from '../lib/staticPublicData.ts';
 import { useApp } from '../lib/appContext.tsx';
 
 type EnrichedProduct = Product & { categoryName: string; categorySlug: string };
@@ -50,7 +51,23 @@ export const ProductDetailPage: React.FC = () => {
           document.title = res.product.seoTitle || `${res.product.name} | MRC International`;
         }
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Product not found.');
+        if (isBackendUnavailable(err)) {
+          const fallback = getStaticProductBySlug(productSlug);
+          if (!cancelled) {
+            if (fallback) {
+              setProduct(fallback.product);
+              setRelated(fallback.relatedProducts);
+              setActiveImage(0);
+              setQuantity(1);
+              setSelectedVariantId(fallback.product.variants[0]?.id || '');
+              document.title = fallback.product.seoTitle || `${fallback.product.name} | MRC International`;
+            } else {
+              setError('Product not found.');
+            }
+          }
+        } else if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Product not found.');
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }

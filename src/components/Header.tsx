@@ -104,7 +104,8 @@ export const Header: React.FC = () => {
     return location.pathname.startsWith(url);
   };
 
-  const solidSurface = !isHome || scrolled;
+  const hasHero = (bootstrap?.banners?.length || 0) > 0;
+  const solidSurface = !isHome || scrolled || !hasHero;
 
   const matchedActiveId = useMemo(() => {
     for (const entry of primaryItems) {

@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import type {
   AdminUserRecord,
@@ -10,16 +11,27 @@ import type {
 } from '../shared/types.ts';
 import { createInitialSeed } from './seed.ts';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+const BUNDLED_DB_FILE = path.resolve(process.cwd(), 'data', 'mrc-db.json');
+const DATA_DIR = IS_SERVERLESS ? path.join(os.tmpdir(), 'mrc-data') : path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'mrc-db.json');
 export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 
-function ensureDirs(): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(UPLOADS_DIR)) {
-    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+function ensureDirs(): boolean {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    if (!fs.existsSync(UPLOADS_DIR)) {
+      fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    }
+    return true;
+  } catch (err) {
+    const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: unknown }).code) : '';
+    if (code === 'EROFS' || code === 'EACCES') {
+      return false;
+    }
+    throw err;
   }
 }
 
@@ -52,27 +64,28 @@ export function generateId(prefix: string): string {
 class MrcStore {
   private state: DatabaseState;
   private lock: Promise<void> = Promise.resolve();
+  private readOnlyWarned = false;
 
   constructor() {
     ensureDirs();
     this.state = this.load();
   }
 
-  private load(): DatabaseState {
-    if (fs.existsSync(DB_FILE)) {
-      try {
-        const raw = fs.readFileSync(DB_FILE, 'utf8');
-        const parsed = JSON.parse(raw) as DatabaseState;
-        if (parsed && parsed.meta && Array.isArray(parsed.products)) {
-          // Prune expired sessions on boot
-          const nowMs = Date.now();
-          parsed.sessions = (parsed.sessions || []).filter(
-            (s) => new Date(s.expiresAt).getTime() > nowMs
-          );
-          return parsed;
-        }
-      } catch (err) {
-        console.error('Failed to read existing database file; keeping backup and initializing seed.', err);
+  private tryReadDbFile(filePath: string): DatabaseState | null {
+    if (!fs.existsSync(filePath)) return null;
+    try {
+      const raw = fs.readFileSync(filePath, 'utf8');
+      const parsed = JSON.parse(raw) as DatabaseState;
+      if (parsed && parsed.meta && Array.isArray(parsed.products)) {
+        const nowMs = Date.now();
+        parsed.sessions = (parsed.sessions || []).filter(
+          (s) => new Date(s.expiresAt).getTime() > nowMs
+        );
+        return parsed;
+      }
+    } catch (err) {
+      console.error(`Failed to read database file at ${filePath}:`, err);
+      if (filePath === DB_FILE && !IS_SERVERLESS) {
         const backupPath = `${DB_FILE}.corrupt.${Date.now()}`;
         try {
           fs.copyFileSync(DB_FILE, backupPath);
@@ -81,16 +94,47 @@ class MrcStore {
         }
       }
     }
+    return null;
+  }
+
+  private load(): DatabaseState {
+    const existing = this.tryReadDbFile(DB_FILE);
+    if (existing) return existing;
+
+    if (IS_SERVERLESS) {
+      const bundled = this.tryReadDbFile(BUNDLED_DB_FILE);
+      if (bundled) return bundled;
+      return createInitialSeed();
+    }
+
     const seeded = createInitialSeed();
     this.persistSync(seeded);
     return seeded;
   }
 
   private persistSync(nextState: DatabaseState): void {
-    ensureDirs();
-    const tmpFile = `${DB_FILE}.tmp.${process.pid}.${Date.now()}`;
-    fs.writeFileSync(tmpFile, JSON.stringify(nextState, null, 2), 'utf8');
-    fs.renameSync(tmpFile, DB_FILE);
+    if (!ensureDirs()) {
+      if (!this.readOnlyWarned) {
+        this.readOnlyWarned = true;
+        console.warn('[store] Filesystem is read-only; operating in memory for local JSON store.');
+      }
+      return;
+    }
+    try {
+      const tmpFile = `${DB_FILE}.tmp.${process.pid}.${Date.now()}`;
+      fs.writeFileSync(tmpFile, JSON.stringify(nextState, null, 2), 'utf8');
+      fs.renameSync(tmpFile, DB_FILE);
+    } catch (err) {
+      const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: unknown }).code) : '';
+      if (code === 'EROFS' || code === 'EACCES') {
+        if (!this.readOnlyWarned) {
+          this.readOnlyWarned = true;
+          console.warn('[store] Filesystem is read-only; operating in memory for local JSON store.');
+        }
+        return;
+      }
+      throw err;
+    }
   }
 
   public getState(): DatabaseState {

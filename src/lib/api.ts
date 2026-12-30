@@ -1,3 +1,23 @@
+export class ApiError extends Error {
+  status: number;
+  isJson: boolean;
+
+  constructor(message: string, status: number, isJson: boolean) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.isJson = isJson;
+  }
+}
+
+export function isBackendUnavailable(err: unknown): boolean {
+  if (err instanceof ApiError) {
+    if (!err.isJson) return true;
+    return err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504;
+  }
+  return err instanceof TypeError;
+}
+
 export async function apiRequest<T>(
   url: string,
   options: {
@@ -29,8 +49,13 @@ export async function apiRequest<T>(
       isJson && data && typeof data === 'object' && 'error' in data
         ? String((data as { error: unknown }).error)
         : `Request failed (${res.status})`;
-    throw new Error(message);
+    throw new ApiError(message, res.status, isJson);
   }
+
+  if (url.startsWith('/api/') && !isJson) {
+    throw new ApiError('Unexpected non-JSON response from API.', res.status, false);
+  }
+
   return data as T;
 }
 

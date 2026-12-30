@@ -4,7 +4,8 @@ import { ArrowRight, Check, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { Product } from '../../shared/types.ts';
 import { SafeImage } from '../components/SafeImage.tsx';
-import { apiRequest } from '../lib/api.ts';
+import { apiRequest, isBackendUnavailable } from '../lib/api.ts';
+import { getStaticProducts } from '../lib/staticPublicData.ts';
 import { useApp } from '../lib/appContext.tsx';
 
 type EnrichedProduct = Product & { categoryName: string; categorySlug: string };
@@ -88,7 +89,16 @@ export const ProductsPage: React.FC = () => {
         );
         if (!cancelled) setProducts(res.products);
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Unable to load products.');
+        if (isBackendUnavailable(err)) {
+          const fallback = getStaticProducts({
+            q: debouncedQuery,
+            category: activeCategory,
+            sort: urlSort,
+          });
+          if (!cancelled) setProducts(fallback.products);
+        } else if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Unable to load products.');
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
