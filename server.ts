@@ -39,6 +39,7 @@ import {
   enquirySchema,
   isSpamSubmission,
   loadSavedEmailAttachments,
+  redactErrorText,
   rfqSchema,
   sanitizeDisplayFileName,
   saveIncomingAttachments,
@@ -318,8 +319,20 @@ ${urls.map((u) => `  <url><loc>${u.replaceAll('&', '&amp;')}</loc></url>`).join(
   app.get('/api/public/products', publicSearchLimit);
 
   // ==========================================================
-  // PUBLIC API
+  // HEALTH & PUBLIC API
   // ==========================================================
+
+  app.get('/api/health', (_req, res) => {
+    const emailSettings = resolveRuntimeEmailSettings(store.getState().emailSettings);
+    const provider = resolveActiveProvider(emailSettings.provider);
+    const smtp = resolveSmtpConfig();
+    return res.json({
+      ok: true,
+      neonConfigured: isNeonConfigured(),
+      smtpConfigured: Boolean(smtp && (!smtp.isGmail || (smtp.user && smtp.pass))),
+      emailProviderActive: provider.provider !== 'none',
+    });
+  });
 
   function buildPublicBootstrap(includeDrafts: boolean) {
     const state = store.getState();
@@ -566,7 +579,7 @@ ${urls.map((u) => `  <url><loc>${u.replaceAll('&', '&amp;')}</loc></url>`).join(
       });
     } catch (err) {
       cleanupAttachmentFiles(writtenPaths, ATTACHMENTS_DIR);
-      const message = err instanceof Error ? err.message : 'Unable to process quotation request.';
+      const message = redactErrorText(err);
       const isClientError =
         message.includes('no longer available') ||
         message.includes('attach up to') ||
@@ -639,7 +652,7 @@ ${urls.map((u) => `  <url><loc>${u.replaceAll('&', '&amp;')}</loc></url>`).join(
       });
     } catch (err) {
       cleanupAttachmentFiles(writtenPaths, ATTACHMENTS_DIR);
-      const message = err instanceof Error ? err.message : 'Unable to submit enquiry.';
+      const message = redactErrorText(err);
       const isClientError =
         message.includes('attach up to') ||
         message.includes('attachment') ||
@@ -2421,6 +2434,32 @@ ${urls.map((u) => `  <url><loc>${u.replaceAll('&', '&amp;')}</loc></url>`).join(
   // Unmatched API routes return JSON 404
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  // Ensure JSON/body-parser and unhandled API errors always return clean JSON (never HTML stack traces)
+  app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+    const status =
+      typeof err === 'object' &&
+      err !== null &&
+      'status' in err &&
+      Number.isInteger((err as { status?: unknown }).status)
+        ? Number((err as { status: number }).status)
+        : 500;
+    const isApiOrBodyError =
+      req.path.startsWith('/api') || status === 400 || status === 413;
+    if (!isApiOrBodyError) {
+      return next(err);
+    }
+    console.error('[api] Unhandled error:', redactErrorText(err));
+    if (res.headersSent) return;
+    return res.status(status >= 400 && status < 600 ? status : 500).json({
+      error:
+        status === 413
+          ? 'Request payload is too large.'
+          : status === 400
+            ? 'Invalid request body.'
+            : 'Server error. Please try again shortly.',
+    });
   });
 
   // Vite middleware in dev vs static dist in production

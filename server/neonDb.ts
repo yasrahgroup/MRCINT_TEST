@@ -42,9 +42,57 @@ let poolConnectionUrl: string | null = null;
 let schemaEnsuredForUrl: string | null = null;
 let schemaEnsurePromise: Promise<void> | null = null;
 
+export function formatDbErrorMessage(err: unknown): string {
+  let raw = '';
+  if (err instanceof Error) {
+    raw = err.message || err.name;
+    const nested = (err as { cause?: unknown }).cause;
+    if (!raw && nested) {
+      raw = formatDbErrorMessage(nested);
+    }
+  } else if (typeof err === 'object' && err !== null) {
+    const rec = err as Record<string, unknown>;
+    if (typeof rec.message === 'string' && rec.message.trim().length > 0) {
+      raw = rec.message;
+    } else if (rec.error && typeof rec.error === 'object' && rec.error !== null) {
+      const innerMsg = (rec.error as Record<string, unknown>).message;
+      if (typeof innerMsg === 'string' && innerMsg.trim().length > 0) {
+        raw = innerMsg;
+      }
+    }
+    if (!raw && typeof rec.detail === 'string' && rec.detail.trim().length > 0) {
+      raw = rec.detail;
+    }
+    if (!raw && typeof rec.type === 'string' && rec.type.trim().length > 0) {
+      const targetUrl =
+        rec.target && typeof rec.target === 'object' && rec.target !== null && 'url' in rec.target
+          ? ` (${String((rec.target as { url?: unknown }).url || '')})`
+          : '';
+      raw = `Connection ${rec.type}${targetUrl}`;
+    }
+    if (!raw) {
+      try {
+        raw = JSON.stringify(rec);
+      } catch {
+        raw = 'Unknown database error';
+      }
+    }
+  } else {
+    raw = String(err ?? 'Unknown database error');
+  }
+
+  let safe = raw
+    .replace(/postgres(?:ql)?:\/\/[^\s'"]+/gi, 'postgresql://[redacted]')
+    .replace(/wss?:\/\/[^\s'"]+/gi, 'wss://[redacted]');
+  const dbUrl = (process.env.DATABASE_URL || '').trim();
+  if (dbUrl.length >= 12) {
+    safe = safe.split(dbUrl).join('postgresql://[redacted]');
+  }
+  return safe || 'Unknown database error';
+}
+
 function sanitizeErrorMessage(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err ?? 'Unknown database error');
-  return raw.replace(/postgres(?:ql)?:\/\/[^\s'"]+/gi, 'postgresql://[redacted]');
+  return formatDbErrorMessage(err);
 }
 
 function logDbError(context: string, err: unknown): void {
@@ -318,11 +366,24 @@ const BOOTSTRAP_SCHEMA_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_email_logs_reference ON email_delivery_logs(reference_number)`,
 ];
 
+async function runBootstrapStatements(pool: DbPoolLike): Promise<void> {
+  for (const stmt of BOOTSTRAP_SCHEMA_STATEMENTS) {
+    if (stmt.startsWith('CREATE EXTENSION')) {
+      try {
+        await pool.query(stmt);
+      } catch (err) {
+        // PostgreSQL 13+ and Neon provide gen_random_uuid() natively even if CREATE EXTENSION is restricted
+        logDbError('Optional pgcrypto extension unavailable; continuing', err);
+      }
+      continue;
+    }
+    await pool.query(stmt);
+  }
+}
+
 export async function ensureSubmissionsSchema(poolOverride?: DbPoolLike): Promise<void> {
   if (poolOverride) {
-    for (const stmt of BOOTSTRAP_SCHEMA_STATEMENTS) {
-      await poolOverride.query(stmt);
-    }
+    await runBootstrapStatements(poolOverride);
     return;
   }
 
@@ -334,9 +395,7 @@ export async function ensureSubmissionsSchema(poolOverride?: DbPoolLike): Promis
   const pool = getNeonPool();
   schemaEnsurePromise = (async () => {
     try {
-      for (const stmt of BOOTSTRAP_SCHEMA_STATEMENTS) {
-        await pool.query(stmt);
-      }
+      await runBootstrapStatements(pool);
       schemaEnsuredForUrl = url;
     } catch (err) {
       logDbError('ensureSubmissionsSchema failed', err);
@@ -845,13 +904,24 @@ export async function reserveEmailLogInNeon(
 ): Promise<{ reserved: boolean; log: EmailDeliveryLog | null }> {
   const pool = await resolvePool(poolOverride);
   try {
+    // Check dedupe_key first so this works with BOTH full UNIQUE constraints and partial unique indexes
+    // (avoids PostgreSQL 42P10 when dedupe_key was migrated via ALTER TABLE + partial index).
+    if (log.dedupeKey) {
+      const existing = await pool.query<Record<string, unknown>>(
+        `SELECT * FROM email_delivery_logs WHERE dedupe_key = $1 LIMIT 1`,
+        [log.dedupeKey]
+      );
+      if (existing.rows[0]) {
+        return { reserved: false, log: mapEmailLogRow(existing.rows[0]) };
+      }
+    }
+
     const res = await pool.query<Record<string, unknown>>(
       `INSERT INTO email_delivery_logs (
          related_type, related_id, reference_number, recipient_role, dedupe_key,
          recipients, cc, reply_to, subject, html_body, status, provider_used,
          attempts, created_at, last_attempt_at
        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'QUEUED','pending',0,NOW(),NOW())
-       ON CONFLICT (dedupe_key) DO NOTHING
        RETURNING *`,
       [
         log.relatedType,
@@ -869,7 +939,9 @@ export async function reserveEmailLogInNeon(
     if (res.rows[0]) {
       return { reserved: true, log: mapEmailLogRow(res.rows[0]) };
     }
-    if (log.dedupeKey) {
+    return { reserved: false, log: null };
+  } catch (err) {
+    if (log.dedupeKey && isUniqueViolation(err)) {
       const existing = await pool.query<Record<string, unknown>>(
         `SELECT * FROM email_delivery_logs WHERE dedupe_key = $1 LIMIT 1`,
         [log.dedupeKey]
@@ -877,9 +949,8 @@ export async function reserveEmailLogInNeon(
       if (existing.rows[0]) {
         return { reserved: false, log: mapEmailLogRow(existing.rows[0]) };
       }
+      return { reserved: false, log: null };
     }
-    return { reserved: false, log: null };
-  } catch (err) {
     logDbError('reserveEmailLogInNeon failed', err);
     throw new Error('Unable to record email notification log.', { cause: err });
   }

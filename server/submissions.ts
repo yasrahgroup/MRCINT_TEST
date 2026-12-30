@@ -55,7 +55,17 @@ async function dispatchAndRecordNeon(
   deps: SubmissionDeps,
   attachments?: EmailAttachmentPayload[]
 ): Promise<{ status: DispatchEmailResult['status']; skippedDuplicate: boolean }> {
-  const reservation = await reserveEmailLogInNeon(logDraft, deps.pool);
+  let reservation: { reserved: boolean; log: EmailDeliveryLog | null };
+  try {
+    reservation = await reserveEmailLogInNeon(logDraft, deps.pool);
+  } catch (err) {
+    console.error(
+      `[submissions] Email log reservation failed for ${logDraft.referenceNumber} (${logDraft.recipientRole}):`,
+      err instanceof Error ? err.message : 'Unknown error'
+    );
+    return { status: 'FAILED', skippedDuplicate: false };
+  }
+
   if (!reservation.reserved || !reservation.log) {
     return {
       status: reservation.log?.status ?? 'QUEUED',
@@ -84,20 +94,27 @@ async function dispatchAndRecordNeon(
     };
   }
 
-  await updateEmailLogResultInNeon(
-    {
-      logId: reservation.log.id,
-      relatedType: logDraft.relatedType,
-      relatedId: logDraft.relatedId,
-      recipientRole: logDraft.recipientRole,
-      status: result.status,
-      providerUsed: result.providerUsed,
-      providerMessageId: result.providerMessageId,
-      errorMessage: result.errorMessage,
-      attemptsUsed: result.attemptsUsed,
-    },
-    deps.pool
-  );
+  try {
+    await updateEmailLogResultInNeon(
+      {
+        logId: reservation.log.id,
+        relatedType: logDraft.relatedType,
+        relatedId: logDraft.relatedId,
+        recipientRole: logDraft.recipientRole,
+        status: result.status,
+        providerUsed: result.providerUsed,
+        providerMessageId: result.providerMessageId,
+        errorMessage: result.errorMessage,
+        attemptsUsed: result.attemptsUsed,
+      },
+      deps.pool
+    );
+  } catch (err) {
+    console.error(
+      `[submissions] Email log status update failed for ${logDraft.referenceNumber} (${logDraft.recipientRole}):`,
+      err instanceof Error ? err.message : 'Unknown error'
+    );
+  }
 
   return { status: result.status, skippedDuplicate: false };
 }
@@ -136,37 +153,44 @@ async function dispatchAndRecordLocal(
     };
   }
 
-  await store.mutate((draft) => {
-    if (logDraft.dedupeKey && draft.emailLogs.some((l) => l.dedupeKey === logDraft.dedupeKey)) {
-      return;
-    }
-    const now = new Date().toISOString();
-    draft.emailLogs.unshift({
-      id: generateId('eml'),
-      ...logDraft,
-      status: result.status,
-      providerUsed: result.providerUsed,
-      providerMessageId: result.providerMessageId,
-      errorMessage: result.errorMessage,
-      attempts: result.attemptsUsed,
-      createdAt: now,
-      lastAttemptAt: now,
-      sentAt: result.status === 'SENT' ? now : undefined,
+  try {
+    await store.mutate((draft) => {
+      if (logDraft.dedupeKey && draft.emailLogs.some((l) => l.dedupeKey === logDraft.dedupeKey)) {
+        return;
+      }
+      const now = new Date().toISOString();
+      draft.emailLogs.unshift({
+        id: generateId('eml'),
+        ...logDraft,
+        status: result.status,
+        providerUsed: result.providerUsed,
+        providerMessageId: result.providerMessageId,
+        errorMessage: result.errorMessage,
+        attempts: result.attemptsUsed,
+        createdAt: now,
+        lastAttemptAt: now,
+        sentAt: result.status === 'SENT' ? now : undefined,
+      });
+      if (logDraft.relatedType === 'QUOTATION') {
+        const q = draft.quotations.find((x) => x.id === logDraft.relatedId);
+        if (q) {
+          if (logDraft.recipientRole === 'CUSTOMER') q.ackEmailStatus = result.status;
+          else q.emailStatus = result.status;
+        }
+      } else if (logDraft.relatedType === 'ENQUIRY') {
+        const e = draft.enquiries.find((x) => x.id === logDraft.relatedId);
+        if (e) {
+          if (logDraft.recipientRole === 'CUSTOMER') e.ackEmailStatus = result.status;
+          else e.emailStatus = result.status;
+        }
+      }
     });
-    if (logDraft.relatedType === 'QUOTATION') {
-      const q = draft.quotations.find((x) => x.id === logDraft.relatedId);
-      if (q) {
-        if (logDraft.recipientRole === 'CUSTOMER') q.ackEmailStatus = result.status;
-        else q.emailStatus = result.status;
-      }
-    } else if (logDraft.relatedType === 'ENQUIRY') {
-      const e = draft.enquiries.find((x) => x.id === logDraft.relatedId);
-      if (e) {
-        if (logDraft.recipientRole === 'CUSTOMER') e.ackEmailStatus = result.status;
-        else e.emailStatus = result.status;
-      }
-    }
-  });
+  } catch (err) {
+    console.error(
+      `[submissions] Local email log persistence failed for ${logDraft.referenceNumber} (${logDraft.recipientRole}):`,
+      err instanceof Error ? err.message : 'Unknown error'
+    );
+  }
 
   return { status: result.status, skippedDuplicate: false };
 }

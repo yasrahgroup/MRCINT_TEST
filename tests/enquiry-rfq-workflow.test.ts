@@ -17,11 +17,22 @@ import {
   enquirySchema,
   isSpamSubmission,
   loadSavedEmailAttachments,
+  redactErrorText,
   rfqSchema,
   sanitizeDisplayFileName,
   saveIncomingAttachments,
   verifyAttachmentSignature,
 } from '../server/submissionHelpers.ts';
+import {
+  ensureSubmissionsSchema,
+  formatDbErrorMessage,
+  reserveEmailLogInNeon,
+  type DbClientLike,
+  type DbPoolLike,
+  type QueryResultLike,
+} from '../server/neonDb.ts';
+import { processEnquirySubmission, processRfqSubmission } from '../server/submissions.ts';
+import { store } from '../server/store.ts';
 
 function makeEmailSettings(overrides?: Partial<EmailSettings>): EmailSettings {
   return {
@@ -345,5 +356,279 @@ describe('Email routing, explicit disable, attachments, and acknowledgement copy
       if (prevPass === undefined) delete process.env.SMTP_PASS;
       else process.env.SMTP_PASS = prevPass;
     }
+  });
+});
+
+describe('Neon schema, error formatting, and post-persistence resilience', () => {
+  it('formats WebSocket ErrorEvent objects cleanly and redacts connection URLs', () => {
+    const fakeEvent = {
+      type: 'error',
+      target: { url: 'wss://secret-host.neon.tech/v2' },
+    };
+    const msg = formatDbErrorMessage(fakeEvent);
+    assert.notEqual(msg, '[object Object]');
+    assert.match(msg, /Connection error/i);
+    assert.doesNotMatch(msg, /secret-host\.neon\.tech/);
+
+    const withUrl = formatDbErrorMessage(
+      new Error('failed connecting to postgresql://admin:supersecret@db.neon.tech/app?sslmode=require')
+    );
+    assert.doesNotMatch(withUrl, /supersecret/);
+    assert.match(withUrl, /postgresql:\/\/\[redacted\]/);
+
+    assert.match(redactErrorText(fakeEvent), /ErrorEvent/i);
+  });
+
+  it('continues schema bootstrap when CREATE EXTENSION pgcrypto is denied', async () => {
+    const executed: string[] = [];
+    const pool: DbPoolLike = {
+      async query<T = Record<string, unknown>>(text: string): Promise<QueryResultLike<T>> {
+        executed.push(text.trim());
+        if (text.includes('CREATE EXTENSION')) {
+          const err = new Error('permission denied to create extension "pgcrypto"') as Error & { code: string };
+          err.code = '42501';
+          throw err;
+        }
+        return { rows: [] };
+      },
+      async connect(): Promise<DbClientLike> {
+        throw new Error('not used');
+      },
+      async end() {},
+    };
+
+    await ensureSubmissionsSchema(pool);
+    assert.ok(executed.some((s) => s.startsWith('CREATE TABLE IF NOT EXISTS enquiries')));
+    assert.ok(executed.some((s) => s.startsWith('CREATE TABLE IF NOT EXISTS quotation_requests')));
+    assert.ok(executed.some((s) => s.startsWith('CREATE TABLE IF NOT EXISTS email_delivery_logs')));
+  });
+
+  it('reserves email logs without ON CONFLICT (dedupe_key) and handles 23505 races cleanly', async () => {
+    const queries: string[] = [];
+    const existingRow = {
+      id: '00000000-0000-4000-8000-000000000099',
+      related_type: 'ENQUIRY',
+      related_id: '00000000-0000-4000-8000-000000000010',
+      reference_number: 'MRC-ENQ-2026-000099',
+      recipient_role: 'INTERNAL',
+      dedupe_key: 'ENQUIRY:MRC-ENQ-2026-000099:INTERNAL',
+      recipients: ['sales@mrcint.com'],
+      cc: [],
+      reply_to: 'buyer@example.com',
+      subject: 'Test',
+      html_body: '<p>Test</p>',
+      status: 'SENT',
+      provider_used: 'smtp',
+      attempts: 1,
+      created_at: new Date().toISOString(),
+      last_attempt_at: new Date().toISOString(),
+    };
+
+    let selectCount = 0;
+    const pool: DbPoolLike = {
+      async query<T = Record<string, unknown>>(text: string): Promise<QueryResultLike<T>> {
+        const sql = text.replace(/\s+/g, ' ').trim();
+        queries.push(sql);
+        assert.doesNotMatch(sql, /ON CONFLICT\s*\(\s*dedupe_key\s*\)/i);
+        if (sql.startsWith('SELECT * FROM email_delivery_logs WHERE dedupe_key = $1')) {
+          selectCount += 1;
+          return { rows: (selectCount >= 2 ? [existingRow] : []) as T[] };
+        }
+        if (sql.startsWith('INSERT INTO email_delivery_logs')) {
+          const err = new Error('duplicate key value violates unique constraint') as Error & { code: string };
+          err.code = '23505';
+          throw err;
+        }
+        return { rows: [] };
+      },
+      async connect(): Promise<DbClientLike> {
+        throw new Error('not used');
+      },
+      async end() {},
+    };
+
+    const res = await reserveEmailLogInNeon(
+      {
+        relatedType: 'ENQUIRY',
+        relatedId: '00000000-0000-4000-8000-000000000010',
+        referenceNumber: 'MRC-ENQ-2026-000099',
+        recipientRole: 'INTERNAL',
+        dedupeKey: 'ENQUIRY:MRC-ENQ-2026-000099:INTERNAL',
+        to: ['sales@mrcint.com'],
+        cc: [],
+        replyTo: 'buyer@example.com',
+        subject: 'Test',
+        htmlBody: '<p>Test</p>',
+      },
+      pool
+    );
+
+    assert.equal(res.reserved, false);
+    assert.equal(res.log?.status, 'SENT');
+  });
+
+  it('keeps saved enquiry and RFQ records instead of throwing 500 when email logging fails', async () => {
+    const product = store.getState().products.find((p) => p.status === 'PUBLISHED');
+    assert.ok(product, 'Seed catalogue must contain at least one published product');
+
+    const enquiryId = '00000000-0000-4000-8000-000000000111';
+    const rfqId = '00000000-0000-4000-8000-000000000222';
+    const now = new Date().toISOString();
+
+    function makeFailingEmailLogPool(mode: 'fail-reserve' | 'fail-update'): DbPoolLike {
+      const run = async (text: string): Promise<QueryResultLike<Record<string, unknown>>> => {
+        const sql = text.replace(/\s+/g, ' ').trim();
+        if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return { rows: [] };
+        if (sql.startsWith('SELECT * FROM enquiries WHERE idempotency_key')) return { rows: [] };
+        if (sql.startsWith('SELECT * FROM quotation_requests WHERE idempotency_key')) return { rows: [] };
+        if (sql.startsWith('INSERT INTO customers')) return { rows: [{ id: '00000000-0000-4000-8000-000000000333' }] };
+        if (sql.startsWith('INSERT INTO submission_counters')) return { rows: [{ counter: 42 }] };
+        if (sql.startsWith('INSERT INTO enquiries')) {
+          return {
+            rows: [
+              {
+                id: enquiryId,
+                reference_number: 'MRC-ENQ-2026-000042',
+                enquiry_type: 'GENERAL',
+                full_name: 'Omar Khalid',
+                email: 'omar@company.ae',
+                message: 'Need specs and availability.',
+                attachments: [],
+                status: 'NEW',
+                email_status: 'QUEUED',
+                ack_email_status: 'QUEUED',
+                created_at: now,
+                updated_at: now,
+              },
+            ],
+          };
+        }
+        if (sql.startsWith('INSERT INTO quotation_requests')) {
+          return {
+            rows: [
+              {
+                id: rfqId,
+                reference_number: 'MRC-RFQ-2026-000042',
+                full_name: 'Omar Khalid',
+                email: 'omar@company.ae',
+                attachments: [],
+                status: 'NEW',
+                email_status: 'QUEUED',
+                ack_email_status: 'QUEUED',
+                created_at: now,
+                updated_at: now,
+              },
+            ],
+          };
+        }
+        if (sql.startsWith('INSERT INTO quotation_items')) return { rows: [] };
+        if (sql.startsWith('INSERT INTO status_history')) return { rows: [] };
+        if (sql.startsWith('SELECT * FROM internal_notes')) return { rows: [] };
+        if (sql.startsWith('SELECT * FROM status_history')) return { rows: [] };
+        if (sql.startsWith('SELECT * FROM quotation_items')) return { rows: [] };
+        if (sql.startsWith('SELECT * FROM email_delivery_logs WHERE dedupe_key')) return { rows: [] };
+        if (sql.startsWith('INSERT INTO email_delivery_logs')) {
+          if (mode === 'fail-reserve') {
+            throw new Error('simulated email log insert failure');
+          }
+          return {
+            rows: [
+              {
+                id: '00000000-0000-4000-8000-000000000444',
+                related_type: 'ENQUIRY',
+                related_id: enquiryId,
+                reference_number: 'MRC-ENQ-2026-000042',
+                recipient_role: 'INTERNAL',
+                recipients: ['info@mrcint.com'],
+                cc: [],
+                subject: 'General Enquiry',
+                html_body: '<p>test</p>',
+                status: 'QUEUED',
+                provider_used: 'pending',
+                attempts: 0,
+                created_at: now,
+                last_attempt_at: now,
+              },
+            ],
+          };
+        }
+        if (sql.startsWith('UPDATE email_delivery_logs')) {
+          throw new Error('simulated email log update failure');
+        }
+        return { rows: [] };
+      };
+
+      const typedQuery = async <T = Record<string, unknown>>(text: string): Promise<QueryResultLike<T>> => {
+        const res = await run(text);
+        return res as unknown as QueryResultLike<T>;
+      };
+
+      const client: DbClientLike = { query: typedQuery, release() {} };
+      return {
+        query: typedQuery,
+        async connect() {
+          return client;
+        },
+        async end() {},
+      };
+    }
+
+    // Reserve fails -> saved enquiry still returns 201-equivalent payload with honest FAILED status
+    const enqReserveFail = await processEnquirySubmission({
+      input: {
+        enquiryType: 'GENERAL',
+        fullName: 'Omar Khalid',
+        email: 'omar@company.ae',
+        message: 'Need specs and availability.',
+      },
+      attachments: [],
+      emailSettings: makeEmailSettings({ provider: 'smtp' }),
+      deps: {
+        useNeon: true,
+        pool: makeFailingEmailLogPool('fail-reserve'),
+        dispatchFn: async () => ({ status: 'SENT', providerUsed: 'smtp', attemptsUsed: 1 }),
+      },
+    });
+    assert.equal(enqReserveFail.enquiry.referenceNumber, 'MRC-ENQ-2026-000042');
+    assert.equal(enqReserveFail.emailStatus, 'FAILED');
+    assert.equal(enqReserveFail.ackEmailStatus, 'FAILED');
+
+    // Reserve fails on RFQ -> saved RFQ still returned with honest FAILED status
+    const rfqReserveFail = await processRfqSubmission({
+      input: {
+        fullName: 'Omar Khalid',
+        email: 'omar@company.ae',
+        items: [{ productId: product.id, quantity: 3 }],
+      },
+      attachments: [],
+      emailSettings: makeEmailSettings({ provider: 'smtp' }),
+      deps: {
+        useNeon: true,
+        pool: makeFailingEmailLogPool('fail-reserve'),
+        dispatchFn: async () => ({ status: 'SENT', providerUsed: 'smtp', attemptsUsed: 1 }),
+      },
+    });
+    assert.equal(rfqReserveFail.quotation.referenceNumber, 'MRC-RFQ-2026-000042');
+    assert.equal(rfqReserveFail.emailStatus, 'FAILED');
+    assert.equal(rfqReserveFail.ackEmailStatus, 'FAILED');
+
+    // Dispatch succeeds but status update fails -> still returns truthful SENT status without throwing
+    const enqUpdateFail = await processEnquirySubmission({
+      input: {
+        enquiryType: 'GENERAL',
+        fullName: 'Omar Khalid',
+        email: 'omar@company.ae',
+        message: 'Need specs and availability.',
+      },
+      attachments: [],
+      emailSettings: makeEmailSettings({ provider: 'smtp' }),
+      deps: {
+        useNeon: true,
+        pool: makeFailingEmailLogPool('fail-update'),
+        dispatchFn: async () => ({ status: 'SENT', providerUsed: 'smtp', providerMessageId: 'msg-1', attemptsUsed: 1 }),
+      },
+    });
+    assert.equal(enqUpdateFail.emailStatus, 'SENT');
+    assert.equal(enqUpdateFail.ackEmailStatus, 'SENT');
   });
 });

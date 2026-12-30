@@ -2,7 +2,7 @@
   "meta": {
     "version": 1,
     "rfqCounter": 1,
-    "enquiryCounter": 0,
+    "enquiryCounter": 1,
     "counterYear": 2026
   },
   "users": [
@@ -1509,7 +1509,32 @@
     },
     "updatedAt": "2026-12-29T18:54:21.991Z"
   },
-  "enquiries": [],
+  "enquiries": [
+    {
+      "id": "enq-558f9ab3-fab",
+      "referenceNumber": "MRC-ENQ-2026-000001",
+      "enquiryType": "GENERAL",
+      "fullName": "Test User",
+      "email": "test@example.com",
+      "message": "Hello world testing",
+      "status": "NEW",
+      "internalNotes": [],
+      "statusHistory": [
+        {
+          "id": "sh-262651bf-b55",
+          "fromStatus": "NONE",
+          "toStatus": "NEW",
+          "changedBy": "Customer Portal",
+          "note": "Enquiry submitted online.",
+          "changedAt": "2026-12-30T11:16:03.256Z"
+        }
+      ],
+      "emailStatus": "FAILED",
+      "createdAt": "2026-12-30T11:16:03.256Z",
+      "updatedAt": "2026-12-30T11:16:03.256Z",
+      "ackEmailStatus": "FAILED"
+    }
+  ],
   "quotations": [
     {
       "id": "rfq-f78d1405-19e",
@@ -1874,6 +1899,48 @@
     }
   ],
   "emailLogs": [
+    {
+      "id": "eml-dee2f84d-c5b",
+      "relatedType": "ENQUIRY",
+      "relatedId": "enq-558f9ab3-fab",
+      "referenceNumber": "MRC-ENQ-2026-000001",
+      "recipientRole": "CUSTOMER",
+      "dedupeKey": "ENQUIRY:enq-558f9ab3-fab:CUSTOMER",
+      "to": [
+        "test@example.com"
+      ],
+      "cc": [],
+      "replyTo": "info@mrcint.com",
+      "subject": "We Received Your Enquiry | MRC-ENQ-2026-000001",
+      "htmlBody": "<!doctype html>\n<html lang=\"en\">\n<body style=\"margin:0;padding:24px;background:#FAF7F0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#282421;\">\n  <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"max-width:640px;margin:0 auto;background:#FFFEFA;border:1px solid #DED3C4;border-radius:10px;overflow:hidden;\">\n    <tr>\n      <td style=\"padding:26px 28px;background:#EDE2D0;border-bottom:2px solid #C5A36A;\">\n        <div style=\"font-family:Georgia,serif;font-size:22px;color:#282421;font-weight:600;\">MRC International</div>\n        <div style=\"font-size:12px;color:#645C54;margin-top:4px;\">Suite 208, Ajman Freezone, Ajman – UAE</div>\n      </td>\n    </tr>\n    <tr>\n      <td style=\"padding:28px;\">\n        <div style=\"font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#96744A;margin-bottom:8px;\">Thank You</div>\n        <h2 style=\"margin:0 0 8px;font-family:Georgia,serif;font-size:24px;color:#282421;\">We Received Your Enquiry</h2>\n        <p style=\"margin:0 0 20px;font-size:14px;line-height:1.6;color:#645C54;\">Dear Test User, thank you for contacting MRC International. Your enquiry has been safely recorded and our team will contact you shortly.</p>\n        <div style=\"display:inline-block;padding:8px 14px;background:#FCE3E1;border:1px solid #F28B88;border-radius:6px;font-size:13px;font-weight:600;color:#282421;margin-bottom:20px;\">\n          Reference: MRC-ENQ-2026-000001\n        </div>\n        <table width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"border-collapse:collapse;border-top:1px solid #DED3C4;\">\n          \n      <tr>\n        <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#645C54;font-size:13px;font-weight:600;width:34%;vertical-align:top;\">Submitted By</td>\n        <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#282421;font-size:14px;vertical-align:top;\">Test User</td>\n      </tr>\n      <tr>\n        <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#645C54;font-size:13px;font-weight:600;width:34%;vertical-align:top;\">Enquiry Type</td>\n        <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#282421;font-size:14px;vertical-align:top;\">GENERAL</td>\n      </tr>\n          <tr>\n            <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#645C54;font-size:13px;font-weight:600;\">Submitted</td>\n            <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#282421;font-size:14px;\">Wed, 30 Dec 2026 11:16:03 GMT</td>\n          </tr>\n        </table>\n        \n        \n      <div style=\"margin-top:24px;padding:16px 18px;background:#FFFDF8;border:1px solid #DED3C4;border-radius:8px;\">\n        <div style=\"font-size:12px;font-weight:600;color:#96744A;margin-bottom:6px;\">Your Message</div>\n        <div style=\"font-size:14px;line-height:1.6;color:#282421;white-space:pre-line;\">Hello world testing</div>\n      </div>\n        \n      <div style=\"margin-top:24px;padding:14px 18px;background:#F3EBDE;border-left:3px solid #C5A36A;border-radius:4px;font-size:13px;line-height:1.6;color:#282421;\">\n        Please quote reference MRC-ENQ-2026-000001 if you need to follow up. Our team in Ajman, United Arab Emirates will get back to you shortly.\n      </div>\n      </td>\n    </tr>\n    <tr>\n      <td style=\"padding:18px 28px;background:#F3EBDE;border-top:1px solid #DED3C4;font-size:12px;color:#645C54;line-height:1.5;\">\n        This message was generated by the MRC International web platform. Quotation submissions do not create a payment obligation.\n      </td>\n    </tr>\n  </table>\n</body>\n</html>",
+      "status": "FAILED",
+      "providerUsed": "resend",
+      "errorMessage": "Resend HTTP 401: API key is invalid Verify RESEND_API_KEY in server environment variables.",
+      "attempts": 1,
+      "createdAt": "2026-12-30T11:16:03.865Z",
+      "lastAttemptAt": "2026-12-30T11:16:03.865Z"
+    },
+    {
+      "id": "eml-d7c800c1-38f",
+      "relatedType": "ENQUIRY",
+      "relatedId": "enq-558f9ab3-fab",
+      "referenceNumber": "MRC-ENQ-2026-000001",
+      "recipientRole": "INTERNAL",
+      "dedupeKey": "ENQUIRY:enq-558f9ab3-fab:INTERNAL",
+      "to": [
+        "info@mrcint.com"
+      ],
+      "cc": [],
+      "replyTo": "test@example.com",
+      "subject": "General Enquiry | MRC-ENQ-2026-000001 | Test User",
+      "htmlBody": "<!doctype html>\n<html lang=\"en\">\n<body style=\"margin:0;padding:24px;background:#FAF7F0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#282421;\">\n  <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"max-width:640px;margin:0 auto;background:#FFFEFA;border:1px solid #DED3C4;border-radius:10px;overflow:hidden;\">\n    <tr>\n      <td style=\"padding:26px 28px;background:#EDE2D0;border-bottom:2px solid #C5A36A;\">\n        <div style=\"font-family:Georgia,serif;font-size:22px;color:#282421;font-weight:600;\">MRC International</div>\n        <div style=\"font-size:12px;color:#645C54;margin-top:4px;\">Suite 208, Ajman Freezone, Ajman – UAE</div>\n      </td>\n    </tr>\n    <tr>\n      <td style=\"padding:28px;\">\n        <div style=\"font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#96744A;margin-bottom:8px;\">Internal Enquiry Alert</div>\n        <h2 style=\"margin:0 0 8px;font-family:Georgia,serif;font-size:24px;color:#282421;\">Customer Enquiry</h2>\n        <p style=\"margin:0 0 20px;font-size:14px;line-height:1.6;color:#645C54;\">A new enquiry was submitted via the MRC International website.</p>\n        <div style=\"display:inline-block;padding:8px 14px;background:#FCE3E1;border:1px solid #F28B88;border-radius:6px;font-size:13px;font-weight:600;color:#282421;margin-bottom:20px;\">\n          Reference: MRC-ENQ-2026-000001\n        </div>\n        <table width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"border-collapse:collapse;border-top:1px solid #DED3C4;\">\n          \n      <tr>\n        <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#645C54;font-size:13px;font-weight:600;width:34%;vertical-align:top;\">Full Name</td>\n        <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#282421;font-size:14px;vertical-align:top;\">Test User</td>\n      </tr>\n      <tr>\n        <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#645C54;font-size:13px;font-weight:600;width:34%;vertical-align:top;\">Email Address</td>\n        <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#282421;font-size:14px;vertical-align:top;\">test@example.com</td>\n      </tr>\n      <tr>\n        <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#645C54;font-size:13px;font-weight:600;width:34%;vertical-align:top;\">Enquiry Type</td>\n        <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#282421;font-size:14px;vertical-align:top;\">GENERAL</td>\n      </tr>\n          <tr>\n            <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#645C54;font-size:13px;font-weight:600;\">Submitted</td>\n            <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#282421;font-size:14px;\">Wed, 30 Dec 2026 11:16:03 GMT</td>\n          </tr>\n        </table>\n        \n        \n      <div style=\"margin-top:24px;padding:16px 18px;background:#FFFDF8;border:1px solid #DED3C4;border-radius:8px;\">\n        <div style=\"font-size:12px;font-weight:600;color:#96744A;margin-bottom:6px;\">Message</div>\n        <div style=\"font-size:14px;line-height:1.6;color:#282421;white-space:pre-line;\">Hello world testing</div>\n      </div>\n        \n      <div style=\"margin-top:24px;padding:14px 18px;background:#F3EBDE;border-left:3px solid #C5A36A;border-radius:4px;font-size:13px;line-height:1.6;color:#282421;\">\n        Reply directly to this email to respond to Test User (test@example.com).\n      </div>\n      </td>\n    </tr>\n    <tr>\n      <td style=\"padding:18px 28px;background:#F3EBDE;border-top:1px solid #DED3C4;font-size:12px;color:#645C54;line-height:1.5;\">\n        This message was generated by the MRC International web platform. Quotation submissions do not create a payment obligation.\n      </td>\n    </tr>\n  </table>\n</body>\n</html>",
+      "status": "FAILED",
+      "providerUsed": "resend",
+      "errorMessage": "Resend HTTP 401: API key is invalid Verify RESEND_API_KEY in server environment variables.",
+      "attempts": 1,
+      "createdAt": "2026-12-30T11:16:03.592Z",
+      "lastAttemptAt": "2026-12-30T11:16:03.592Z"
+    },
     {
       "id": "eml-a385c055-09d",
       "relatedType": "TEST",

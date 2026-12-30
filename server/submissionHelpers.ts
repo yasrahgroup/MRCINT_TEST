@@ -195,8 +195,19 @@ export function saveIncomingAttachments(
   }
 
   const safeBase = path.resolve(attachmentsDir);
-  if (!fs.existsSync(safeBase)) {
-    fs.mkdirSync(safeBase, { recursive: true });
+  let diskWritable = true;
+  try {
+    if (!fs.existsSync(safeBase)) {
+      fs.mkdirSync(safeBase, { recursive: true });
+    }
+  } catch (err) {
+    const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: unknown }).code) : '';
+    if (code === 'EROFS' || code === 'EACCES' || code === 'EPERM' || code === 'ENOSPC') {
+      diskWritable = false;
+      console.warn(`[attachments] Storage directory is not writable (${code}); continuing with in-memory email attachment delivery.`);
+    } else {
+      throw err;
+    }
   }
 
   const saved: FormAttachment[] = [];
@@ -231,21 +242,34 @@ export function saveIncomingAttachments(
       }
 
       const storedName = `att-${Date.now()}-${crypto.randomBytes(8).toString('hex')}${ext}`;
-      const targetPath = path.resolve(safeBase, storedName);
-      if (!targetPath.startsWith(safeBase + path.sep)) {
-        throw new Error('Invalid attachment destination.');
+      let persistedToDisk = false;
+      if (diskWritable) {
+        const targetPath = path.resolve(safeBase, storedName);
+        if (!targetPath.startsWith(safeBase + path.sep)) {
+          throw new Error('Invalid attachment destination.');
+        }
+        try {
+          fs.writeFileSync(targetPath, buf);
+          writtenPaths.push(targetPath);
+          persistedToDisk = true;
+        } catch (err) {
+          const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: unknown }).code) : '';
+          if (code === 'EROFS' || code === 'EACCES' || code === 'EPERM' || code === 'ENOSPC') {
+            diskWritable = false;
+            console.warn(`[attachments] Unable to write attachment to disk (${code}); continuing with in-memory email attachment delivery.`);
+          } else {
+            throw err;
+          }
+        }
       }
-
-      fs.writeFileSync(targetPath, buf);
-      writtenPaths.push(targetPath);
 
       saved.push({
         id: generateId('att'),
         fileName: displayName,
         mimeType: rule.mime,
         sizeBytes: buf.length,
-        storedName,
-        url: `/api/admin/attachments/${storedName}`,
+        storedName: persistedToDisk ? storedName : '',
+        url: persistedToDisk ? `/api/admin/attachments/${storedName}` : '',
       });
 
       if (totalEmailBytes + buf.length <= EMAIL_ATTACHMENT_MAX_TOTAL_BYTES) {
@@ -297,8 +321,29 @@ export function loadSavedEmailAttachments(
 }
 
 export function redactErrorText(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err ?? 'Unknown error');
-  let safe = raw.replace(/postgres(?:ql)?:\/\/[^\s'"]+/gi, 'postgresql://[redacted]');
+  let raw = '';
+  if (err instanceof Error) {
+    raw = err.message || err.name;
+  } else if (typeof err === 'object' && err !== null) {
+    const rec = err as Record<string, unknown>;
+    if (typeof rec.message === 'string' && rec.message.trim().length > 0) {
+      raw = rec.message;
+    } else if (typeof rec.type === 'string' && rec.type.trim().length > 0) {
+      raw = `ErrorEvent (${rec.type})`;
+    } else {
+      try {
+        raw = JSON.stringify(rec);
+      } catch {
+        raw = 'Unknown error';
+      }
+    }
+  } else {
+    raw = String(err ?? 'Unknown error');
+  }
+
+  let safe = raw
+    .replace(/postgres(?:ql)?:\/\/[^\s'"]+/gi, 'postgresql://[redacted]')
+    .replace(/wss?:\/\/[^\s'"]+/gi, 'wss://[redacted]');
   const smtpPass = (process.env.SMTP_PASS || '').trim();
   if (smtpPass.length >= 4) {
     safe = safe.split(smtpPass).join('[redacted]');
@@ -307,5 +352,9 @@ export function redactErrorText(err: unknown): string {
   if (resendKey.length >= 4) {
     safe = safe.split(resendKey).join('[redacted]');
   }
-  return safe;
+  const dbUrl = (process.env.DATABASE_URL || '').trim();
+  if (dbUrl.length >= 12) {
+    safe = safe.split(dbUrl).join('postgresql://[redacted]');
+  }
+  return safe || 'Unknown error';
 }
