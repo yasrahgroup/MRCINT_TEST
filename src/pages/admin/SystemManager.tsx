@@ -1,10 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
+import { Plus, RefreshCw, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
+import {
+  DEFAULT_FOOTER_CREDIT,
+  DEFAULT_LOGO_URL,
+  DEFAULT_PARTNERS_COPY,
+  DEFAULT_WHY_CHOOSE_COPY,
+  resolveQuickConnect,
+} from '../../../shared/defaults.ts';
 import type {
   AuditLog,
   EmailDeliveryLog,
   EmailSettings,
   MediaAsset,
+  QuickConnectSettings,
   SafeAdminUser,
   ThemeSettings,
   UserRole,
@@ -22,6 +30,18 @@ interface SystemManagerProps {
   onPublicChanged: () => void;
 }
 
+const HEADING_FONT_OPTIONS = [
+  'Playfair Display',
+  'Lora',
+  'Merriweather',
+  'Plus Jakarta Sans',
+  'Manrope',
+  'Inter',
+  'DM Sans',
+];
+
+const BODY_FONT_OPTIONS = ['Manrope', 'Inter', 'DM Sans', 'Plus Jakarta Sans', 'Lora'];
+
 const DEFAULT_THEME: Omit<ThemeSettings, 'updatedAt'> = {
   ivoryBg: '#FAFBFC',
   ivoryWarmBg: '#FFFFFF',
@@ -35,9 +55,10 @@ const DEFAULT_THEME: Omit<ThemeSettings, 'updatedAt'> = {
   bodyFont: 'Manrope',
   headerStyle: 'solid_ivory',
   footerBg: '#F2F5F8',
+  colorMode: 'light',
   animationsEnabled: true,
   logoText: 'MRC International FZE',
-  logoImageUrl: '/assets/aistudio/mrc-logo-4-blue-global-4_c702b543.png',
+  logoImageUrl: DEFAULT_LOGO_URL,
 };
 
 function contrastRatio(hex1: string, hex2: string): number {
@@ -64,9 +85,11 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
   const { applyThemePreview } = useApp();
   const [media, setMedia] = useState<MediaAsset[]>([]);
   const [theme, setTheme] = useState<ThemeSettings | null>(null);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [settings, setSettings] = useState<WebsiteSettings | null>(null);
   const [emailSettings, setEmailSettings] = useState<EmailSettings | null>(null);
   const [envConfigured, setEnvConfigured] = useState(false);
+  const [detectedProvider, setDetectedProvider] = useState<string>('none');
   const [emailLogs, setEmailLogs] = useState<EmailDeliveryLog[]>([]);
   const [testEmail, setTestEmail] = useState('info@mrcint.com');
   const [users, setUsers] = useState<SafeAdminUser[]>([]);
@@ -89,19 +112,35 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
         setMedia(res.media);
       } else if (mode === 'theme') {
         const res = await apiRequest<{ theme: ThemeSettings }>('/api/admin/theme', { token });
-        setTheme(res.theme);
+        setTheme({
+          ...res.theme,
+          colorMode: res.theme.colorMode === 'dark' ? 'dark' : 'light',
+          logoImageUrl: res.theme.logoImageUrl || DEFAULT_LOGO_URL,
+        });
       } else if (mode === 'settings') {
         const res = await apiRequest<{ settings: WebsiteSettings }>('/api/admin/settings', { token });
-        setSettings(res.settings);
+        setSettings({
+          ...res.settings,
+          footerCreditText: res.settings.footerCreditText ?? DEFAULT_FOOTER_CREDIT,
+          partnersEyebrow: res.settings.partnersEyebrow ?? DEFAULT_PARTNERS_COPY.eyebrow,
+          partnersHeadline: res.settings.partnersHeadline ?? DEFAULT_PARTNERS_COPY.headline,
+          partnersDescription: res.settings.partnersDescription ?? DEFAULT_PARTNERS_COPY.description,
+          whyChooseUsEyebrow: res.settings.whyChooseUsEyebrow ?? DEFAULT_WHY_CHOOSE_COPY.eyebrow,
+          whyChooseUsHeadline: res.settings.whyChooseUsHeadline ?? DEFAULT_WHY_CHOOSE_COPY.headline,
+          whyChooseUsDescription: res.settings.whyChooseUsDescription ?? DEFAULT_WHY_CHOOSE_COPY.description,
+          quickConnect: resolveQuickConnect(res.settings.quickConnect),
+        });
       } else if (mode === 'email') {
         const [es, el] = await Promise.all([
-          apiRequest<{ emailSettings: EmailSettings; envConfigured: boolean }>('/api/admin/email-settings', {
-            token,
-          }),
+          apiRequest<{ emailSettings: EmailSettings; envConfigured: boolean; detectedProvider?: string }>(
+            '/api/admin/email-settings',
+            { token }
+          ),
           apiRequest<{ logs: EmailDeliveryLog[] }>('/api/admin/email-logs', { token }),
         ]);
         setEmailSettings(es.emailSettings);
         setEnvConfigured(es.envConfigured);
+        setDetectedProvider(es.detectedProvider || 'none');
         setEmailLogs(el.logs);
       } else if (mode === 'users' && isSuperAdmin) {
         const res = await apiRequest<{ users: SafeAdminUser[] }>('/api/admin/users', { token });
@@ -121,7 +160,7 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
     void load();
   }, [load]);
 
-  if (loading) return <div className="h-52 rounded-lg bg-[#EDE2D0] animate-pulse" />;
+  if (loading) return <div className="h-52 rounded-lg bg-[var(--color-surface-alt)] animate-pulse" />;
 
   if (mode === 'media') {
     const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -149,9 +188,9 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-3xl text-[#282421] font-medium">Media Library</h1>
-            <p className="text-sm text-[#645C54] mt-1">
-              Manage images, videos, and PDF datasheets. Copy URLs into products, services, or banners.
+            <h1 className="font-display text-3xl text-[var(--color-ink)] font-medium">Media Library</h1>
+            <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+              Manage images, videos, and PDF datasheets. Copy URLs into products, services, logos, or banners.
             </p>
           </div>
           {canEditContent && (
@@ -168,24 +207,31 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
           )}
         </div>
 
-        {error && <div className="p-3.5 rounded-lg bg-[#FCE3E1] border border-[#E66B68] text-sm">{error}</div>}
+        {error && (
+          <div className="p-3.5 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-sm text-[#8F2826]">
+            {error}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {media.map((asset) => (
-            <div key={asset.id} className="rounded-[10px] border border-[#DED3C4] bg-[#FFFEFA] overflow-hidden">
+            <div
+              key={asset.id}
+              className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden"
+            >
               {asset.kind === 'IMAGE' ? (
                 <img
                   src={asset.url}
                   alt={asset.altText || asset.title}
-                  className="w-full h-44 object-cover bg-[#EDE2D0]"
+                  className="w-full h-44 object-cover bg-[var(--color-surface-alt)]"
                 />
               ) : (
-                <div className="w-full h-44 bg-[#EDE2D0] flex items-center justify-center text-sm font-semibold text-[#645C54]">
+                <div className="w-full h-44 bg-[var(--color-surface-alt)] flex items-center justify-center text-sm font-semibold text-[var(--color-text-secondary)]">
                   {asset.kind}
                 </div>
               )}
               <div className="p-4 space-y-2">
-                <p className="text-sm font-semibold text-[#282421] truncate">{asset.title}</p>
+                <p className="text-sm font-semibold text-[var(--color-ink)] truncate">{asset.title}</p>
                 <input readOnly value={asset.url} className="mrc-input !min-h-[34px] !py-1 !text-xs" />
                 <div className="flex items-center justify-between pt-1">
                   <button
@@ -194,7 +240,7 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
                       void navigator.clipboard?.writeText(asset.url);
                       onNotify('URL copied.');
                     }}
-                    className="text-xs font-semibold text-[#282421] underline decoration-[#F28B88] underline-offset-4 cursor-pointer"
+                    className="text-xs font-semibold text-[var(--color-ink)] underline decoration-[var(--color-gold)] underline-offset-4 cursor-pointer"
                   >
                     Copy URL
                   </button>
@@ -205,7 +251,7 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
                         await apiRequest(`/api/admin/media/${asset.id}`, { method: 'DELETE', token });
                         await load();
                       }}
-                      className="text-xs text-[#756A60] hover:text-[#B42318]"
+                      className="text-xs text-[var(--color-text-muted)] hover:text-[#C93E3C] cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -220,16 +266,48 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
   }
 
   if (mode === 'theme' && theme) {
+    const isDark = theme.colorMode === 'dark';
     const btnContrast = contrastRatio(theme.primaryRed, '#FFFFFF');
-    const bgContrast = contrastRatio(theme.ivoryBg, '#182230');
+    const bgContrast = contrastRatio(isDark ? '#0F1724' : theme.ivoryBg, isDark ? '#F1F5F9' : '#182230');
+
+    const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      setUploadingLogo(true);
+      setError(null);
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const dataBase64 = String(reader.result || '');
+          const uploaded = await apiRequest<{ asset: MediaAsset }>('/api/admin/media/upload', {
+            method: 'POST',
+            token,
+            body: { title: `logo-${file.name}`, mimeType: file.type, dataBase64, altText: theme.logoText },
+          });
+          const next = { ...theme, logoImageUrl: uploaded.asset.url };
+          setTheme(next);
+          applyThemePreview(next);
+          onNotify('Logo uploaded. Click "Publish Theme" to update every instance on the site.');
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Unable to upload logo.');
+        } finally {
+          setUploadingLogo(false);
+        }
+      };
+      reader.onerror = () => {
+        setError('Unable to read logo file.');
+        setUploadingLogo(false);
+      };
+      reader.readAsDataURL(file);
+    };
 
     return (
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-3xl text-[#282421] font-medium">Theme &amp; Appearance</h1>
-            <p className="text-sm text-[#645C54] mt-1">
-              Preview and publish Porcelain light design tokens with live WCAG contrast validation.
+            <h1 className="font-display text-3xl text-[var(--color-ink)] font-medium">Theme &amp; Appearance</h1>
+            <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+              Changes drive both the public website and this CMS portal from one shared theme configuration.
             </p>
           </div>
           {canEditContent && (
@@ -244,20 +322,25 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
                 className="btn-secondary !min-h-[42px] !py-2 !px-4 !text-sm"
               >
                 <RotateCcw className="w-4 h-4" />
-                <span>Restore Default Theme</span>
+                <span>Restore Default</span>
               </button>
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await apiRequest<{ theme: ThemeSettings }>('/api/admin/theme', {
-                    method: 'PUT',
-                    token,
-                    body: theme,
-                  });
-                  setTheme(res.theme);
-                  applyThemePreview(null);
-                  onNotify('Theme published.');
-                  onPublicChanged();
+                  try {
+                    setError(null);
+                    const res = await apiRequest<{ theme: ThemeSettings }>('/api/admin/theme', {
+                      method: 'PUT',
+                      token,
+                      body: theme,
+                    });
+                    setTheme(res.theme);
+                    applyThemePreview(null);
+                    onNotify('Theme & logo published across website and CMS.');
+                    onPublicChanged();
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Unable to publish theme.');
+                  }
                 }}
                 className="btn-primary !min-h-[42px] !py-2 !px-5 !text-sm"
               >
@@ -268,28 +351,156 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
           )}
         </div>
 
-        <div className="p-4 rounded-lg border border-[#DED3C4] bg-[#F3EBDE] text-xs sm:text-sm flex flex-wrap gap-6">
+        {error && (
+          <div className="p-3.5 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-sm text-[#8F2826]">
+            {error}
+          </div>
+        )}
+
+        <div className="p-6 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="font-display text-xl text-[var(--color-ink)]">Global Brand Logo</h2>
+              <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                Updating the logo here replaces every instance in the header, footer, mobile drawer, and CMS.
+              </p>
+            </div>
+            {canEditContent && (
+              <label className="btn-secondary !min-h-[38px] !py-1.5 !px-4 !text-xs cursor-pointer">
+                <Upload className="w-3.5 h-3.5" />
+                <span>{uploadingLogo ? 'Uploading...' : 'Upload New Logo'}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={handleLogoUpload}
+                  className="hidden"
+                />
+              </label>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+            <div className="md:col-span-4 p-4 rounded-lg border border-[var(--color-border)] bg-white flex items-center justify-center min-h-[84px]">
+              <img
+                src={theme.logoImageUrl || DEFAULT_LOGO_URL}
+                alt={theme.logoText}
+                className="max-h-14 w-auto object-contain"
+              />
+            </div>
+            <div className="md:col-span-4">
+              <label className="block text-xs font-semibold mb-1.5">Logo Alt Text</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={theme.logoText}
+                onChange={(e) => {
+                  const next = { ...theme, logoText: e.target.value };
+                  setTheme(next);
+                  applyThemePreview(next);
+                }}
+              />
+            </div>
+            <div className="md:col-span-4">
+              <label className="block text-xs font-semibold mb-1.5">Logo Image URL</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={theme.logoImageUrl}
+                onChange={(e) => {
+                  const next = { ...theme, logoImageUrl: e.target.value };
+                  setTheme(next);
+                  applyThemePreview(next);
+                }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="p-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-alt)] text-xs sm:text-sm flex flex-wrap gap-6">
           <span>
-            Button Contrast (Charcoal on Soft Red):{' '}
-            <strong className="tabular-nums">{btnContrast.toFixed(2)}:1</strong>{' '}
+            Primary Button Contrast: <strong className="tabular-nums">{btnContrast.toFixed(2)}:1</strong>{' '}
             {btnContrast >= 4.5 ? '(AA Pass)' : '(Low Contrast Warning)'}
           </span>
           <span>
-            Body Contrast (Charcoal on Ivory):{' '}
-            <strong className="tabular-nums">{bgContrast.toFixed(2)}:1</strong>{' '}
+            Page Contrast: <strong className="tabular-nums">{bgContrast.toFixed(2)}:1</strong>{' '}
             {bgContrast >= 4.5 ? '(AA Pass)' : '(Low Contrast Warning)'}
           </span>
         </div>
 
-        <div className="p-6 rounded-[10px] border border-[#DED3C4] bg-[#FFFEFA] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="p-6 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div>
+            <label className="block text-xs font-semibold mb-1.5">Color Mode (Website &amp; CMS)</label>
+            <div className="grid grid-cols-2 gap-2">
+              {(['light', 'dark'] as const).map((choice) => (
+                <button
+                  key={choice}
+                  type="button"
+                  disabled={!canEditContent}
+                  onClick={() => {
+                    const next = { ...theme, colorMode: choice };
+                    setTheme(next);
+                    applyThemePreview(next);
+                  }}
+                  className={`min-h-[42px] rounded-md border text-sm font-semibold capitalize cursor-pointer transition-colors ${
+                    (theme.colorMode || 'light') === choice
+                      ? 'bg-[var(--color-navy)] text-white border-[var(--color-navy)]'
+                      : 'bg-[var(--color-bg)] text-[var(--color-ink)] border-[var(--color-border)]'
+                  }`}
+                >
+                  {choice}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold mb-1.5">Heading Font</label>
+            <select
+              disabled={!canEditContent}
+              className="mrc-input"
+              value={theme.headingFont}
+              onChange={(e) => {
+                const next = { ...theme, headingFont: e.target.value };
+                setTheme(next);
+                applyThemePreview(next);
+              }}
+            >
+              {HEADING_FONT_OPTIONS.map((font) => (
+                <option key={font} value={font}>
+                  {font}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold mb-1.5">Body Font</label>
+            <select
+              disabled={!canEditContent}
+              className="mrc-input"
+              value={theme.bodyFont}
+              onChange={(e) => {
+                const next = { ...theme, bodyFont: e.target.value };
+                setTheme(next);
+                applyThemePreview(next);
+              }}
+            >
+              {BODY_FONT_OPTIONS.map((font) => (
+                <option key={font} value={font}>
+                  {font}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {(
             [
-              ['ivoryBg', 'Primary Ivory Background'],
-              ['ivoryWarmBg', 'Warm Ivory Background'],
-              ['sandBg', 'Secondary Sand Background'],
-              ['champagneGold', 'Champagne Gold Accent'],
-              ['primaryRed', 'Primary Soft Light Red'],
-              ['primaryRedHover', 'Button Hover Red'],
+              ['ivoryBg', 'Primary Background'],
+              ['ivoryWarmBg', 'Card / Surface Background'],
+              ['sandBg', 'Secondary Surface'],
+              ['champagneGold', 'Gold Accent'],
+              ['primaryRed', 'Primary Brand Color'],
+              ['primaryRedHover', 'Brand Hover Color'],
               ['footerBg', 'Footer Background'],
             ] as const
           ).map(([key, label]) => (
@@ -305,7 +516,7 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
                     setTheme(next);
                     applyThemePreview(next);
                   }}
-                  className="w-11 h-11 rounded border border-[#DED3C4] cursor-pointer"
+                  className="w-11 h-11 rounded border border-[var(--color-border)] cursor-pointer"
                 />
                 <input
                   disabled={!canEditContent}
@@ -320,15 +531,7 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
               </div>
             </div>
           ))}
-          <div>
-            <label className="block text-xs font-semibold mb-1.5">Logo Text</label>
-            <input
-              disabled={!canEditContent}
-              className="mrc-input"
-              value={theme.logoText}
-              onChange={(e) => setTheme({ ...theme, logoText: e.target.value })}
-            />
-          </div>
+
           <div>
             <label className="block text-xs font-semibold mb-1.5">Button Radius (px)</label>
             <input
@@ -351,22 +554,31 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
   }
 
   if (mode === 'settings' && settings) {
+    const qc = resolveQuickConnect(settings.quickConnect);
+    const updateQc = (patch: Partial<QuickConnectSettings>) =>
+      setSettings({ ...settings, quickConnect: { ...qc, ...patch } });
+
     return (
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-3xl text-[#282421] font-medium">General &amp; SEO Settings</h1>
-            <p className="text-sm text-[#645C54] mt-1">
-              Central company contact details, directions link, copyright, and SEO defaults.
+            <h1 className="font-display text-3xl text-[var(--color-ink)] font-medium">General &amp; SEO Settings</h1>
+            <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+              Manage company contact details, footer credits, Quick Connect channels, section copy, and SEO defaults.
             </p>
           </div>
           {canEditContent && (
             <button
               type="button"
               onClick={async () => {
-                await apiRequest('/api/admin/settings', { method: 'PUT', token, body: settings });
-                onNotify('Global settings saved.');
-                onPublicChanged();
+                try {
+                  setError(null);
+                  await apiRequest('/api/admin/settings', { method: 'PUT', token, body: settings });
+                  onNotify('Global settings saved and published.');
+                  onPublicChanged();
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Unable to save settings.');
+                }
               }}
               className="btn-primary !min-h-[42px] !py-2 !px-5 !text-sm"
             >
@@ -376,88 +588,368 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
           )}
         </div>
 
-        <div className="p-6 rounded-[10px] border border-[#DED3C4] bg-[#FFFEFA] grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold mb-1">Company Name</label>
-            <input
-              className="mrc-input"
-              value={settings.companyName}
-              onChange={(e) => setSettings({ ...settings, companyName: e.target.value })}
-            />
+        {error && (
+          <div className="p-3.5 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-sm text-[#8F2826]">
+            {error}
           </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Primary Email</label>
-            <input
-              className="mrc-input"
-              value={settings.email}
-              onChange={(e) => setSettings({ ...settings, email: e.target.value })}
-            />
+        )}
+
+        <div className="p-6 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] space-y-4">
+          <h2 className="font-display text-xl text-[var(--color-ink)]">Company &amp; Footer</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Company Name</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.companyName}
+                onChange={(e) => setSettings({ ...settings, companyName: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Primary Email</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.email}
+                onChange={(e) => setSettings({ ...settings, email: e.target.value })}
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold mb-1">Address</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.address}
+                onChange={(e) => setSettings({ ...settings, address: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Mobile Display</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.mobile}
+                onChange={(e) => setSettings({ ...settings, mobile: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Mobile Link (tel:)</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.mobileHref}
+                onChange={(e) => setSettings({ ...settings, mobileHref: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Landline Display</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.landline}
+                onChange={(e) => setSettings({ ...settings, landline: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Landline Link (tel:)</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.landlineHref}
+                onChange={(e) => setSettings({ ...settings, landlineHref: e.target.value })}
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold mb-1">Directions URL</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.directionsUrl}
+                onChange={(e) => setSettings({ ...settings, directionsUrl: e.target.value })}
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold mb-1">Company Footer Intro</label>
+              <textarea
+                rows={2}
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.companyIntro}
+                onChange={(e) => setSettings({ ...settings, companyIntro: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Copyright Text (supports &#123;year&#125;)</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.copyrightText}
+                onChange={(e) => setSettings({ ...settings, copyrightText: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Footer Credit Text</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.footerCreditText || ''}
+                onChange={(e) => setSettings({ ...settings, footerCreditText: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Default SEO Title</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.defaultSeoTitle}
+                onChange={(e) => setSettings({ ...settings, defaultSeoTitle: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Default SEO Description</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.defaultSeoDescription}
+                onChange={(e) => setSettings({ ...settings, defaultSeoDescription: e.target.value })}
+              />
+            </div>
           </div>
-          <div className="md:col-span-2">
-            <label className="block text-xs font-semibold mb-1">Address</label>
-            <input
-              className="mrc-input"
-              value={settings.address}
-              onChange={(e) => setSettings({ ...settings, address: e.target.value })}
-            />
+        </div>
+
+        <div className="p-6 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-xl text-[var(--color-ink)]">Quick Connect Widget</h2>
+              <p className="text-xs text-[var(--color-text-secondary)]">
+                Configure status text, WhatsApp, Email, Mobile call link, greeting, and starter messages.
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                disabled={!canEditContent}
+                checked={qc.enabled}
+                onChange={(e) => updateQc({ enabled: e.target.checked })}
+                className="accent-[var(--color-navy)]"
+              />
+              Show Quick Connect Widget
+            </label>
           </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Mobile Display</label>
-            <input
-              className="mrc-input"
-              value={settings.mobile}
-              onChange={(e) => setSettings({ ...settings, mobile: e.target.value })}
-            />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Widget Title</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={qc.title}
+                onChange={(e) => updateQc({ title: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Status Text</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={qc.statusText}
+                placeholder="Chris is Online"
+                onChange={(e) => updateQc({ statusText: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">WhatsApp Number (digits only)</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input tabular-nums"
+                value={qc.whatsappNumber}
+                placeholder="971547795472"
+                onChange={(e) => updateQc({ whatsappNumber: e.target.value.replace(/[^\d]/g, '') })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">WhatsApp Display Number</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input tabular-nums"
+                value={qc.whatsappDisplay}
+                placeholder="+971 54 779 5472"
+                onChange={(e) => updateQc({ whatsappDisplay: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Quick Connect Email</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={qc.email}
+                placeholder="info@mrcint.com"
+                onChange={(e) => updateQc({ email: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Quick Connect Mobile</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input tabular-nums"
+                value={qc.mobile}
+                placeholder="+971 50 550 8798"
+                onChange={(e) => updateQc({ mobile: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Mobile Call Link (tel:)</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={qc.mobileHref}
+                placeholder="tel:+971505508798"
+                onChange={(e) => updateQc({ mobileHref: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Default Pre-filled Message</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={qc.defaultMessage}
+                onChange={(e) => updateQc({ defaultMessage: e.target.value })}
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold mb-1">Greeting Copy</label>
+              <textarea
+                rows={2}
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={qc.greeting}
+                onChange={(e) => updateQc({ greeting: e.target.value })}
+              />
+            </div>
           </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Landline Display</label>
-            <input
-              className="mrc-input"
-              value={settings.landline}
-              onChange={(e) => setSettings({ ...settings, landline: e.target.value })}
-            />
+
+          <div className="pt-3 border-t border-[var(--color-border)] space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-gold)]">
+                Quick Message Topics
+              </p>
+              {canEditContent && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateQc({
+                      topics: [
+                        ...qc.topics,
+                        { id: `topic-${Date.now().toString(36)}`, label: 'New Topic', text: 'Hello, I have a question.' },
+                      ],
+                    })
+                  }
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-navy)] cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Topic</span>
+                </button>
+              )}
+            </div>
+            {qc.topics.map((topic, idx) => (
+              <div key={topic.id} className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+                <input
+                  disabled={!canEditContent}
+                  className="mrc-input md:col-span-4 !min-h-[38px] !text-xs"
+                  placeholder="Button label"
+                  value={topic.label}
+                  onChange={(e) => {
+                    const next = [...qc.topics];
+                    next[idx] = { ...topic, label: e.target.value };
+                    updateQc({ topics: next });
+                  }}
+                />
+                <input
+                  disabled={!canEditContent}
+                  className="mrc-input md:col-span-7 !min-h-[38px] !text-xs"
+                  placeholder="Pre-filled message"
+                  value={topic.text}
+                  onChange={(e) => {
+                    const next = [...qc.topics];
+                    next[idx] = { ...topic, text: e.target.value };
+                    updateQc({ topics: next });
+                  }}
+                />
+                {canEditContent && (
+                  <button
+                    type="button"
+                    aria-label={`Remove ${topic.label}`}
+                    onClick={() => updateQc({ topics: qc.topics.filter((_, i) => i !== idx) })}
+                    className="md:col-span-1 flex justify-center text-[var(--color-text-muted)] hover:text-[#C93E3C] cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            ))}
           </div>
-          <div className="md:col-span-2">
-            <label className="block text-xs font-semibold mb-1">Directions URL</label>
-            <input
-              className="mrc-input"
-              value={settings.directionsUrl}
-              onChange={(e) => setSettings({ ...settings, directionsUrl: e.target.value })}
-            />
-          </div>
-          <div className="md:col-span-2">
-            <label className="block text-xs font-semibold mb-1">Company Footer Intro</label>
-            <textarea
-              rows={2}
-              className="mrc-input"
-              value={settings.companyIntro}
-              onChange={(e) => setSettings({ ...settings, companyIntro: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Default SEO Title</label>
-            <input
-              className="mrc-input"
-              value={settings.defaultSeoTitle}
-              onChange={(e) => setSettings({ ...settings, defaultSeoTitle: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Copyright Text</label>
-            <input
-              className="mrc-input"
-              value={settings.copyrightText}
-              onChange={(e) => setSettings({ ...settings, copyrightText: e.target.value })}
-            />
-          </div>
-          <div className="md:col-span-2">
-            <label className="block text-xs font-semibold mb-1">Default SEO Description</label>
-            <textarea
-              rows={2}
-              className="mrc-input"
-              value={settings.defaultSeoDescription}
-              onChange={(e) => setSettings({ ...settings, defaultSeoDescription: e.target.value })}
-            />
+        </div>
+
+        <div className="p-6 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] space-y-5">
+          <h2 className="font-display text-xl text-[var(--color-ink)]">Editorial Section Copy</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Partner Brands Eyebrow</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.partnersEyebrow || ''}
+                onChange={(e) => setSettings({ ...settings, partnersEyebrow: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Partner Brands Headline</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.partnersHeadline || ''}
+                onChange={(e) => setSettings({ ...settings, partnersHeadline: e.target.value })}
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold mb-1">Partner Brands Description</label>
+              <textarea
+                rows={2}
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.partnersDescription || ''}
+                onChange={(e) => setSettings({ ...settings, partnersDescription: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Why Choose Us Eyebrow</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.whyChooseUsEyebrow || ''}
+                onChange={(e) => setSettings({ ...settings, whyChooseUsEyebrow: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Why Choose Us Headline</label>
+              <input
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.whyChooseUsHeadline || ''}
+                onChange={(e) => setSettings({ ...settings, whyChooseUsHeadline: e.target.value })}
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold mb-1">Why Choose Us Description</label>
+              <textarea
+                rows={2}
+                disabled={!canEditContent}
+                className="mrc-input"
+                value={settings.whyChooseUsDescription || ''}
+                onChange={(e) => setSettings({ ...settings, whyChooseUsDescription: e.target.value })}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -469,10 +961,12 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-3xl text-[#282421] font-medium">Email Configuration &amp; Outbox</h1>
-            <p className="text-sm text-[#645C54] mt-1">
+            <h1 className="font-display text-3xl text-[var(--color-ink)] font-medium">
+              Email Configuration &amp; Outbox
+            </h1>
+            <p className="text-sm text-[var(--color-text-secondary)] mt-1">
               {envConfigured
-                ? 'Server email provider credentials detected.'
+                ? `Server email provider credentials detected (${detectedProvider.toUpperCase()}).`
                 : 'No SMTP or Resend credentials detected in environment variables — outgoing notifications are queued honestly in the outbox.'}
             </p>
           </div>
@@ -480,8 +974,15 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
             <button
               type="button"
               onClick={async () => {
-                await apiRequest('/api/admin/email-settings', { method: 'PUT', token, body: emailSettings });
-                onNotify('Email routing saved.');
+                try {
+                  setError(null);
+                  await apiRequest('/api/admin/email-settings', { method: 'PUT', token, body: emailSettings });
+                  onNotify('Email routing saved.');
+                } catch (err) {
+                  const msg = err instanceof Error ? err.message : 'Unable to save email settings.';
+                  setError(msg);
+                  onNotify(msg);
+                }
               }}
               className="btn-primary !min-h-[42px] !py-2 !px-5 !text-sm"
             >
@@ -490,8 +991,13 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
             </button>
           )}
         </div>
+        {error && (
+          <div className="p-3.5 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-sm text-[#8F2826]">
+            {error}
+          </div>
+        )}
 
-        <div className="p-6 rounded-[10px] border border-[#DED3C4] bg-[#FFFEFA] grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="p-6 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-semibold mb-1">Provider</label>
             <select
@@ -531,7 +1037,7 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
         </div>
 
         {isSuperAdmin && (
-          <div className="p-5 rounded-[10px] border border-[#DED3C4] bg-[#F3EBDE] flex flex-wrap items-end gap-3">
+          <div className="p-5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-alt)] flex flex-wrap items-end gap-3">
             <div className="flex-1 min-w-[220px]">
               <label className="block text-xs font-semibold mb-1">Send Test Notification</label>
               <input
@@ -544,25 +1050,37 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
             <button
               type="button"
               onClick={async () => {
-                const res = await apiRequest<{ result: { status: string; errorMessage?: string } }>(
-                  '/api/admin/email/test',
-                  { method: 'POST', token, body: { toEmail: testEmail } }
-                );
-                onNotify(`Test email result: ${res.result.status}`);
-                await load();
+                try {
+                  setError(null);
+                  const res = await apiRequest<{ result: { status: string; errorMessage?: string } }>(
+                    '/api/admin/email/test',
+                    { method: 'POST', token, body: { toEmail: testEmail } }
+                  );
+                  onNotify(
+                    res.result.errorMessage
+                      ? `Test email result: ${res.result.status} — ${res.result.errorMessage}`
+                      : `Test email result: ${res.result.status}`
+                  );
+                  await load();
+                } catch (err) {
+                  const msg = err instanceof Error ? err.message : 'Unable to send test email.';
+                  setError(msg);
+                  onNotify(msg);
+                }
               }}
-              className="btn-secondary !min-h-[40px] !py-1.5 !px-4 !text-sm bg-[#FAF7F0]"
+              className="btn-secondary !min-h-[40px] !py-1.5 !px-4 !text-sm"
             >
               Send Test
             </button>
           </div>
         )}
 
-        <div className="overflow-x-auto bg-[#FFFEFA] border border-[#DED3C4] rounded-[10px]">
-          <table className="w-full text-left border-collapse min-w-[680px]">
-            <thead className="bg-[#F3EBDE] text-xs uppercase tracking-wider text-[#645C54]">
+        <div className="overflow-x-auto bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[10px]">
+          <table className="w-full text-left border-collapse min-w-[720px]">
+            <thead className="bg-[var(--color-surface-alt)] text-xs uppercase tracking-wider text-[var(--color-text-secondary)]">
               <tr>
                 <th className="py-3 px-4">Reference</th>
+                <th className="py-3 px-4">Type</th>
                 <th className="py-3 px-4">To</th>
                 <th className="py-3 px-4">Subject</th>
                 <th className="py-3 px-4">Status</th>
@@ -572,35 +1090,65 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
             <tbody>
               {emailLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="p-6 text-sm text-[#645C54] text-center">
+                  <td colSpan={6} className="p-6 text-sm text-[var(--color-text-secondary)] text-center">
                     No notification logs recorded yet.
                   </td>
                 </tr>
               ) : (
                 emailLogs.map((log) => (
-                  <tr key={log.id} className="border-t border-[#EDE2D0] text-sm">
-                    <td className="py-3 px-4 font-semibold tabular-nums">{log.referenceNumber}</td>
-                    <td className="py-3 px-4 text-[#645C54]">{log.to.join(', ')}</td>
-                    <td className="py-3 px-4 text-[#282421] max-w-[260px] truncate">{log.subject}</td>
-                    <td className="py-3 px-4 font-medium">{log.status}</td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await apiRequest(`/api/admin/email-logs/${log.id}/retry`, {
-                            method: 'POST',
-                            token,
-                          });
-                          onNotify('Retry attempted.');
-                          await load();
-                        }}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#282421] hover:text-[#E66B68] cursor-pointer"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                        <span>Retry</span>
-                      </button>
-                    </td>
-                  </tr>
+                  <React.Fragment key={log.id}>
+                    <tr className="border-t border-[var(--color-border)] text-sm">
+                      <td className="py-3 px-4 font-semibold tabular-nums">{log.referenceNumber}</td>
+                      <td className="py-3 px-4 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">
+                        {log.recipientRole === 'CUSTOMER'
+                          ? 'Customer'
+                          : log.recipientRole === 'TEST' || log.relatedType === 'TEST'
+                          ? 'Test'
+                          : 'Internal'}
+                      </td>
+                      <td className="py-3 px-4 text-[var(--color-text-secondary)]">{log.to.join(', ')}</td>
+                      <td className="py-3 px-4 text-[var(--color-ink)] max-w-[260px] truncate">{log.subject}</td>
+                      <td className="py-3 px-4 font-medium">{log.status}</td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              setError(null);
+                              const res = await apiRequest<{ log: EmailDeliveryLog }>(
+                                `/api/admin/email-logs/${log.id}/retry`,
+                                { method: 'POST', token }
+                              );
+                              onNotify(
+                                res.log.errorMessage
+                                  ? `Retry result: ${res.log.status} — ${res.log.errorMessage}`
+                                  : `Retry result: ${res.log.status}`
+                              );
+                              await load();
+                            } catch (err) {
+                              const msg = err instanceof Error ? err.message : 'Unable to retry email.';
+                              setError(msg);
+                              onNotify(msg);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-ink)] hover:text-[var(--color-navy)] cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>Retry</span>
+                        </button>
+                      </td>
+                    </tr>
+                    {log.errorMessage && (log.status === 'FAILED' || log.status === 'QUEUED') && (
+                      <tr className="bg-[var(--color-bg)] text-xs text-[#8A6017]">
+                        <td colSpan={6} className="py-2 px-4 border-t border-[var(--color-border)]">
+                          <span className="font-semibold">
+                            {log.status === 'FAILED' ? 'Delivery error:' : 'Queued reason:'}
+                          </span>{' '}
+                          {log.errorMessage}
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
                 ))
               )}
             </tbody>
@@ -613,8 +1161,12 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
   if (mode === 'users') {
     return (
       <div className="space-y-6">
-        <h1 className="font-display text-3xl text-[#282421] font-medium">Users &amp; Roles</h1>
-        {error && <div className="p-3.5 rounded-lg bg-[#FCE3E1] border border-[#E66B68] text-sm">{error}</div>}
+        <h1 className="font-display text-3xl text-[var(--color-ink)] font-medium">Users &amp; Roles</h1>
+        {error && (
+          <div className="p-3.5 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-sm text-[#8F2826]">
+            {error}
+          </div>
+        )}
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -627,7 +1179,7 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
               setError(err instanceof Error ? err.message : 'Unable to add user.');
             }
           }}
-          className="p-5 rounded-[10px] border border-[#DED3C4] bg-[#F3EBDE] grid grid-cols-1 md:grid-cols-5 gap-3 items-end"
+          className="p-5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-alt)] grid grid-cols-1 md:grid-cols-5 gap-3 items-end"
         >
           <input
             required
@@ -667,9 +1219,9 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
             Add User
           </button>
         </form>
-        <div className="overflow-x-auto bg-[#FFFEFA] border border-[#DED3C4] rounded-[10px]">
+        <div className="overflow-x-auto bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[10px]">
           <table className="w-full text-left border-collapse">
-            <thead className="bg-[#F3EBDE] text-xs uppercase tracking-wider text-[#645C54]">
+            <thead className="bg-[var(--color-surface-alt)] text-xs uppercase tracking-wider text-[var(--color-text-secondary)]">
               <tr>
                 <th className="py-3 px-4">Name</th>
                 <th className="py-3 px-4">Email</th>
@@ -679,9 +1231,9 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
             </thead>
             <tbody>
               {users.map((u) => (
-                <tr key={u.id} className="border-t border-[#EDE2D0] text-sm">
+                <tr key={u.id} className="border-t border-[var(--color-border)] text-sm">
                   <td className="py-3 px-4 font-semibold">{u.name}</td>
-                  <td className="py-3 px-4 text-[#645C54]">{u.email}</td>
+                  <td className="py-3 px-4 text-[var(--color-text-secondary)]">{u.email}</td>
                   <td className="py-3 px-4">{u.role}</td>
                   <td className="py-3 px-4">{u.active ? 'Active' : 'Disabled'}</td>
                 </tr>
@@ -693,13 +1245,12 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
     );
   }
 
-  // AUDIT LOGS
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl text-[#282421] font-medium">Activity Logs</h1>
-      <div className="overflow-x-auto bg-[#FFFEFA] border border-[#DED3C4] rounded-[10px]">
+      <h1 className="font-display text-3xl text-[var(--color-ink)] font-medium">Activity Logs</h1>
+      <div className="overflow-x-auto bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[10px]">
         <table className="w-full text-left border-collapse min-w-[680px]">
-          <thead className="bg-[#F3EBDE] text-xs uppercase tracking-wider text-[#645C54]">
+          <thead className="bg-[var(--color-surface-alt)] text-xs uppercase tracking-wider text-[var(--color-text-secondary)]">
             <tr>
               <th className="py-3 px-4">Time</th>
               <th className="py-3 px-4">Actor</th>
@@ -710,21 +1261,21 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
           <tbody>
             {auditLogs.length === 0 ? (
               <tr>
-                <td colSpan={4} className="p-6 text-sm text-[#645C54] text-center">
+                <td colSpan={4} className="p-6 text-sm text-[var(--color-text-secondary)] text-center">
                   No activity recorded yet.
                 </td>
               </tr>
             ) : (
               auditLogs.map((log) => (
-                <tr key={log.id} className="border-t border-[#EDE2D0] text-sm">
-                  <td className="py-3 px-4 text-xs tabular-nums text-[#645C54]">
+                <tr key={log.id} className="border-t border-[var(--color-border)] text-sm">
+                  <td className="py-3 px-4 text-xs tabular-nums text-[var(--color-text-secondary)]">
                     {new Date(log.createdAt).toLocaleString()}
                   </td>
                   <td className="py-3 px-4">
                     {log.actorName} · {log.actorRole}
                   </td>
                   <td className="py-3 px-4 font-semibold">{log.action}</td>
-                  <td className="py-3 px-4 text-[#645C54]">{log.summary}</td>
+                  <td className="py-3 px-4 text-[var(--color-text-secondary)]">{log.summary}</td>
                 </tr>
               ))
             )}

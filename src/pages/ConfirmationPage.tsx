@@ -10,6 +10,7 @@ export const ConfirmationPage: React.FC = () => {
   const ref = searchParams.get('ref') || '';
   const type = searchParams.get('type') === 'rfq' ? 'rfq' : 'enquiry';
   const emailStatus = (searchParams.get('emailStatus') || 'QUEUED').toUpperCase();
+  const ackEmailStatus = (searchParams.get('ackEmailStatus') || '').toUpperCase();
 
   useEffect(() => {
     document.title = 'Request Received | MRC International';
@@ -49,13 +50,25 @@ export const ConfirmationPage: React.FC = () => {
 
         <div className="mt-7 p-4 rounded-lg bg-[#FAFBFC] border border-[#DCE3EC] text-xs sm:text-sm text-[#4B5868] text-left flex items-start gap-3">
           <Mail className="w-4.5 h-4.5 text-[#8A6017] shrink-0 mt-0.5" />
-          <p className="leading-relaxed">
-            {emailStatus === 'SENT'
-              ? `Notification dispatched to ${bootstrap?.settings.email || 'info@mrcint.com'}.`
-              : emailStatus === 'FAILED'
-              ? `Your record is safely saved. Outbound email notification experienced a delivery issue and can be retried by our team inside the CMS.`
-              : `Your record is safely saved and queued in the notification outbox for delivery to ${bootstrap?.settings.email || 'info@mrcint.com'} once SMTP or Resend credentials are configured on the server.`}
-          </p>
+          <div className="leading-relaxed space-y-1">
+            <p>
+              {emailStatus === 'SENT'
+                ? `Notification dispatched to ${bootstrap?.settings.email || 'info@mrcint.com'}.`
+                : emailStatus === 'FAILED'
+                ? `Your record is safely saved. Outbound email notification experienced a delivery issue and can be retried by our team inside the CMS.`
+                : `Your record is safely saved and queued in the notification outbox for delivery to ${bootstrap?.settings.email || 'info@mrcint.com'} once SMTP or Resend credentials are configured on the server.`}
+            </p>
+            {ackEmailStatus === 'SENT' && (
+              <p className="text-[#1E6B47] font-medium">
+                A confirmation email has also been sent to your email address.
+              </p>
+            )}
+            {ackEmailStatus === 'FAILED' && (
+              <p className="text-[#8A6017]">
+                We could not send your confirmation email right now, but your request is safely saved and our team can follow up directly.
+              </p>
+            )}
+          </div>
         </div>
 
         <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">

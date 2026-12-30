@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ClipboardList,
+  Clock,
   FileText,
   FolderTree,
   History,
@@ -25,6 +26,7 @@ import type { SafeAdminUser } from '../../../shared/types.ts';
 import { BrandMark } from '../../components/BrandMark.tsx';
 import { apiRequest } from '../../lib/api.ts';
 import { useApp } from '../../lib/appContext.tsx';
+import { useAuth } from '../../lib/authContext.tsx';
 import { CatalogueManager } from './CatalogueManager.tsx';
 import { ContentManager } from './ContentManager.tsx';
 import { DashboardView } from './DashboardView.tsx';
@@ -50,10 +52,21 @@ type AdminTab =
 
 export const AdminPage: React.FC = () => {
   const { refreshBootstrap, showToast } = useApp();
+  const {
+    token,
+    user,
+    expiresAt,
+    setSession,
+    logout,
+    activeAdminTab,
+    setActiveAdminTab,
+    setPreviewMode,
+    includeDrafts,
+    sessionExpiredNotice,
+    clearSessionExpiredNotice,
+    verifySession,
+  } = useAuth();
 
-  // In-memory Bearer token only (never persisted in localStorage/sessionStorage)
-  const [token, setToken] = useState<string | null>(null);
-  const [user, setUser] = useState<SafeAdminUser | null>(null);
   const [needsSetup, setNeedsSetup] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -65,28 +78,49 @@ export const AdminPage: React.FC = () => {
   const [loginPassword, setLoginPassword] = useState('');
   const [submittingAuth, setSubmittingAuth] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const activeTab = (activeAdminTab || 'dashboard') as AdminTab;
+  const setActiveTab = (tab: AdminTab) => setActiveAdminTab(tab);
 
   useEffect(() => {
     document.title = 'CMS Administration | MRC International';
-    apiRequest<{ needsSetup: boolean }>('/api/auth/status')
-      .then((res) => setNeedsSetup(res.needsSetup))
-      .catch(() => setNeedsSetup(false))
-      .finally(() => setCheckingAuth(false));
-  }, []);
+    setPreviewMode(false);
+    let mounted = true;
+
+    const init = async () => {
+      try {
+        if (token) {
+          await verifySession();
+          if (mounted) setNeedsSetup(false);
+        } else {
+          const res = await apiRequest<{ needsSetup: boolean }>('/api/auth/status');
+          if (mounted) setNeedsSetup(res.needsSetup);
+        }
+      } catch {
+        if (mounted) setNeedsSetup(false);
+      } finally {
+        if (mounted) setCheckingAuth(false);
+      }
+    };
+
+    void init();
+    return () => {
+      mounted = false;
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSetup = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    clearSessionExpiredNotice();
     setSubmittingAuth(true);
     try {
-      const res = await apiRequest<{ token: string; user: SafeAdminUser }>('/api/auth/setup', {
+      const res = await apiRequest<{ token: string; user: SafeAdminUser; expiresAt?: string }>('/api/auth/setup', {
         method: 'POST',
         body: { name: setupName, email: setupEmail, password: setupPassword },
       });
-      setToken(res.token);
-      setUser(res.user);
+      setSession({ token: res.token, user: res.user, expiresAt: res.expiresAt });
       setNeedsSetup(false);
       showToast('Super Admin account created and signed in.');
     } catch (err) {
@@ -99,14 +133,14 @@ export const AdminPage: React.FC = () => {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    clearSessionExpiredNotice();
     setSubmittingAuth(true);
     try {
-      const res = await apiRequest<{ token: string; user: SafeAdminUser }>('/api/auth/login', {
+      const res = await apiRequest<{ token: string; user: SafeAdminUser; expiresAt?: string }>('/api/auth/login', {
         method: 'POST',
         body: { email: loginEmail, password: loginPassword },
       });
-      setToken(res.token);
-      setUser(res.user);
+      setSession({ token: res.token, user: res.user, expiresAt: res.expiresAt });
       setLoginPassword('');
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Invalid credentials.');
@@ -116,41 +150,54 @@ export const AdminPage: React.FC = () => {
   };
 
   const handleLogout = async () => {
-    if (token) {
-      await apiRequest('/api/auth/logout', { method: 'POST', token }).catch(() => {});
-    }
-    setToken(null);
-    setUser(null);
+    await logout();
+  };
+
+  const notifyPublicChanged = () => {
+    void refreshBootstrap(token, Boolean(token && includeDrafts));
   };
 
   if (checkingAuth) {
     return (
-      <div className="min-h-screen bg-[#FAF7F0] flex items-center justify-center">
-        <p className="text-sm text-[#645C54]">Loading administration portal...</p>
+      <div className="min-h-screen bg-[var(--color-bg)] flex items-center justify-center">
+        <p className="text-sm text-[var(--color-text-secondary)]">Loading administration portal...</p>
       </div>
     );
   }
 
   if (!token || !user) {
     return (
-      <main className="min-h-screen bg-[#FAF7F0] blueprint-subtle flex flex-col items-center justify-center px-4 py-12">
-        <div className="w-full max-w-[460px] bg-[#FFFEFA] border border-[#C5A36A]/55 rounded-[12px] p-8 sm:p-10 space-y-6">
+      <main className="min-h-screen bg-[var(--color-bg)] blueprint-subtle flex flex-col items-center justify-center px-4 py-12">
+        <div className="w-full max-w-[460px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[12px] p-8 sm:p-10 space-y-6 shadow-[0_20px_50px_-28px_rgba(24,34,48,0.22)]">
           <div className="text-center space-y-3">
             <Link to="/" className="inline-block">
               <BrandMark />
             </Link>
-            <h1 className="font-display text-3xl text-[#282421] font-medium">
+            <h1 className="font-display text-3xl text-[var(--color-ink)] font-medium">
               {needsSetup ? 'Claim Admin Account' : 'CMS Sign In'}
             </h1>
-            <p className="text-sm text-[#645C54] leading-relaxed">
+            <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">
               {needsSetup
                 ? 'First-run setup: create the initial Super Admin account to lock and manage your MRC International CMS.'
                 : 'Sign in with your administrator credentials to manage website content, products, enquiries, and quotations.'}
             </p>
           </div>
 
+          {sessionExpiredNotice && !authError && (
+            <div
+              role="status"
+              className="p-3.5 rounded-lg bg-[#FCF5E7] border border-[var(--color-gold)] text-sm text-[#6B4A11] flex items-start gap-2"
+            >
+              <Clock className="w-4 h-4 shrink-0 mt-0.5 text-[var(--color-gold)]" />
+              <span>{sessionExpiredNotice}</span>
+            </div>
+          )}
+
           {authError && (
-            <div role="alert" className="p-3.5 rounded-lg bg-[#FCE3E1] border border-[#E66B68] text-sm text-[#282421]">
+            <div
+              role="alert"
+              className="p-3.5 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-sm text-[#8F2826]"
+            >
               {authError}
             </div>
           )}
@@ -158,7 +205,7 @@ export const AdminPage: React.FC = () => {
           {needsSetup ? (
             <form onSubmit={handleSetup} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold mb-1.5">Full Name</label>
+                <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5">Full Name</label>
                 <input
                   required
                   value={setupName}
@@ -168,7 +215,7 @@ export const AdminPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1.5">Admin Email</label>
+                <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5">Admin Email</label>
                 <input
                   required
                   type="email"
@@ -179,7 +226,9 @@ export const AdminPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1.5">Password (10+ characters)</label>
+                <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5">
+                  Password (10+ characters)
+                </label>
                 <input
                   required
                   type="password"
@@ -197,7 +246,7 @@ export const AdminPage: React.FC = () => {
           ) : (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold mb-1.5">Email Address</label>
+                <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5">Email Address</label>
                 <input
                   required
                   type="email"
@@ -208,7 +257,7 @@ export const AdminPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1.5">Password</label>
+                <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5">Password</label>
                 <input
                   required
                   type="password"
@@ -224,10 +273,10 @@ export const AdminPage: React.FC = () => {
             </form>
           )}
 
-          <div className="pt-2 border-t border-[#EDE2D0] text-center">
+          <div className="pt-2 border-t border-[var(--color-border)] text-center">
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#645C54] hover:text-[#282421]"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-ink)]"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Return to website</span>
@@ -286,20 +335,30 @@ export const AdminPage: React.FC = () => {
     },
   ];
 
+  const expiryLabel = expiresAt
+    ? new Date(expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : null;
+
   const renderSidebarContent = () => (
     <div className="flex flex-col h-full justify-between">
       <div className="space-y-6 overflow-y-auto pr-1">
-        <div className="pb-4 border-b border-[#DED3C4]">
+        <div className="pb-4 border-b border-[var(--color-border)]">
           <BrandMark compact />
-          <p className="text-[11px] text-[#756A60] mt-2">
+          <p className="text-[11px] text-[var(--color-text-secondary)] mt-2 truncate">
             {user.name} · {user.role.replaceAll('_', ' ')}
           </p>
+          {expiryLabel && (
+            <p className="text-[10px] text-[var(--color-text-muted)] mt-1 flex items-center gap-1 tabular-nums">
+              <Clock className="w-3 h-3" />
+              <span>Idle timeout: {expiryLabel}</span>
+            </p>
+          )}
         </div>
 
         <nav className="space-y-5" aria-label="CMS Navigation">
           {navGroups.map((group) => (
             <div key={group.title}>
-              <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#96744A]">
+              <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-gold)]">
                 {group.title}
               </p>
               <div className="space-y-0.5">
@@ -318,11 +377,15 @@ export const AdminPage: React.FC = () => {
                         }}
                         className={`w-full px-3 py-2.5 rounded-lg flex items-center gap-2.5 text-sm font-medium transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#FCE3E1] text-[#282421]'
-                            : 'text-[#4C453E] hover:bg-[#EDE2D0]/70 hover:text-[#282421]'
+                            ? 'bg-[var(--color-navy-tint)] text-[var(--color-navy)]'
+                            : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface)] hover:text-[var(--color-ink)]'
                         }`}
                       >
-                        <Icon className="w-4 h-4 shrink-0 text-[#96744A]" />
+                        <Icon
+                          className={`w-4 h-4 shrink-0 ${
+                            active ? 'text-[var(--color-navy)]' : 'text-[var(--color-gold)]'
+                          }`}
+                        />
                         <span className="truncate">{item.label}</span>
                       </button>
                     );
@@ -333,10 +396,11 @@ export const AdminPage: React.FC = () => {
         </nav>
       </div>
 
-      <div className="pt-4 mt-4 border-t border-[#DED3C4] space-y-2">
+      <div className="pt-4 mt-4 border-t border-[var(--color-border)] space-y-2">
         <Link
           to="/"
-          className="w-full px-3 py-2 rounded-lg flex items-center gap-2 text-sm text-[#4C453E] hover:bg-[#EDE2D0]/70"
+          onClick={() => setPreviewMode(true)}
+          className="w-full px-3 py-2 rounded-lg flex items-center gap-2 text-sm text-[var(--color-ink)] hover:bg-[var(--color-navy-tint)] hover:text-[var(--color-navy)] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>View Public Site</span>
@@ -344,7 +408,7 @@ export const AdminPage: React.FC = () => {
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full px-3 py-2 rounded-lg flex items-center gap-2 text-sm text-[#4C453E] hover:bg-[#FCE3E1] cursor-pointer"
+          className="w-full px-3 py-2 rounded-lg flex items-center gap-2 text-sm text-[var(--color-text-secondary)] hover:bg-[#FBF1F0] hover:text-[#8F2826] transition-colors cursor-pointer"
         >
           <LogOut className="w-4 h-4" />
           <span>Sign Out</span>
@@ -354,22 +418,19 @@ export const AdminPage: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen bg-[#FAF7F0] flex">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-[264px] shrink-0 bg-[#F3EBDE] border-r border-[#DED3C4] p-5 sticky top-0 h-screen">
+    <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-ink)] flex">
+      <aside className="hidden lg:block w-[264px] shrink-0 bg-[var(--color-surface-alt)] border-r border-[var(--color-border)] p-5 sticky top-0 h-screen">
         {renderSidebarContent()}
       </aside>
 
-      {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Mobile top header */}
-        <header className="lg:hidden sticky top-0 z-30 h-16 px-4 bg-[#FAF7F0]/95 backdrop-blur border-b border-[#DED3C4] flex items-center justify-between">
+        <header className="lg:hidden sticky top-0 z-30 h-16 px-4 bg-[var(--color-bg)]/95 backdrop-blur border-b border-[var(--color-border)] flex items-center justify-between">
           <BrandMark compact />
           <button
             type="button"
             onClick={() => setMobileNavOpen(true)}
             aria-label="Open CMS menu"
-            className="w-10 h-10 rounded-lg inline-flex items-center justify-center hover:bg-[#EDE2D0]"
+            className="w-10 h-10 rounded-lg inline-flex items-center justify-center hover:bg-[var(--color-surface-alt)]"
           >
             <Menu className="w-5 h-5" />
           </button>
@@ -385,7 +446,7 @@ export const AdminPage: React.FC = () => {
               token={token}
               canEdit={canEditContent}
               onNotify={showToast}
-              onPublicChanged={() => void refreshBootstrap()}
+              onPublicChanged={notifyPublicChanged}
             />
           )}
           {(activeTab === 'pages' ||
@@ -397,7 +458,7 @@ export const AdminPage: React.FC = () => {
               token={token}
               canEdit={canEditContent}
               onNotify={showToast}
-              onPublicChanged={() => void refreshBootstrap()}
+              onPublicChanged={notifyPublicChanged}
             />
           )}
           {(activeTab === 'enquiries' || activeTab === 'quotations') && (
@@ -415,22 +476,21 @@ export const AdminPage: React.FC = () => {
               canEditContent={canEditContent}
               isSuperAdmin={isSuperAdmin}
               onNotify={showToast}
-              onPublicChanged={() => void refreshBootstrap()}
+              onPublicChanged={notifyPublicChanged}
             />
           )}
         </main>
       </div>
 
-      {/* Mobile Sidebar Drawer */}
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div onClick={() => setMobileNavOpen(false)} className="absolute inset-0 bg-[#282421]/35" />
-          <aside className="relative w-[280px] max-w-[85vw] h-full bg-[#F3EBDE] p-5 border-r border-[#C5A36A]">
+          <div onClick={() => setMobileNavOpen(false)} className="absolute inset-0 bg-[#182230]/40" />
+          <aside className="relative w-[280px] max-w-[85vw] h-full bg-[var(--color-surface-alt)] p-5 border-r border-[var(--color-border)]">
             <button
               type="button"
               onClick={() => setMobileNavOpen(false)}
               aria-label="Close CMS menu"
-              className="absolute top-3 right-3 w-9 h-9 rounded-lg inline-flex items-center justify-center hover:bg-[#EDE2D0]"
+              className="absolute top-3 right-3 w-9 h-9 rounded-lg inline-flex items-center justify-center hover:bg-[var(--color-surface)]"
             >
               <X className="w-5 h-5" />
             </button>

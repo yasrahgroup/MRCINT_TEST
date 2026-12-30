@@ -1,34 +1,36 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowUpRight, MessageCircle, Send, X } from 'lucide-react';
+import { ArrowUpRight, Mail, MessageCircle, Phone, Send, X } from 'lucide-react';
+import { resolveQuickConnect } from '../../shared/defaults.ts';
+import { safeExternalHref } from '../lib/api.ts';
+import { useApp } from '../lib/appContext.tsx';
 
-const WHATSAPP_NUMBER = '971547795472';
-const WHATSAPP_DISPLAY = '+971 54 779 5472';
 const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
-const QUICK_TOPICS = [
-  {
-    label: 'Request a Quote',
-    text: 'Hello, I would like to request a product quotation from MRC International.',
-  },
-  {
-    label: 'Technical Support',
-    text: 'Hello, I would like technical assistance from the MRC International team.',
-  },
-  {
-    label: 'General Enquiry',
-    text: 'Hello, I have a general enquiry about your products and services.',
-  },
-];
-
 export const InstantChatWidget: React.FC = () => {
+  const { bootstrap } = useApp();
   const prefersReducedMotion = useReducedMotion();
-  const [open, setOpen] = useState(false);
-  const [message, setMessage] = useState('Hello, I would like to connect with MRC International FZE.');
+  const qc = resolveQuickConnect(bootstrap?.settings.quickConnect);
 
-  const waHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-    message.trim() || 'Hello, I would like to connect with MRC International FZE.'
-  )}`;
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState(qc.defaultMessage);
+
+  useEffect(() => {
+    setMessage(qc.defaultMessage);
+  }, [qc.defaultMessage]);
+
+  if (!qc.enabled) {
+    return null;
+  }
+
+  const hasWhatsApp = qc.whatsappNumber.trim().length > 0;
+  const hasEmail = qc.email.trim().length > 0;
+  const hasMobile = qc.mobile.trim().length > 0 || qc.mobileHref.trim().length > 0;
+
+  const waHref = hasWhatsApp
+    ? `https://wa.me/${qc.whatsappNumber}?text=${encodeURIComponent(message.trim() || qc.defaultMessage)}`
+    : '';
+  const mobileHref = qc.mobileHref.trim() || (qc.mobile ? `tel:${qc.mobile.replace(/[^\d+]/g, '')}` : '');
 
   return (
     <div className="fixed bottom-3.5 right-3.5 sm:bottom-6 sm:right-6 z-50 flex flex-col items-end gap-2.5 sm:gap-3 pointer-events-none no-print">
@@ -37,21 +39,19 @@ export const InstantChatWidget: React.FC = () => {
           <motion.div
             key="quick-connect-panel"
             role="dialog"
-            aria-label="Quick Connect"
+            aria-label={qc.title}
             initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.97 }}
             transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
-            className="pointer-events-auto w-[calc(100vw-1.75rem)] max-w-[318px] sm:max-w-[338px] rounded-[14px] bg-[#FFFFFF] border border-[#DCE3EC] shadow-[0_26px_60px_-20px_rgba(24,34,48,0.24),0_6px_18px_-8px_rgba(24,34,48,0.08)] overflow-hidden"
+            className="pointer-events-auto w-[calc(100vw-1.75rem)] max-w-[318px] sm:max-w-[338px] rounded-[14px] bg-[var(--color-surface)] border border-[var(--color-border)] shadow-[0_26px_60px_-20px_rgba(24,34,48,0.24),0_6px_18px_-8px_rgba(24,34,48,0.08)] overflow-hidden"
           >
-            {/* Brand top accent hairline */}
             <div
               aria-hidden="true"
-              className="h-[3px] w-full bg-gradient-to-r from-[#1A4378] via-[#C89028] to-[#1E8E5A]"
+              className="h-[3px] w-full bg-gradient-to-r from-[var(--color-navy)] via-[var(--color-gold)] to-[#1E8E5A]"
             />
 
-            {/* Header */}
-            <div className="bg-[#FFFFFF] px-4 py-3.5 border-b border-[#E6EBF1] flex items-center justify-between gap-3">
+            <div className="bg-[var(--color-surface)] px-4 py-3.5 border-b border-[var(--color-border)] flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="relative w-9 h-9 rounded-[9px] bg-[#1E8E5A] text-white flex items-center justify-center shrink-0 shadow-[0_6px_14px_-6px_rgba(30,142,90,0.6)]">
                   <MessageCircle className="w-[18px] h-[18px]" strokeWidth={2} />
@@ -61,89 +61,114 @@ export const InstantChatWidget: React.FC = () => {
                   />
                 </div>
                 <div className="min-w-0">
-                  <p className="font-display text-[1.02rem] font-semibold text-[#182230] leading-tight truncate">
-                    Quick Connect
+                  <p className="font-display text-[1.02rem] font-semibold text-[var(--color-ink)] leading-tight truncate">
+                    {qc.title}
                   </p>
-                  <p className="text-[11px] font-medium text-[#657283] truncate mt-0.5 tabular-nums">
-                    {WHATSAPP_DISPLAY}
+                  <p className="text-[11px] font-medium text-[#1E8E5A] truncate mt-0.5">
+                    {qc.statusText}
+                    {qc.whatsappDisplay ? (
+                      <span className="text-[var(--color-text-muted)] tabular-nums"> · {qc.whatsappDisplay}</span>
+                    ) : null}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label="Close Quick Connect"
-                className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center text-[#657283] hover:bg-[#F2F5F8] hover:text-[#182230] transition-colors cursor-pointer shrink-0"
+                aria-label={`Close ${qc.title}`}
+                className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center text-[var(--color-text-muted)] hover:bg-[var(--color-surface-alt)] hover:text-[var(--color-ink)] transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Body */}
-            <div className="p-4 bg-[#FAFBFC] space-y-3.5">
-              <p className="bg-[#FFFFFF] border border-[#E6EBF1] rounded-[10px] px-3.5 py-2.5 text-[0.83rem] leading-relaxed text-[#4B5868]">
-                Need pricing or a quick technical answer? Send a note below to speak directly with our team.
+            <div className="p-4 bg-[var(--color-bg)] space-y-3.5">
+              <p className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[10px] px-3.5 py-2.5 text-[0.83rem] leading-relaxed text-[var(--color-text-secondary)]">
+                {qc.greeting}
               </p>
 
-              {/* Quick starters */}
-              <div className="flex flex-col gap-1.5">
-                {QUICK_TOPICS.map((topic) => {
-                  const isSelected = message === topic.text;
-                  return (
-                    <button
-                      key={topic.label}
-                      type="button"
-                      onClick={() => setMessage(topic.text)}
-                      className={`text-left px-3 py-2 rounded-[8px] border text-xs font-semibold transition-all cursor-pointer flex items-center justify-between gap-2 ${
-                        isSelected
-                          ? 'bg-[#EDF2F8] border-[#1A4378]/35 text-[#1A4378]'
-                          : 'bg-[#FFFFFF] border-[#E2E8F0] text-[#4B5868] hover:border-[#1A4378]/30 hover:text-[#182230]'
-                      }`}
-                    >
-                      <span>{topic.label}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5 opacity-55 shrink-0" />
-                    </button>
-                  );
-                })}
-              </div>
+              {qc.topics.length > 0 && (
+                <div className="flex flex-col gap-1.5">
+                  {qc.topics.map((topic) => {
+                    const isSelected = message === topic.text;
+                    return (
+                      <button
+                        key={topic.id || topic.label}
+                        type="button"
+                        onClick={() => setMessage(topic.text)}
+                        className={`text-left px-3 py-2 rounded-[8px] border text-xs font-semibold transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                          isSelected
+                            ? 'bg-[var(--color-navy-tint)] border-[var(--color-navy)]/35 text-[var(--color-navy)]'
+                            : 'bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-text-secondary)] hover:border-[var(--color-navy)]/30 hover:text-[var(--color-ink)]'
+                        }`}
+                      >
+                        <span>{topic.label}</span>
+                        <ArrowUpRight className="w-3.5 h-3.5 opacity-55 shrink-0" />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
-              {/* Message input */}
               <div>
-                <label htmlFor="catch-up-msg" className="sr-only">
+                <label htmlFor="quick-connect-msg" className="sr-only">
                   Your message
                 </label>
                 <textarea
-                  id="catch-up-msg"
+                  id="quick-connect-msg"
                   rows={2}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Write your message..."
-                  className="w-full px-3 py-2 rounded-[8px] bg-[#FFFFFF] border border-[#DCE3EC] text-[0.84rem] text-[#182230] placeholder:text-[#7D8896] focus:outline-none focus:border-[#1A4378] focus:ring-2 focus:ring-[#1A4378]/12 resize-none"
+                  className="w-full px-3 py-2 rounded-[8px] bg-[var(--color-surface)] border border-[var(--color-border)] text-[0.84rem] text-[var(--color-ink)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-navy)] focus:ring-2 focus:ring-[var(--color-navy)]/12 resize-none"
                 />
               </div>
 
-              {/* Launch Link */}
-              <a
-                href={waHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => setOpen(false)}
-                className="w-full min-h-[42px] px-4 py-2 rounded-[8px] bg-[#1E8E5A] hover:bg-[#17754A] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors shadow-[0_10px_22px_-10px_rgba(30,142,90,0.48)]"
-              >
-                <Send className="w-3.5 h-3.5" strokeWidth={2} />
-                <span>Send Message</span>
-              </a>
+              {hasWhatsApp && (
+                <a
+                  href={safeExternalHref(waHref)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setOpen(false)}
+                  className="w-full min-h-[42px] px-4 py-2 rounded-[8px] bg-[#1E8E5A] hover:bg-[#17754A] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors shadow-[0_10px_22px_-10px_rgba(30,142,90,0.48)]"
+                >
+                  <Send className="w-3.5 h-3.5" strokeWidth={2} />
+                  <span>Send on WhatsApp</span>
+                </a>
+              )}
+
+              {(hasEmail || hasMobile) && (
+                <div className={`grid gap-2 ${hasEmail && hasMobile ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                  {hasMobile && (
+                    <a
+                      href={safeExternalHref(mobileHref)}
+                      className="min-h-[38px] px-3 py-1.5 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:border-[var(--color-navy)]/40 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-[var(--color-navy)] shrink-0" />
+                      <span className="truncate">{qc.mobile || 'Call Mobile'}</span>
+                    </a>
+                  )}
+                  {hasEmail && (
+                    <a
+                      href={`mailto:${qc.email}`}
+                      className="min-h-[38px] px-3 py-1.5 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:border-[var(--color-navy)]/40 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-[var(--color-gold)] shrink-0" />
+                      <span className="truncate">Email Us</span>
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Frosted Porcelain Pill Trigger */}
       <motion.button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        aria-label={open ? 'Close Quick Connect' : 'Open Quick Connect'}
+        aria-label={open ? `Close ${qc.title}` : `Open ${qc.title}`}
         whileHover={prefersReducedMotion ? undefined : { y: -2 }}
         whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
         transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
@@ -177,12 +202,12 @@ export const InstantChatWidget: React.FC = () => {
               open ? 'text-white' : 'text-[#182230]'
             }`}
           >
-            Quick Connect
+            {qc.title}
           </span>
           {!open && (
             <span className="mt-0.5 inline-flex items-center gap-1 sm:gap-1.5 text-[0.65rem] sm:text-[0.7rem] font-medium text-[#1E8E5A]">
               <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#1E8E5A]" />
-              <span>Online</span>
+              <span>{qc.statusText}</span>
             </span>
           )}
         </span>

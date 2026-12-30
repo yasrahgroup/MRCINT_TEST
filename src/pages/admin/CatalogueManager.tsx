@@ -184,8 +184,8 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-3xl text-[#282421] font-medium">Categories</h1>
-            <p className="text-sm text-[#645C54] mt-1">Manage product categories shown in navigation and catalogue filters.</p>
+            <h1 className="font-display text-3xl text-[var(--color-ink)] font-medium">Categories</h1>
+            <p className="text-sm text-[var(--color-text-secondary)] mt-1">Manage product categories shown in navigation and catalogue filters.</p>
           </div>
           {canEdit && (
             <button
@@ -207,15 +207,15 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
           )}
         </div>
 
-        {error && <div className="p-3.5 rounded-lg bg-[#FCE3E1] border border-[#E66B68] text-sm">{error}</div>}
+        {error && <div className="p-3.5 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-[#8F2826] text-sm">{error}</div>}
 
         {loading ? (
-          <div className="h-40 rounded-lg bg-[#EDE2D0] animate-pulse" />
+          <div className="h-40 rounded-lg bg-[var(--color-surface-alt)] animate-pulse" />
         ) : (
-          <div className="overflow-x-auto bg-[#FFFEFA] border border-[#DED3C4] rounded-[10px]">
+          <div className="overflow-x-auto bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[10px]">
             <table className="w-full text-left border-collapse min-w-[600px]">
               <thead>
-                <tr className="bg-[#F3EBDE] text-xs uppercase tracking-wider text-[#645C54]">
+                <tr className="bg-[var(--color-surface-alt)] text-xs uppercase tracking-wider text-[var(--color-text-secondary)]">
                   <th className="py-3 px-4 font-semibold">Order</th>
                   <th className="py-3 px-4 font-semibold">Category</th>
                   <th className="py-3 px-4 font-semibold">Slug</th>
@@ -226,10 +226,10 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
               </thead>
               <tbody>
                 {categories.map((cat) => (
-                  <tr key={cat.id} className="border-t border-[#EDE2D0] text-sm">
+                  <tr key={cat.id} className="border-t border-[var(--color-border)] text-sm">
                     <td className="py-3 px-4 tabular-nums">{cat.displayOrder}</td>
-                    <td className="py-3 px-4 font-semibold text-[#282421]">{cat.name}</td>
-                    <td className="py-3 px-4 text-[#645C54]">{cat.slug}</td>
+                    <td className="py-3 px-4 font-semibold text-[var(--color-ink)]">{cat.name}</td>
+                    <td className="py-3 px-4 text-[var(--color-text-secondary)]">{cat.slug}</td>
                     <td className="py-3 px-4 tabular-nums">{cat.productCount ?? 0}</td>
                     <td className="py-3 px-4">{cat.status}</td>
                     {canEdit && (
@@ -237,14 +237,14 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
                         <button
                           type="button"
                           onClick={() => setEditingCategory({ ...cat })}
-                          className="text-sm font-semibold text-[#282421] hover:text-[#E66B68] cursor-pointer"
+                          className="text-sm font-semibold text-[var(--color-ink)] hover:text-[var(--color-navy)] cursor-pointer"
                         >
                           Edit
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteCategory(cat)}
-                          className="text-sm text-[#756A60] hover:text-[#B42318] cursor-pointer"
+                          className="text-sm text-[var(--color-text-muted)] hover:text-[#B42318] cursor-pointer"
                         >
                           Delete
                         </button>
@@ -258,19 +258,19 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
         )}
 
         {editingCategory && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#282421]/40">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#182230]/40">
             <form
               onSubmit={handleSaveCategory}
-              className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[#FAF7F0] rounded-[12px] border border-[#C5A36A] p-6 space-y-4"
+              className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[var(--color-bg)] rounded-[12px] border border-[var(--color-gold)] p-6 space-y-4"
             >
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-2xl text-[#282421]">
+                <h2 className="font-display text-2xl text-[var(--color-ink)]">
                   {editingCategory.id ? 'Edit Category' : 'New Category'}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setEditingCategory(null)}
-                  className="w-9 h-9 rounded-lg inline-flex items-center justify-center hover:bg-[#EDE2D0]"
+                  className="w-9 h-9 rounded-lg inline-flex items-center justify-center hover:bg-[var(--color-surface-alt)]"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -349,8 +349,8 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl text-[#282421] font-medium">Products</h1>
-          <p className="text-sm text-[#645C54] mt-1 tabular-nums">
+          <h1 className="font-display text-3xl text-[var(--color-ink)] font-medium">Products</h1>
+          <p className="text-sm text-[var(--color-text-secondary)] mt-1 tabular-nums">
             {products.length} total records across {categories.length} categories.
           </p>
         </div>
@@ -393,15 +393,15 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
         </div>
       </div>
 
-      {error && <div className="p-3.5 rounded-lg bg-[#FCE3E1] border border-[#E66B68] text-sm">{error}</div>}
+      {error && <div className="p-3.5 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-[#8F2826] text-sm">{error}</div>}
 
       {loading ? (
-        <div className="h-56 rounded-lg bg-[#EDE2D0] animate-pulse" />
+        <div className="h-56 rounded-lg bg-[var(--color-surface-alt)] animate-pulse" />
       ) : (
-        <div className="overflow-x-auto bg-[#FFFEFA] border border-[#DED3C4] rounded-[10px]">
+        <div className="overflow-x-auto bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[10px]">
           <table className="w-full text-left border-collapse min-w-[760px]">
             <thead>
-              <tr className="bg-[#F3EBDE] text-xs uppercase tracking-wider text-[#645C54]">
+              <tr className="bg-[var(--color-surface-alt)] text-xs uppercase tracking-wider text-[var(--color-text-secondary)]">
                 <th className="py-3 px-4 font-semibold">Product</th>
                 <th className="py-3 px-4 font-semibold">Category</th>
                 <th className="py-3 px-4 font-semibold">Specs / Models</th>
@@ -411,22 +411,22 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
             </thead>
             <tbody>
               {filteredProducts.map((p) => (
-                <tr key={p.id} className="border-t border-[#EDE2D0] text-sm hover:bg-[#FAF7F0]">
+                <tr key={p.id} className="border-t border-[var(--color-border)] text-sm hover:bg-[var(--color-bg)]">
                   <td className="py-3 px-4">
-                    <p className="font-semibold text-[#282421]">{p.name}</p>
-                    <p className="text-xs text-[#756A60]">{p.slug}</p>
+                    <p className="font-semibold text-[var(--color-ink)]">{p.name}</p>
+                    <p className="text-xs text-[var(--color-text-muted)]">{p.slug}</p>
                   </td>
-                  <td className="py-3 px-4 text-[#645C54]">{p.categoryName}</td>
-                  <td className="py-3 px-4 text-[#645C54] tabular-nums">
+                  <td className="py-3 px-4 text-[var(--color-text-secondary)]">{p.categoryName}</td>
+                  <td className="py-3 px-4 text-[var(--color-text-secondary)] tabular-nums">
                     {p.specifications.length} specs · {p.variants.length} models · {p.documents.length} docs
                   </td>
-                  <td className="py-3 px-4 font-medium text-[#282421]">{p.status}</td>
+                  <td className="py-3 px-4 font-medium text-[var(--color-ink)]">{p.status}</td>
                   {canEdit && (
                     <td className="py-3 px-4 text-right space-x-3 whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => setEditingProduct(structuredClone(p))}
-                        className="font-semibold text-[#282421] hover:text-[#E66B68] cursor-pointer"
+                        className="font-semibold text-[var(--color-ink)] hover:text-[var(--color-navy)] cursor-pointer"
                       >
                         Edit
                       </button>
@@ -434,7 +434,7 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
                         type="button"
                         onClick={() => handleDuplicate(p)}
                         title="Duplicate as draft"
-                        className="inline-flex items-center gap-1 text-[#645C54] hover:text-[#282421] cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[var(--color-text-secondary)] hover:text-[var(--color-ink)] cursor-pointer"
                       >
                         <Copy className="w-3.5 h-3.5" />
                         <span>Duplicate</span>
@@ -450,19 +450,19 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
 
       {/* Product Editor Modal */}
       {editingProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#282421]/45">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#182230]/45">
           <form
             onSubmit={handleSaveProduct}
-            className="w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-[#FAF7F0] rounded-[12px] border border-[#C5A36A] p-6 sm:p-7 space-y-5"
+            className="w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-[var(--color-bg)] rounded-[12px] border border-[var(--color-gold)] p-6 sm:p-7 space-y-5"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[#DED3C4]">
-              <h2 className="font-display text-2xl text-[#282421]">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
+              <h2 className="font-display text-2xl text-[var(--color-ink)]">
                 {editingProduct.id ? `Edit ${editingProduct.name}` : 'Create Product'}
               </h2>
               <button
                 type="button"
                 onClick={() => setEditingProduct(null)}
-                className="w-9 h-9 rounded-lg inline-flex items-center justify-center hover:bg-[#EDE2D0]"
+                className="w-9 h-9 rounded-lg inline-flex items-center justify-center hover:bg-[var(--color-surface-alt)]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -579,9 +579,9 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
             </div>
 
             {/* Key-value Technical Specifications */}
-            <div className="pt-3 border-t border-[#DED3C4] space-y-3">
+            <div className="pt-3 border-t border-[var(--color-border)] space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-[#282421]">Technical Specifications</h3>
+                <h3 className="text-sm font-semibold text-[var(--color-ink)]">Technical Specifications</h3>
                 <button
                   type="button"
                   onClick={() => {
@@ -597,7 +597,7 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
                     ];
                     setEditingProduct({ ...editingProduct, specifications: specs });
                   }}
-                  className="text-xs font-semibold text-[#282421] underline decoration-[#F28B88] underline-offset-4 cursor-pointer"
+                  className="text-xs font-semibold text-[var(--color-ink)] underline decoration-[var(--color-gold)] underline-offset-4 cursor-pointer"
                 >
                   + Add Specification
                 </button>
@@ -640,7 +640,7 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
                       const next = (editingProduct.specifications || []).filter((_, i) => i !== idx);
                       setEditingProduct({ ...editingProduct, specifications: next });
                     }}
-                    className="col-span-1 flex justify-center text-[#756A60] hover:text-[#B42318]"
+                    className="col-span-1 flex justify-center text-[var(--color-text-muted)] hover:text-[#B42318]"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -649,9 +649,9 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
             </div>
 
             {/* Variants / Models */}
-            <div className="pt-3 border-t border-[#DED3C4] space-y-3">
+            <div className="pt-3 border-t border-[var(--color-border)] space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-[#282421]">Models &amp; Variants</h3>
+                <h3 className="text-sm font-semibold text-[var(--color-ink)]">Models &amp; Variants</h3>
                 <button
                   type="button"
                   onClick={() => {
@@ -661,7 +661,7 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
                     ];
                     setEditingProduct({ ...editingProduct, variants });
                   }}
-                  className="text-xs font-semibold text-[#282421] underline decoration-[#F28B88] underline-offset-4 cursor-pointer"
+                  className="text-xs font-semibold text-[var(--color-ink)] underline decoration-[var(--color-gold)] underline-offset-4 cursor-pointer"
                 >
                   + Add Model
                 </button>
@@ -704,7 +704,7 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
                       const next = (editingProduct.variants || []).filter((_, i) => i !== idx);
                       setEditingProduct({ ...editingProduct, variants: next });
                     }}
-                    className="col-span-1 flex justify-center text-[#756A60] hover:text-[#B42318]"
+                    className="col-span-1 flex justify-center text-[var(--color-text-muted)] hover:text-[#B42318]"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -713,9 +713,9 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
             </div>
 
             {/* Technical Documents */}
-            <div className="pt-3 border-t border-[#DED3C4] space-y-3">
+            <div className="pt-3 border-t border-[var(--color-border)] space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-[#282421]">Technical Documents (PDF URLs)</h3>
+                <h3 className="text-sm font-semibold text-[var(--color-ink)]">Technical Documents (PDF URLs)</h3>
                 <button
                   type="button"
                   onClick={() => {
@@ -725,7 +725,7 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
                     ];
                     setEditingProduct({ ...editingProduct, documents: docs });
                   }}
-                  className="text-xs font-semibold text-[#282421] underline decoration-[#F28B88] underline-offset-4 cursor-pointer"
+                  className="text-xs font-semibold text-[var(--color-ink)] underline decoration-[var(--color-gold)] underline-offset-4 cursor-pointer"
                 >
                   + Add Document
                 </button>
@@ -758,7 +758,7 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
                       const next = (editingProduct.documents || []).filter((_, i) => i !== idx);
                       setEditingProduct({ ...editingProduct, documents: next });
                     }}
-                    className="col-span-1 flex justify-center text-[#756A60] hover:text-[#B42318]"
+                    className="col-span-1 flex justify-center text-[var(--color-text-muted)] hover:text-[#B42318]"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -766,7 +766,7 @@ export const CatalogueManager: React.FC<CatalogueProps> = ({
               ))}
             </div>
 
-            <div className="flex justify-end gap-3 pt-4 border-t border-[#DED3C4]">
+            <div className="flex justify-end gap-3 pt-4 border-t border-[var(--color-border)]">
               <button type="button" onClick={() => setEditingProduct(null)} className="btn-secondary !min-h-[42px]">
                 Cancel
               </button>

@@ -44,6 +44,7 @@ export const RequestQuotePage: React.FC = () => {
       const res = await apiRequest<{
         referenceNumber: string;
         emailStatus: string;
+        ackEmailStatus?: string;
       }>('/api/public/rfq', {
         method: 'POST',
         body: {
@@ -66,13 +67,18 @@ export const RequestQuotePage: React.FC = () => {
           })),
         },
       });
+      idempotencyKeyRef.current = `rfq-${crypto.randomUUID()}`;
       setAttachments([]);
       clearQuote();
-      navigate(
-        `/confirmation?type=rfq&ref=${encodeURIComponent(res.referenceNumber)}&emailStatus=${encodeURIComponent(
-          res.emailStatus
-        )}`
-      );
+      const params = new URLSearchParams({
+        type: 'rfq',
+        ref: res.referenceNumber,
+        emailStatus: res.emailStatus,
+      });
+      if (res.ackEmailStatus) {
+        params.set('ackEmailStatus', res.ackEmailStatus);
+      }
+      navigate(`/confirmation?${params.toString()}`);
     } catch (err) {
       setError(
         err instanceof Error

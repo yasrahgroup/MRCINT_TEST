@@ -15,15 +15,125 @@ function escapeHtml(value: unknown): string {
     .replaceAll("'", '&#39;');
 }
 
+function stripCrLf(value: string): string {
+  return value.replace(/[\r\n]+/g, ' ').trim();
+}
+
 function renderTemplate(template: string, vars: Record<string, string>): string {
-  return template.replace(/\{\{(\w+)\}\}/g, (_, key: string) => vars[key] ?? '');
+  return stripCrLf(template.replace(/\{\{(\w+)\}\}/g, (_, key: string) => vars[key] ?? ''));
+}
+
+export function buildEmailDedupeKey(
+  relatedType: 'ENQUIRY' | 'QUOTATION' | 'TEST',
+  relatedId: string,
+  recipientRole: 'INTERNAL' | 'CUSTOMER' | 'TEST'
+): string | undefined {
+  if (relatedType === 'TEST') return undefined;
+  return `${relatedType}:${relatedId}:${recipientRole}`;
+}
+
+export function isGmailSmtpHost(host: string): boolean {
+  const normalized = host.trim().toLowerCase();
+  return normalized === 'smtp.gmail.com' || normalized.endsWith('.gmail.com');
+}
+
+export interface ResolvedSmtpConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  requireTLS: boolean;
+  user: string;
+  pass: string;
+  isGmail: boolean;
+}
+
+export function resolveSmtpConfig(env: NodeJS.ProcessEnv = process.env): ResolvedSmtpConfig | null {
+  const host = (env.SMTP_HOST || '').trim();
+  if (!host) return null;
+
+  const port = Number((env.SMTP_PORT || '587').trim()) || 587;
+  const rawSecure = (env.SMTP_SECURE || '').trim().toLowerCase();
+  const secure = rawSecure === 'true' ? true : rawSecure === 'false' ? false : port === 465;
+  const isGmail = isGmailSmtpHost(host);
+  const requireTLS = !secure && isGmail;
+  const user = (env.SMTP_USER || '').trim();
+  const rawPass = (env.SMTP_PASS || '').trim();
+  // Google displays 16-character App Passwords in four groups separated by spaces
+  const pass = isGmail ? rawPass.replace(/\s+/g, '') : rawPass;
+
+  return { host, port, secure, requireTLS, user, pass, isGmail };
+}
+
+function redactSecret(text: string, secret?: string): string {
+  if (!secret || secret.length < 4) return text;
+  return text.split(secret).join('[redacted]');
+}
+
+function isTransientEmailError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const rec = err as { code?: unknown; responseCode?: unknown; message?: unknown };
+  const code = String(rec.code || '').toUpperCase();
+  const responseCode = Number(rec.responseCode || 0);
+  const msg = String(rec.message || '').toLowerCase();
+
+  // Never retry authentication, permanent recipient, or configuration failures
+  if (
+    code === 'EAUTH' ||
+    responseCode === 535 ||
+    responseCode === 534 ||
+    responseCode === 530 ||
+    responseCode === 550 ||
+    responseCode === 553 ||
+    responseCode === 554 ||
+    msg.includes('invalid login') ||
+    msg.includes('badcredentials') ||
+    msg.includes('username and password not accepted')
+  ) {
+    return false;
+  }
+
+  if (
+    code === 'ETIMEDOUT' ||
+    code === 'ESOCKET' ||
+    code === 'ECONNECTION' ||
+    code === 'ECONNRESET' ||
+    code === 'EAI_AGAIN' ||
+    code === 'ENOTFOUND' ||
+    (responseCode >= 400 && responseCode < 500) ||
+    msg.includes('timeout') ||
+    msg.includes('temporar') ||
+    msg.includes('try again')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function formatSmtpError(err: unknown, config: ResolvedSmtpConfig): string {
+  const raw = err instanceof Error ? err.message : 'Unknown SMTP error';
+  const redacted = redactSecret(raw, config.pass);
+  const rec = err as { code?: unknown; responseCode?: unknown };
+  const code = String(rec?.code || '').toUpperCase();
+  const responseCode = Number(rec?.responseCode || 0);
+
+  if (code === 'EAUTH' || responseCode === 535 || responseCode === 534) {
+    return config.isGmail
+      ? 'Gmail SMTP authentication failed (535). Verify SMTP_USER and use a valid 16-character Google App Password in SMTP_PASS (2-Step Verification must be enabled).'
+      : 'SMTP authentication failed. Verify SMTP_USER and SMTP_PASS in server environment variables.';
+  }
+  if (code === 'ETIMEDOUT' || code === 'ECONNECTION' || code === 'ESOCKET') {
+    return `Unable to reach SMTP server ${config.host}:${config.port}. Verify network connectivity, port, and TLS/SSL settings.`;
+  }
+  return `SMTP error${responseCode ? ` (${responseCode})` : ''}: ${redacted.slice(0, 260)}`;
 }
 
 export function buildBrandedEmailHtml(params: {
+  eyebrow?: string;
   heading: string;
   referenceNumber: string;
   submittedAt: string;
   intro: string;
+  nextSteps?: string;
   rows: Array<{ label: string; value: string }>;
   items?: Array<{ productName: string; modelLabel?: string; sku?: string; quantity: number }>;
   messageLabel?: string;
@@ -34,8 +144,8 @@ export function buildBrandedEmailHtml(params: {
     .map(
       (r) => `
       <tr>
-        <td style="padding:10px 14px;border-bottom:1px solid #DED3C4;color:#645C54;font-size:13px;font-weight:600;width:34%;">${escapeHtml(r.label)}</td>
-        <td style="padding:10px 14px;border-bottom:1px solid #DED3C4;color:#282421;font-size:14px;">${escapeHtml(r.value)}</td>
+        <td style="padding:10px 14px;border-bottom:1px solid #DED3C4;color:#645C54;font-size:13px;font-weight:600;width:34%;vertical-align:top;">${escapeHtml(r.label)}</td>
+        <td style="padding:10px 14px;border-bottom:1px solid #DED3C4;color:#282421;font-size:14px;vertical-align:top;">${escapeHtml(r.value)}</td>
       </tr>`
     )
     .join('');
@@ -77,6 +187,13 @@ export function buildBrandedEmailHtml(params: {
       </div>`
     : '';
 
+  const nextStepsSection = params.nextSteps
+    ? `
+      <div style="margin-top:24px;padding:14px 18px;background:#F3EBDE;border-left:3px solid #C5A36A;border-radius:4px;font-size:13px;line-height:1.6;color:#282421;">
+        ${escapeHtml(params.nextSteps)}
+      </div>`
+    : '';
+
   return `<!doctype html>
 <html lang="en">
 <body style="margin:0;padding:24px;background:#FAF7F0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#282421;">
@@ -89,6 +206,7 @@ export function buildBrandedEmailHtml(params: {
     </tr>
     <tr>
       <td style="padding:28px;">
+        ${params.eyebrow ? `<div style="font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#96744A;margin-bottom:8px;">${escapeHtml(params.eyebrow)}</div>` : ''}
         <h2 style="margin:0 0 8px;font-family:Georgia,serif;font-size:24px;color:#282421;">${escapeHtml(params.heading)}</h2>
         <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#645C54;">${escapeHtml(params.intro)}</p>
         <div style="display:inline-block;padding:8px 14px;background:#FCE3E1;border:1px solid #F28B88;border-radius:6px;font-size:13px;font-weight:600;color:#282421;margin-bottom:20px;">
@@ -103,16 +221,75 @@ export function buildBrandedEmailHtml(params: {
         </table>
         ${itemsTable}
         ${messageSection}
+        ${nextStepsSection}
       </td>
     </tr>
     <tr>
-      <td style="padding:18px 28px;background:#F3EBDE;border-top:1px solid #DED3C4;font-size:12px;color:#645C54;">
-        This notification was generated by the MRC International web platform. Quotation submissions do not create a payment obligation.
+      <td style="padding:18px 28px;background:#F3EBDE;border-top:1px solid #DED3C4;font-size:12px;color:#645C54;line-height:1.5;">
+        This message was generated by the MRC International web platform. Quotation submissions do not create a payment obligation.
       </td>
     </tr>
   </table>
 </body>
 </html>`;
+}
+
+function resolveSenderEmail(settings: EmailSettings, smtpConfig?: ResolvedSmtpConfig | null): string {
+  const envFrom = (process.env.EMAIL_FROM || '').trim();
+  const configured = (settings.fromEmail || '').trim();
+  if (smtpConfig?.isGmail && smtpConfig.user) {
+    // Gmail requires From to match the authenticated account or a configured Gmail alias
+    if (envFrom && !envFrom.includes('your-gmail-address@gmail.com')) {
+      return envFrom;
+    }
+    return smtpConfig.user;
+  }
+  if (envFrom && (!configured || configured === 'no-reply@mrcint.com')) {
+    return envFrom;
+  }
+  return configured || envFrom || smtpConfig?.user || 'no-reply@mrcint.com';
+}
+
+function formatFromHeader(settings: EmailSettings, smtpConfig?: ResolvedSmtpConfig | null): string {
+  const sender = stripCrLf(resolveSenderEmail(settings, smtpConfig));
+  if (sender.includes('<') && sender.includes('>')) {
+    return sender;
+  }
+  const safeName = stripCrLf(settings.fromName || '');
+  return safeName ? `${safeName} <${sender}>` : sender;
+}
+
+export interface SmtpSenderLike {
+  sendMail(options: {
+    from: string;
+    to: string;
+    cc?: string;
+    replyTo?: string;
+    subject: string;
+    html: string;
+  }): Promise<{ messageId?: string }>;
+  close?: () => void;
+}
+
+export interface DispatchEmailResult {
+  status: 'SENT' | 'QUEUED' | 'FAILED';
+  providerUsed: string;
+  providerMessageId?: string;
+  errorMessage?: string;
+  attemptsUsed: number;
+}
+
+const DEFAULT_MAX_ATTEMPTS = 3;
+const BASE_RETRY_DELAY_MS = 500;
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function computeBackoffMs(attempt: number, baseMs: number): number {
+  const exp = baseMs * Math.pow(2, Math.max(0, attempt - 1));
+  const jitter = Math.floor(Math.random() * Math.min(250, exp * 0.25));
+  return exp + jitter;
 }
 
 export async function dispatchEmail(params: {
@@ -122,104 +299,250 @@ export async function dispatchEmail(params: {
   replyTo?: string;
   subject: string;
   htmlBody: string;
-}): Promise<{ status: 'SENT' | 'QUEUED' | 'FAILED'; providerUsed: string; errorMessage?: string }> {
-  const provider = resolveActiveProvider(params.settings.provider);
+  maxAttempts?: number;
+  baseRetryDelayMs?: number;
+  _smtpTransportFactory?: (config: ResolvedSmtpConfig) => SmtpSenderLike;
+  _sleep?: (ms: number) => Promise<void>;
+}): Promise<DispatchEmailResult> {
+  const resolution = resolveActiveProvider(params.settings.provider);
 
-  if (provider === 'none') {
+  if (resolution.provider === 'none') {
     return {
       status: 'QUEUED',
-      providerUsed: 'unconfigured',
-      errorMessage:
-        'Email provider credentials are not configured in server environment variables. Notification stored in outbox for delivery once SMTP or Resend is configured.',
+      providerUsed: resolution.providerUsed,
+      errorMessage: resolution.reason,
+      attemptsUsed: 1,
     };
   }
 
-  const fromHeader = params.settings.fromName
-    ? `${params.settings.fromName} <${params.settings.fromEmail}>`
-    : params.settings.fromEmail;
+  const maxAttempts = Math.min(Math.max(params.maxAttempts ?? DEFAULT_MAX_ATTEMPTS, 1), 3);
+  const baseDelayMs = params.baseRetryDelayMs ?? BASE_RETRY_DELAY_MS;
+  const sleep = params._sleep ?? defaultSleep;
+  const safeSubject = stripCrLf(params.subject);
 
-  try {
-    if (provider === 'resend') {
-      const apiKey = process.env.RESEND_API_KEY;
-      if (!apiKey) {
-        return {
-          status: 'QUEUED',
-          providerUsed: 'resend',
-          errorMessage: 'RESEND_API_KEY is missing in environment.',
-        };
-      }
-      const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: fromHeader,
-          to: params.to,
-          cc: params.cc && params.cc.length > 0 ? params.cc : undefined,
-          reply_to: params.replyTo,
-          subject: params.subject,
-          html: params.htmlBody,
-        }),
-      });
-      if (!res.ok) {
-        const errText = await res.text();
-        return {
-          status: 'FAILED',
-          providerUsed: 'resend',
-          errorMessage: `Resend HTTP ${res.status}: ${errText.slice(0, 240)}`,
-        };
-      }
-      return { status: 'SENT', providerUsed: 'resend' };
-    }
-
-    // SMTP via nodemailer
-    const host = process.env.SMTP_HOST;
-    const port = Number(process.env.SMTP_PORT || 587);
-    const secure = String(process.env.SMTP_SECURE || 'false').toLowerCase() === 'true';
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-    if (!host) {
+  if (resolution.provider === 'resend') {
+    const apiKey = (process.env.RESEND_API_KEY || '').trim();
+    if (!apiKey) {
       return {
         status: 'QUEUED',
-        providerUsed: 'smtp',
-        errorMessage: 'SMTP_HOST is missing in environment.',
+        providerUsed: 'resend',
+        errorMessage: 'RESEND_API_KEY is missing in server environment variables.',
+        attemptsUsed: 1,
       };
     }
+    const fromHeader = formatFromHeader(params.settings);
+    let lastError = 'Unknown email dispatch error';
 
-    const transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure,
-      auth: user ? { user, pass } : undefined,
-    });
-
-    await transporter.sendMail({
-      from: fromHeader,
-      to: params.to.join(', '),
-      cc: params.cc && params.cc.length > 0 ? params.cc.join(', ') : undefined,
-      replyTo: params.replyTo,
-      subject: params.subject,
-      html: params.htmlBody,
-    });
-
-    return { status: 'SENT', providerUsed: 'smtp' };
-  } catch (err) {
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        const res = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: fromHeader,
+            to: params.to,
+            cc: params.cc && params.cc.length > 0 ? params.cc : undefined,
+            reply_to: params.replyTo,
+            subject: safeSubject,
+            html: params.htmlBody,
+          }),
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          let detail = errText.slice(0, 240);
+          try {
+            const parsed = JSON.parse(errText) as { message?: string };
+            if (parsed?.message) detail = parsed.message;
+          } catch {
+            // keep raw truncated detail
+          }
+          const hint =
+            res.status === 401
+              ? ' Verify RESEND_API_KEY in server environment variables.'
+              : res.status === 403
+              ? ' Verify your sender domain/address in Resend or set EMAIL_FROM to a verified address.'
+              : '';
+          lastError = `Resend HTTP ${res.status}: ${redactSecret(detail, apiKey)}${hint}`;
+          const retryable = res.status === 429 || res.status >= 500;
+          if (!retryable || attempt === maxAttempts) {
+            return {
+              status: 'FAILED',
+              providerUsed: 'resend',
+              errorMessage: lastError,
+              attemptsUsed: attempt,
+            };
+          }
+          await sleep(computeBackoffMs(attempt, baseDelayMs));
+          continue;
+        }
+        let messageId: string | undefined;
+        try {
+          const data = (await res.json()) as { id?: string };
+          if (data?.id) messageId = String(data.id);
+        } catch {
+          // ignore body parse failure on 2xx
+        }
+        return {
+          status: 'SENT',
+          providerUsed: 'resend',
+          providerMessageId: messageId,
+          attemptsUsed: attempt,
+        };
+      } catch (err) {
+        lastError = redactSecret(
+          err instanceof Error ? err.message : 'Unknown email dispatch error',
+          apiKey
+        );
+        if (attempt === maxAttempts) {
+          return {
+            status: 'FAILED',
+            providerUsed: 'resend',
+            errorMessage: lastError,
+            attemptsUsed: attempt,
+          };
+        }
+        await sleep(computeBackoffMs(attempt, baseDelayMs));
+      }
+    }
     return {
       status: 'FAILED',
-      providerUsed: provider,
-      errorMessage: err instanceof Error ? err.message : 'Unknown email dispatch error',
+      providerUsed: 'resend',
+      errorMessage: lastError,
+      attemptsUsed: maxAttempts,
     };
   }
+
+  // SMTP (including Gmail SMTP via smtp.gmail.com)
+  const smtpConfig = resolveSmtpConfig();
+  if (!smtpConfig) {
+    return {
+      status: 'QUEUED',
+      providerUsed: 'smtp',
+      errorMessage: 'SMTP_HOST is missing in server environment variables.',
+      attemptsUsed: 1,
+    };
+  }
+  if (smtpConfig.isGmail && (!smtpConfig.user || !smtpConfig.pass)) {
+    return {
+      status: 'QUEUED',
+      providerUsed: 'gmail-smtp',
+      errorMessage:
+        'Gmail SMTP requires both SMTP_USER and SMTP_PASS (16-character Google App Password) in server environment variables.',
+      attemptsUsed: 1,
+    };
+  }
+
+  const fromHeader = formatFromHeader(params.settings, smtpConfig);
+  const providerLabel = smtpConfig.isGmail ? 'gmail-smtp' : 'smtp';
+  const createTransport =
+    params._smtpTransportFactory ??
+    ((cfg: ResolvedSmtpConfig) =>
+      nodemailer.createTransport({
+        host: cfg.host,
+        port: cfg.port,
+        secure: cfg.secure,
+        requireTLS: cfg.requireTLS,
+        auth: cfg.user ? { user: cfg.user, pass: cfg.pass } : undefined,
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 15_000,
+      }) as SmtpSenderLike);
+
+  let lastError = 'Unknown SMTP dispatch error';
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const transporter = createTransport(smtpConfig);
+    try {
+      const info = await transporter.sendMail({
+        from: fromHeader,
+        to: params.to.join(', '),
+        cc: params.cc && params.cc.length > 0 ? params.cc.join(', ') : undefined,
+        replyTo: params.replyTo,
+        subject: safeSubject,
+        html: params.htmlBody,
+      });
+      return {
+        status: 'SENT',
+        providerUsed: providerLabel,
+        providerMessageId: info?.messageId ? String(info.messageId) : undefined,
+        attemptsUsed: attempt,
+      };
+    } catch (err) {
+      lastError = formatSmtpError(err, smtpConfig);
+      if (!isTransientEmailError(err) || attempt === maxAttempts) {
+        return {
+          status: 'FAILED',
+          providerUsed: providerLabel,
+          errorMessage: lastError,
+          attemptsUsed: attempt,
+        };
+      }
+      await sleep(computeBackoffMs(attempt, baseDelayMs));
+    } finally {
+      try {
+        transporter.close?.();
+      } catch {
+        // ignore close failure
+      }
+    }
+  }
+
+  return {
+    status: 'FAILED',
+    providerUsed: providerLabel,
+    errorMessage: lastError,
+    attemptsUsed: maxAttempts,
+  };
 }
 
-function resolveActiveProvider(configured: EmailSettings['provider']): 'none' | 'smtp' | 'resend' {
-  if (configured === 'resend' && process.env.RESEND_API_KEY) return 'resend';
-  if (configured === 'smtp' && process.env.SMTP_HOST) return 'smtp';
-  if (process.env.RESEND_API_KEY) return 'resend';
-  if (process.env.SMTP_HOST) return 'smtp';
-  return 'none';
+export function resolveActiveProvider(configured: EmailSettings['provider']): {
+  provider: 'none' | 'smtp' | 'resend';
+  providerUsed: string;
+  reason?: string;
+} {
+  const hasResend = Boolean((process.env.RESEND_API_KEY || '').trim());
+  const smtpConfig = resolveSmtpConfig();
+  const hasSmtp = Boolean(smtpConfig);
+  const envProvider = (process.env.EMAIL_PROVIDER || '').trim().toLowerCase();
+
+  if (configured === 'resend') {
+    if (hasResend) return { provider: 'resend', providerUsed: 'resend' };
+    return {
+      provider: 'none',
+      providerUsed: 'resend',
+      reason: 'Resend is selected in CMS settings, but RESEND_API_KEY is missing in server environment variables.',
+    };
+  }
+
+  if (configured === 'smtp') {
+    if (hasSmtp) return { provider: 'smtp', providerUsed: smtpConfig!.isGmail ? 'gmail-smtp' : 'smtp' };
+    return {
+      provider: 'none',
+      providerUsed: 'smtp',
+      reason: 'SMTP is selected in CMS settings, but SMTP_HOST is missing in server environment variables.',
+    };
+  }
+
+  // When CMS provider is 'none', respect explicit EMAIL_PROVIDER env var first, then auto-detect
+  if (envProvider === 'smtp' && hasSmtp) {
+    return { provider: 'smtp', providerUsed: smtpConfig!.isGmail ? 'gmail-smtp' : 'smtp' };
+  }
+  if (envProvider === 'resend' && hasResend) {
+    return { provider: 'resend', providerUsed: 'resend' };
+  }
+  if (hasSmtp && (smtpConfig!.isGmail || !hasResend)) {
+    return { provider: 'smtp', providerUsed: smtpConfig!.isGmail ? 'gmail-smtp' : 'smtp' };
+  }
+  if (hasResend) return { provider: 'resend', providerUsed: 'resend' };
+  if (hasSmtp) return { provider: 'smtp', providerUsed: 'smtp' };
+  return {
+    provider: 'none',
+    providerUsed: 'unconfigured',
+    reason:
+      'Email provider credentials are not configured in server environment variables. Notification stored in outbox for delivery once SMTP or Resend is configured.',
+  };
 }
 
 export function buildQuotationEmailLog(
@@ -234,6 +557,7 @@ export function buildQuotationEmailLog(
   });
 
   const htmlBody = buildBrandedEmailHtml({
+    eyebrow: 'Internal RFQ Alert',
     heading: 'New Quotation Request',
     referenceNumber: quotation.referenceNumber,
     submittedAt: new Date(quotation.createdAt).toUTCString(),
@@ -259,15 +583,78 @@ export function buildQuotationEmailLog(
     })),
     messageLabel: 'Additional Requirements',
     messageBody: quotation.additionalRequirements,
+    nextSteps: `Reply directly to this email to respond to ${quotation.fullName} (${quotation.email}).`,
   });
 
   return {
     relatedType: 'QUOTATION',
     relatedId: quotation.id,
     referenceNumber: quotation.referenceNumber,
-    to: rule.to.length > 0 ? rule.to : ['info@mrcint.com'],
+    recipientRole: 'INTERNAL',
+    dedupeKey: buildEmailDedupeKey('QUOTATION', quotation.id, 'INTERNAL'),
+    to: rule.to.length > 0 ? rule.to : [process.env.EMAIL_DEFAULT_TO || 'info@mrcint.com'],
     cc: rule.cc || [],
     replyTo: quotation.email,
+    subject,
+    htmlBody,
+  };
+}
+
+export function buildQuotationAcknowledgementEmailLog(
+  quotation: QuotationRequest,
+  settings: EmailSettings
+): Omit<EmailDeliveryLog, 'id' | 'status' | 'providerUsed' | 'attempts' | 'createdAt' | 'lastAttemptAt'> | null {
+  const rule = settings.routing.QUOTATION;
+  if (!rule.sendAcknowledgement) return null;
+
+  const companyOrName = quotation.companyName?.trim() || quotation.fullName;
+  const subject = renderTemplate(
+    rule.acknowledgementSubject || 'Quotation Request Received | {{referenceNumber}}',
+    {
+      referenceNumber: quotation.referenceNumber,
+      companyOrName,
+    }
+  );
+  const replyTo = rule.to[0] || process.env.EMAIL_DEFAULT_TO || 'info@mrcint.com';
+
+  const htmlBody = buildBrandedEmailHtml({
+    eyebrow: 'Thank You',
+    heading: 'We Received Your Quotation Request',
+    referenceNumber: quotation.referenceNumber,
+    submittedAt: new Date(quotation.createdAt).toUTCString(),
+    intro: `Dear ${quotation.fullName}, thank you for contacting MRC International. Your Request for Quotation has been successfully recorded and our team will contact you shortly.`,
+    rows: [
+      { label: 'Submitted By', value: quotation.fullName },
+      { label: 'Company', value: quotation.companyName || '' },
+      { label: 'Phone Number', value: quotation.phone || '' },
+      { label: 'Country', value: quotation.country || '' },
+      {
+        label: 'Attachments',
+        value: quotation.attachments?.length
+          ? quotation.attachments.map((a) => a.fileName).join(', ')
+          : '',
+      },
+    ],
+    items: quotation.items.map((item) => ({
+      productName: item.productName,
+      modelLabel: item.modelLabel || item.modelNumber,
+      sku: item.sku,
+      quantity: item.quantity,
+    })),
+    messageLabel: 'Your Additional Requirements',
+    messageBody: quotation.additionalRequirements,
+    nextSteps: `Please quote reference ${quotation.referenceNumber} if you need to follow up. Our commercial team in Ajman, UAE will review your requirements and contact you shortly.`,
+  });
+
+  return {
+    relatedType: 'QUOTATION',
+    relatedId: quotation.id,
+    referenceNumber: quotation.referenceNumber,
+    recipientRole: 'CUSTOMER',
+    dedupeKey: buildEmailDedupeKey('QUOTATION', quotation.id, 'CUSTOMER'),
+    to: [quotation.email],
+    cc: [],
+    replyTo,
     subject,
     htmlBody,
   };
@@ -296,6 +683,7 @@ export function buildEnquiryEmailLog(
   });
 
   const htmlBody = buildBrandedEmailHtml({
+    eyebrow: 'Internal Enquiry Alert',
     heading: `${enquiry.enquiryType === 'PRODUCT' ? 'Product' : enquiry.enquiryType === 'SERVICE' ? 'Service' : 'Customer'} Enquiry`,
     referenceNumber: enquiry.referenceNumber,
     submittedAt: new Date(enquiry.createdAt).toUTCString(),
@@ -320,15 +708,84 @@ export function buildEnquiryEmailLog(
     ],
     messageLabel: 'Message',
     messageBody: enquiry.message,
+    nextSteps: `Reply directly to this email to respond to ${enquiry.fullName} (${enquiry.email}).`,
   });
 
   return {
     relatedType: 'ENQUIRY',
     relatedId: enquiry.id,
     referenceNumber: enquiry.referenceNumber,
-    to: rule.to.length > 0 ? rule.to : ['info@mrcint.com'],
+    recipientRole: 'INTERNAL',
+    dedupeKey: buildEmailDedupeKey('ENQUIRY', enquiry.id, 'INTERNAL'),
+    to: rule.to.length > 0 ? rule.to : [process.env.EMAIL_DEFAULT_TO || 'info@mrcint.com'],
     cc: rule.cc || [],
     replyTo: enquiry.email,
+    subject,
+    htmlBody,
+  };
+}
+
+export function buildEnquiryAcknowledgementEmailLog(
+  enquiry: EnquiryRecord,
+  settings: EmailSettings
+): Omit<EmailDeliveryLog, 'id' | 'status' | 'providerUsed' | 'attempts' | 'createdAt' | 'lastAttemptAt'> | null {
+  const ruleKey =
+    enquiry.enquiryType === 'PRODUCT'
+      ? 'PRODUCT'
+      : enquiry.enquiryType === 'SERVICE'
+      ? 'SERVICE'
+      : enquiry.enquiryType === 'QUOTATION'
+      ? 'QUOTATION'
+      : 'GENERAL';
+  const rule = settings.routing[ruleKey];
+  if (!rule.sendAcknowledgement) return null;
+
+  const companyOrName = enquiry.companyName?.trim() || enquiry.fullName;
+  const subject = renderTemplate(
+    rule.acknowledgementSubject || 'We Received Your Enquiry | {{referenceNumber}}',
+    {
+      referenceNumber: enquiry.referenceNumber,
+      companyOrName,
+      productName: enquiry.productName || 'Product',
+      serviceName: enquiry.serviceName || 'Service',
+    }
+  );
+  const replyTo = rule.to[0] || process.env.EMAIL_DEFAULT_TO || 'info@mrcint.com';
+
+  const htmlBody = buildBrandedEmailHtml({
+    eyebrow: 'Thank You',
+    heading: 'We Received Your Enquiry',
+    referenceNumber: enquiry.referenceNumber,
+    submittedAt: new Date(enquiry.createdAt).toUTCString(),
+    intro: `Dear ${enquiry.fullName}, thank you for contacting MRC International. Your enquiry has been safely recorded and our team will contact you shortly.`,
+    rows: [
+      { label: 'Submitted By', value: enquiry.fullName },
+      { label: 'Enquiry Type', value: enquiry.enquiryType },
+      { label: 'Company', value: enquiry.companyName || '' },
+      { label: 'Product Category', value: enquiry.categoryName || '' },
+      { label: 'Selected Product', value: enquiry.productName || '' },
+      { label: 'Selected Service', value: enquiry.serviceName || '' },
+      {
+        label: 'Attachments',
+        value: enquiry.attachments?.length
+          ? enquiry.attachments.map((a) => a.fileName).join(', ')
+          : '',
+      },
+    ],
+    messageLabel: 'Your Message',
+    messageBody: enquiry.message,
+    nextSteps: `Please quote reference ${enquiry.referenceNumber} if you need to follow up. Our team in Ajman, United Arab Emirates will get back to you shortly.`,
+  });
+
+  return {
+    relatedType: 'ENQUIRY',
+    relatedId: enquiry.id,
+    referenceNumber: enquiry.referenceNumber,
+    recipientRole: 'CUSTOMER',
+    dedupeKey: buildEmailDedupeKey('ENQUIRY', enquiry.id, 'CUSTOMER'),
+    to: [enquiry.email],
+    cc: [],
+    replyTo,
     subject,
     htmlBody,
   };

@@ -131,10 +131,10 @@ export const SalesManager: React.FC<SalesManagerProps> = ({ mode, token, canMana
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl text-[#282421] font-medium">
+          <h1 className="font-display text-3xl text-[var(--color-ink)] font-medium">
             {mode === 'enquiries' ? 'Enquiry Management' : 'Quotation Requests'}
           </h1>
-          <p className="text-sm text-[#645C54] mt-1">
+          <p className="text-sm text-[var(--color-text-secondary)] mt-1">
             Track status history, follow-up dates, internal notes, and email delivery status.
           </p>
         </div>
@@ -170,19 +170,19 @@ export const SalesManager: React.FC<SalesManagerProps> = ({ mode, token, canMana
         </select>
       </div>
 
-      {error && <div className="p-3.5 rounded-lg bg-[#FCE3E1] border border-[#E66B68] text-sm">{error}</div>}
+      {error && <div className="p-3.5 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-[#8F2826] text-sm">{error}</div>}
 
       {loading ? (
-        <div className="h-44 rounded-lg bg-[#EDE2D0] animate-pulse" />
+        <div className="h-44 rounded-lg bg-[var(--color-surface-alt)] animate-pulse" />
       ) : (mode === 'enquiries' ? enquiries : quotations).length === 0 ? (
-        <div className="p-10 rounded-[10px] border border-[#DED3C4] bg-[#FFFEFA] text-center text-sm text-[#645C54]">
+        <div className="p-10 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] text-center text-sm text-[var(--color-text-secondary)]">
           No {mode === 'enquiries' ? 'enquiries' : 'quotation requests'} match the current filter.
         </div>
       ) : (
-        <div className="overflow-x-auto bg-[#FFFEFA] border border-[#DED3C4] rounded-[10px]">
+        <div className="overflow-x-auto bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[10px]">
           <table className="w-full text-left border-collapse min-w-[740px]">
             <thead>
-              <tr className="bg-[#F3EBDE] text-xs uppercase tracking-wider text-[#645C54]">
+              <tr className="bg-[var(--color-surface-alt)] text-xs uppercase tracking-wider text-[var(--color-text-secondary)]">
                 <th className="py-3 px-4 font-semibold">Reference</th>
                 <th className="py-3 px-4 font-semibold">Customer</th>
                 <th className="py-3 px-4 font-semibold">
@@ -199,19 +199,19 @@ export const SalesManager: React.FC<SalesManagerProps> = ({ mode, token, canMana
                     <tr
                       key={e.id}
                       onClick={() => setSelectedId(e.id)}
-                      className="border-t border-[#EDE2D0] text-sm hover:bg-[#FAF7F0] cursor-pointer"
+                      className="border-t border-[var(--color-border)] text-sm hover:bg-[var(--color-bg)] cursor-pointer"
                     >
                       <td className="py-3 px-4 font-semibold tabular-nums">{e.referenceNumber}</td>
                       <td className="py-3 px-4">
-                        <p className="font-medium text-[#282421]">{e.fullName}</p>
-                        <p className="text-xs text-[#645C54]">{e.companyName || e.email}</p>
+                        <p className="font-medium text-[var(--color-ink)]">{e.fullName}</p>
+                        <p className="text-xs text-[var(--color-text-secondary)]">{e.companyName || e.email}</p>
                       </td>
-                      <td className="py-3 px-4 text-[#645C54]">
+                      <td className="py-3 px-4 text-[var(--color-text-secondary)]">
                         {e.enquiryType} · {e.serviceName || e.productName || 'General'}
                       </td>
                       <td className="py-3 px-4 font-medium">{e.status.replaceAll('_', ' ')}</td>
                       <td className="py-3 px-4 text-xs">{e.emailStatus}</td>
-                      <td className="py-3 px-4 text-xs tabular-nums text-[#645C54]">
+                      <td className="py-3 px-4 text-xs tabular-nums text-[var(--color-text-secondary)]">
                         {new Date(e.createdAt).toLocaleDateString()}
                       </td>
                     </tr>
@@ -220,19 +220,19 @@ export const SalesManager: React.FC<SalesManagerProps> = ({ mode, token, canMana
                     <tr
                       key={q.id}
                       onClick={() => setSelectedId(q.id)}
-                      className="border-t border-[#EDE2D0] text-sm hover:bg-[#FAF7F0] cursor-pointer"
+                      className="border-t border-[var(--color-border)] text-sm hover:bg-[var(--color-bg)] cursor-pointer"
                     >
                       <td className="py-3 px-4 font-semibold tabular-nums">{q.referenceNumber}</td>
                       <td className="py-3 px-4">
-                        <p className="font-medium text-[#282421]">{q.fullName}</p>
-                        <p className="text-xs text-[#645C54]">{q.companyName || q.email}</p>
+                        <p className="font-medium text-[var(--color-ink)]">{q.fullName}</p>
+                        <p className="text-xs text-[var(--color-text-secondary)]">{q.companyName || q.email}</p>
                       </td>
-                      <td className="py-3 px-4 text-[#645C54] tabular-nums">
+                      <td className="py-3 px-4 text-[var(--color-text-secondary)] tabular-nums">
                         {q.items.length} item{q.items.length === 1 ? '' : 's'}
                       </td>
                       <td className="py-3 px-4 font-medium">{q.status.replaceAll('_', ' ')}</td>
                       <td className="py-3 px-4 text-xs">{q.emailStatus}</td>
-                      <td className="py-3 px-4 text-xs tabular-nums text-[#645C54]">
+                      <td className="py-3 px-4 text-xs tabular-nums text-[var(--color-text-secondary)]">
                         {new Date(q.createdAt).toLocaleDateString()}
                       </td>
                     </tr>
@@ -244,16 +244,16 @@ export const SalesManager: React.FC<SalesManagerProps> = ({ mode, token, canMana
 
       {/* Detail panel */}
       {(selectedEnquiry || selectedQuotation) && (
-        <div className="p-6 rounded-[10px] border border-[#C5A36A] bg-[#FFFEFA] space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#DED3C4] pb-4">
+        <div className="p-6 rounded-[10px] border border-[var(--color-gold)] bg-[var(--color-surface)] space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--color-border)] pb-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#96744A] tabular-nums">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-gold)] tabular-nums">
                 {selectedEnquiry?.referenceNumber || selectedQuotation?.referenceNumber}
               </p>
-              <h2 className="font-display text-2xl text-[#282421]">
+              <h2 className="font-display text-2xl text-[var(--color-ink)]">
                 {selectedEnquiry?.fullName || selectedQuotation?.fullName}
               </h2>
-              <p className="text-sm text-[#645C54]">
+              <p className="text-sm text-[var(--color-text-secondary)]">
                 {selectedEnquiry?.companyName || selectedQuotation?.companyName || 'Individual'} ·{' '}
                 {selectedEnquiry?.email || selectedQuotation?.email}
                 {(selectedEnquiry?.phone || selectedQuotation?.phone) &&
@@ -274,7 +274,7 @@ export const SalesManager: React.FC<SalesManagerProps> = ({ mode, token, canMana
               <button
                 type="button"
                 onClick={() => setSelectedId(null)}
-                className="text-xs font-semibold text-[#645C54] hover:text-[#282421] px-2 cursor-pointer"
+                className="text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-ink)] px-2 cursor-pointer"
               >
                 Close
               </button>
@@ -282,9 +282,9 @@ export const SalesManager: React.FC<SalesManagerProps> = ({ mode, token, canMana
           </div>
 
           {selectedQuotation && (
-            <div className="overflow-x-auto border border-[#DED3C4] rounded-lg">
+            <div className="overflow-x-auto border border-[var(--color-border)] rounded-lg">
               <table className="w-full text-left border-collapse text-sm">
-                <thead className="bg-[#F3EBDE] text-xs uppercase tracking-wider text-[#645C54]">
+                <thead className="bg-[var(--color-surface-alt)] text-xs uppercase tracking-wider text-[var(--color-text-secondary)]">
                   <tr>
                     <th className="py-2.5 px-4">Product Snapshot</th>
                     <th className="py-2.5 px-4">Category</th>
@@ -294,10 +294,10 @@ export const SalesManager: React.FC<SalesManagerProps> = ({ mode, token, canMana
                 </thead>
                 <tbody>
                   {selectedQuotation.items.map((item) => (
-                    <tr key={item.id} className="border-t border-[#EDE2D0]">
+                    <tr key={item.id} className="border-t border-[var(--color-border)]">
                       <td className="py-2.5 px-4 font-medium">{item.productName}</td>
-                      <td className="py-2.5 px-4 text-[#645C54]">{item.categoryName}</td>
-                      <td className="py-2.5 px-4 text-[#645C54]">
+                      <td className="py-2.5 px-4 text-[var(--color-text-secondary)]">{item.categoryName}</td>
+                      <td className="py-2.5 px-4 text-[var(--color-text-secondary)]">
                         {item.modelLabel || item.modelNumber || item.sku || 'Standard family'}
                       </td>
                       <td className="py-2.5 px-4 text-right font-semibold tabular-nums">{item.quantity}</td>
@@ -309,9 +309,9 @@ export const SalesManager: React.FC<SalesManagerProps> = ({ mode, token, canMana
           )}
 
           {(selectedEnquiry?.message || selectedQuotation?.additionalRequirements) && (
-            <div className="p-4 rounded-lg bg-[#FAF7F0] border border-[#EDE2D0]">
-              <p className="text-xs font-semibold text-[#96744A] mb-1">Customer Notes</p>
-              <p className="text-sm text-[#282421] whitespace-pre-line">
+            <div className="p-4 rounded-lg bg-[var(--color-bg)] border border-[var(--color-border)]">
+              <p className="text-xs font-semibold text-[var(--color-gold)] mb-1">Customer Notes</p>
+              <p className="text-sm text-[var(--color-ink)] whitespace-pre-line">
                 {selectedEnquiry?.message || selectedQuotation?.additionalRequirements}
               </p>
             </div>
@@ -319,7 +319,7 @@ export const SalesManager: React.FC<SalesManagerProps> = ({ mode, token, canMana
 
           {(selectedEnquiry?.attachments || selectedQuotation?.attachments || []).length > 0 && (
             <div className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#96744A] inline-flex items-center gap-1.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-gold)] inline-flex items-center gap-1.5">
                 <Paperclip className="w-3.5 h-3.5" />
                 <span>Attached Files</span>
               </h3>
@@ -327,11 +327,11 @@ export const SalesManager: React.FC<SalesManagerProps> = ({ mode, token, canMana
                 {(selectedEnquiry?.attachments || selectedQuotation?.attachments || []).map((att) => (
                   <li
                     key={att.id}
-                    className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg bg-[#FAF7F0] border border-[#DED3C4]"
+                    className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg bg-[var(--color-bg)] border border-[var(--color-border)]"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#282421] truncate">{att.fileName}</p>
-                      <p className="text-[11px] text-[#645C54] tabular-nums">
+                      <p className="text-xs font-semibold text-[var(--color-ink)] truncate">{att.fileName}</p>
+                      <p className="text-[11px] text-[var(--color-text-secondary)] tabular-nums">
                         {att.sizeBytes < 1024 * 1024
                           ? `${Math.max(1, Math.round(att.sizeBytes / 1024))} KB`
                           : `${(att.sizeBytes / (1024 * 1024)).toFixed(1)} MB`}
@@ -352,7 +352,7 @@ export const SalesManager: React.FC<SalesManagerProps> = ({ mode, token, canMana
           )}
 
           {canManage && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-[#DED3C4] no-print">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-[var(--color-border)] no-print">
               <div>
                 <label className="block text-xs font-semibold mb-1">Status</label>
                 <select
@@ -402,11 +402,11 @@ export const SalesManager: React.FC<SalesManagerProps> = ({ mode, token, canMana
           {/* Notes list */}
           {(selectedEnquiry?.internalNotes || selectedQuotation?.internalNotes || []).length > 0 && (
             <div className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#96744A]">Internal Notes</h3>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-gold)]">Internal Notes</h3>
               {(selectedEnquiry?.internalNotes || selectedQuotation?.internalNotes || []).map((n) => (
-                <div key={n.id} className="text-sm p-3 rounded-lg bg-[#F3EBDE]/70">
-                  <p className="text-[#282421]">{n.text}</p>
-                  <p className="text-xs text-[#645C54] mt-1">
+                <div key={n.id} className="text-sm p-3 rounded-lg bg-[var(--color-surface-alt)]/70">
+                  <p className="text-[var(--color-ink)]">{n.text}</p>
+                  <p className="text-xs text-[var(--color-text-secondary)] mt-1">
                     {n.authorName} · {new Date(n.createdAt).toLocaleString()}
                   </p>
                 </div>

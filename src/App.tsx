@@ -4,8 +4,10 @@ import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { Footer } from './components/Footer.tsx';
 import { Header } from './components/Header.tsx';
 import { InstantChatWidget } from './components/InstantChatWidget.tsx';
+import { PreviewReturnBar } from './components/PreviewReturnBar.tsx';
 import { QuoteDrawer } from './components/QuoteDrawer.tsx';
 import { AppProvider, useApp } from './lib/appContext.tsx';
+import { AuthProvider, useAuth } from './lib/authContext.tsx';
 import { AdminPage } from './pages/admin/AdminPage.tsx';
 import { ConfirmationPage } from './pages/ConfirmationPage.tsx';
 import { HomePage } from './pages/HomePage.tsx';
@@ -64,8 +66,20 @@ const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
       <Footer />
       <QuoteDrawer />
       <InstantChatWidget />
+      <PreviewReturnBar />
     </div>
   );
+};
+
+const PreviewDataSync: React.FC = () => {
+  const { token, isAuthenticated, includeDrafts } = useAuth();
+  const { refreshBootstrap } = useApp();
+
+  useEffect(() => {
+    void refreshBootstrap(token, isAuthenticated && includeDrafts);
+  }, [token, isAuthenticated, includeDrafts, refreshBootstrap]);
+
+  return null;
 };
 
 const AppShell: React.FC = () => {
@@ -76,6 +90,7 @@ const AppShell: React.FC = () => {
     <MotionConfig reducedMotion={reducedMotion}>
       <BrowserRouter>
         <ScrollManager />
+        <PreviewDataSync />
         <Routes>
           {/* Separate Administrative CMS Portal */}
           <Route path="/admin/*" element={<AdminPage />} />
@@ -105,7 +120,9 @@ const AppShell: React.FC = () => {
 export default function App() {
   return (
     <AppProvider>
-      <AppShell />
+      <AuthProvider>
+        <AppShell />
+      </AuthProvider>
     </AppProvider>
   );
 }

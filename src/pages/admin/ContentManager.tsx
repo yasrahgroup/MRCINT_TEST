@@ -1,5 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { History, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, History, Plus, Save, Trash2 } from 'lucide-react';
+import {
+  TARGET_PAGE_OPTIONS,
+  addNavItem,
+  moveNavItem,
+  removeNavItem,
+  updateNavItem,
+} from '../../../shared/navigation.ts';
 import type {
   BannerConfig,
   BannerSlide,
@@ -17,6 +24,24 @@ interface ContentProps {
   onNotify: (msg: string) => void;
   onPublicChanged: () => void;
 }
+
+const NAV_LOCATIONS: Array<{ key: NavigationItem['location']; title: string; hint: string }> = [
+  {
+    key: 'HEADER',
+    title: 'Header Navbar',
+    hint: 'Controls desktop links, hover dropdown groups, CTA button(s), and the mobile drawer.',
+  },
+  {
+    key: 'FOOTER_COMPANY',
+    title: 'Footer Company Links',
+    hint: 'Manage footer company links and target routes.',
+  },
+  {
+    key: 'FOOTER_LEGAL',
+    title: 'Footer Legal Links',
+    hint: 'Manage footer policy and legal links.',
+  },
+];
 
 export const ContentManager: React.FC<ContentProps> = ({
   mode,
@@ -38,6 +63,24 @@ export const ContentManager: React.FC<ContentProps> = ({
 
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [navItems, setNavItems] = useState<NavigationItem[]>([]);
+  const [newNavDraft, setNewNavDraft] = useState<{
+    label: string;
+    url: string;
+    location: NavigationItem['location'];
+    parentId: string;
+    isCta: boolean;
+    openInNewTab: boolean;
+    visible: boolean;
+  }>({
+    label: '',
+    url: '/',
+    location: 'HEADER',
+    parentId: '',
+    isCta: false,
+    openInNewTab: false,
+    visible: true,
+  });
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -81,6 +124,7 @@ export const ContentManager: React.FC<ContentProps> = ({
   const savePage = async () => {
     if (!pageDraft) return;
     setSaving(true);
+    setError(null);
     try {
       const res = await apiRequest<{ page: CmsPage }>(`/api/admin/pages/${pageDraft.id}`, {
         method: 'PUT',
@@ -121,15 +165,66 @@ export const ContentManager: React.FC<ContentProps> = ({
     }
   };
 
-  if (loading) return <div className="h-56 rounded-lg bg-[#EDE2D0] animate-pulse" />;
+  const handleSaveNavigation = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await apiRequest<{ navigation: NavigationItem[] }>('/api/admin/navigation', {
+        method: 'PUT',
+        token,
+        body: { items: navItems },
+      });
+      setNavItems(res.navigation);
+      onNotify('Navigation saved and published.');
+      onPublicChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save navigation.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddNavItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newNavDraft.label.trim() || !newNavDraft.url.trim()) {
+      setError('Both label and target link are required.');
+      return;
+    }
+    setError(null);
+    const id = `nav-${Date.now().toString(36)}`;
+    const next = addNavItem(navItems, {
+      id,
+      label: newNavDraft.label.trim(),
+      url: newNavDraft.url.trim(),
+      location: newNavDraft.location,
+      parentId:
+        newNavDraft.location === 'HEADER' && newNavDraft.parentId ? newNavDraft.parentId : undefined,
+      isCta: newNavDraft.location === 'HEADER' ? newNavDraft.isCta : false,
+      openInNewTab: newNavDraft.openInNewTab,
+      visible: newNavDraft.visible,
+    });
+    setNavItems(next);
+    setNewNavDraft({
+      label: '',
+      url: '/',
+      location: newNavDraft.location,
+      parentId: '',
+      isCta: false,
+      openInNewTab: false,
+      visible: true,
+    });
+    onNotify('Added navbar item. Click "Save & Publish" to apply changes.');
+  };
+
+  if (loading) return <div className="h-56 rounded-lg bg-[var(--color-surface-alt)] animate-pulse" />;
 
   if (mode === 'pages') {
     return (
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-3xl text-[#282421] font-medium">Website Management</h1>
-            <p className="text-sm text-[#645C54] mt-1">
+            <h1 className="font-display text-3xl text-[var(--color-ink)] font-medium">Website Management</h1>
+            <p className="text-sm text-[var(--color-text-secondary)] mt-1">
               Edit page copy, imagery, CTAs, section visibility, and restore prior revisions.
             </p>
           </div>
@@ -146,7 +241,11 @@ export const ContentManager: React.FC<ContentProps> = ({
           )}
         </div>
 
-        {error && <div className="p-3.5 rounded-lg bg-[#FCE3E1] border border-[#E66B68] text-sm">{error}</div>}
+        {error && (
+          <div className="p-3.5 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-sm text-[#8F2826]">
+            {error}
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-2">
           {pages.map((p) => (
@@ -157,10 +256,10 @@ export const ContentManager: React.FC<ContentProps> = ({
                 setActivePageId(p.id);
                 setPageDraft(structuredClone(p));
               }}
-              className={`px-4 py-2 rounded-lg text-sm font-medium cursor-pointer ${
+              className={`px-4 py-2 rounded-lg text-sm font-medium cursor-pointer transition-colors ${
                 p.id === activePageId
-                  ? 'bg-[#282421] text-[#FAF7F0]'
-                  : 'bg-[#EDE2D0] text-[#282421] hover:bg-[#E8D8BF]'
+                  ? 'bg-[var(--color-navy)] text-white'
+                  : 'bg-[var(--color-surface-alt)] text-[var(--color-ink)] border border-[var(--color-border)] hover:bg-[var(--color-navy-tint)]'
               }`}
             >
               {p.name}
@@ -170,7 +269,7 @@ export const ContentManager: React.FC<ContentProps> = ({
 
         {pageDraft && (
           <div className="space-y-6">
-            <div className="p-5 rounded-[10px] border border-[#DED3C4] bg-[#FFFEFA] grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold mb-1">Page Title</label>
                 <input
@@ -213,9 +312,12 @@ export const ContentManager: React.FC<ContentProps> = ({
             </div>
 
             {pageDraft.sections.map((sec, idx) => (
-              <div key={sec.id} className="p-5 rounded-[10px] border border-[#DED3C4] bg-[#FFFEFA] space-y-4">
+              <div
+                key={sec.id}
+                className="p-5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] space-y-4"
+              >
                 <div className="flex items-center justify-between">
-                  <h2 className="font-display text-xl text-[#282421]">
+                  <h2 className="font-display text-xl text-[var(--color-ink)]">
                     Section: {sec.label || sec.key}
                   </h2>
                   <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
@@ -228,7 +330,7 @@ export const ContentManager: React.FC<ContentProps> = ({
                         next[idx] = { ...sec, visible: e.target.checked };
                         setPageDraft({ ...pageDraft, sections: next });
                       }}
-                      className="accent-[#E66B68]"
+                      className="accent-[var(--color-navy)]"
                     />
                     Visible on website
                   </label>
@@ -322,16 +424,18 @@ export const ContentManager: React.FC<ContentProps> = ({
               </div>
             ))}
 
-            {/* Revision history */}
             {pageDraft.revisions.length > 0 && (
-              <div className="p-5 rounded-[10px] border border-[#DED3C4] bg-[#F3EBDE] space-y-3">
-                <h3 className="inline-flex items-center gap-2 font-display text-lg text-[#282421]">
-                  <History className="w-4 h-4 text-[#96744A]" />
+              <div className="p-5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-alt)] space-y-3">
+                <h3 className="inline-flex items-center gap-2 font-display text-lg text-[var(--color-ink)]">
+                  <History className="w-4 h-4 text-[var(--color-gold)]" />
                   <span>Revision History</span>
                 </h3>
                 <ul className="space-y-2 text-sm">
                   {pageDraft.revisions.slice(0, 6).map((rev) => (
-                    <li key={rev.id} className="flex items-center justify-between border-b border-[#DED3C4] pb-2">
+                    <li
+                      key={rev.id}
+                      className="flex items-center justify-between border-b border-[var(--color-border)] pb-2"
+                    >
                       <span>
                         {new Date(rev.savedAt).toLocaleString()} · {rev.savedBy} · {rev.note}
                       </span>
@@ -339,7 +443,7 @@ export const ContentManager: React.FC<ContentProps> = ({
                         <button
                           type="button"
                           onClick={() => restoreRevision(rev.id)}
-                          className="text-xs font-semibold underline decoration-[#F28B88] underline-offset-4 cursor-pointer"
+                          className="text-xs font-semibold underline decoration-[var(--color-gold)] underline-offset-4 cursor-pointer"
                         >
                           Restore
                         </button>
@@ -380,8 +484,10 @@ export const ContentManager: React.FC<ContentProps> = ({
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-3xl text-[#282421] font-medium">Banner Management</h1>
-            <p className="text-sm text-[#645C54] mt-1">Configure homepage hero slides, video banners, and autoplay timing.</p>
+            <h1 className="font-display text-3xl text-[var(--color-ink)] font-medium">Banner Management</h1>
+            <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+              Configure homepage hero slides, video banners, and autoplay timing.
+            </p>
           </div>
           {canEdit && (
             <button
@@ -415,17 +521,20 @@ export const ContentManager: React.FC<ContentProps> = ({
           )}
         </div>
 
-        {error && <div className="p-3.5 rounded-lg bg-[#FCE3E1] border border-[#E66B68] text-sm">{error}</div>}
+        {error && (
+          <div className="p-3.5 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-sm text-[#8F2826]">
+            {error}
+          </div>
+        )}
 
-        {/* Playback config */}
-        <div className="p-5 rounded-[10px] border border-[#DED3C4] bg-[#F3EBDE] flex flex-wrap items-end gap-5">
+        <div className="p-5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-alt)] flex flex-wrap items-end gap-5">
           <label className="inline-flex items-center gap-2 text-sm font-medium">
             <input
               type="checkbox"
               disabled={!canEdit}
               checked={bannerConfig.autoplay}
               onChange={(e) => setBannerConfig({ ...bannerConfig, autoplay: e.target.checked })}
-              className="accent-[#E66B68]"
+              className="accent-[var(--color-navy)]"
             />
             Autoplay
           </label>
@@ -435,7 +544,7 @@ export const ContentManager: React.FC<ContentProps> = ({
               disabled={!canEdit}
               checked={bannerConfig.pauseOnHover}
               onChange={(e) => setBannerConfig({ ...bannerConfig, pauseOnHover: e.target.checked })}
-              className="accent-[#E66B68]"
+              className="accent-[var(--color-navy)]"
             />
             Pause on hover
           </label>
@@ -460,9 +569,14 @@ export const ContentManager: React.FC<ContentProps> = ({
         </div>
 
         {banners.map((slide, idx) => (
-          <div key={slide.id} className="p-5 rounded-[10px] border border-[#DED3C4] bg-[#FFFEFA] space-y-4">
+          <div
+            key={slide.id}
+            className="p-5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] space-y-4"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-xl text-[#282421]">Slide {idx + 1}: {slide.label}</h2>
+              <h2 className="font-display text-xl text-[var(--color-ink)]">
+                Slide {idx + 1}: {slide.label}
+              </h2>
               {canEdit && (
                 <div className="flex items-center gap-3">
                   <button
@@ -479,7 +593,7 @@ export const ContentManager: React.FC<ContentProps> = ({
                       setBanners((prev) => prev.filter((b) => b.id !== slide.id));
                       onPublicChanged();
                     }}
-                    className="text-xs text-[#756A60] hover:text-[#B42318]"
+                    className="text-xs text-[var(--color-text-muted)] hover:text-[#C93E3C] cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -585,17 +699,24 @@ export const ContentManager: React.FC<ContentProps> = ({
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-3xl text-[#282421] font-medium">Services Management</h1>
-            <p className="text-sm text-[#645C54] mt-1">
+            <h1 className="font-display text-3xl text-[var(--color-ink)] font-medium">Services Management</h1>
+            <p className="text-sm text-[var(--color-text-secondary)] mt-1">
               Published services appear automatically in the homepage showcase and Let&apos;s Talk enquiry dropdown.
             </p>
           </div>
         </div>
-        {error && <div className="p-3.5 rounded-lg bg-[#FCE3E1] border border-[#E66B68] text-sm">{error}</div>}
+        {error && (
+          <div className="p-3.5 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-sm text-[#8F2826]">
+            {error}
+          </div>
+        )}
         {services.map((srv, idx) => (
-          <div key={srv.id} className="p-5 rounded-[10px] border border-[#DED3C4] bg-[#FFFEFA] space-y-3">
+          <div
+            key={srv.id}
+            className="p-5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] space-y-3"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-display text-xl text-[#282421]">
+              <h2 className="font-display text-xl text-[var(--color-ink)]">
                 {srv.numberLabel}. {srv.title}
               </h2>
               {canEdit && (
@@ -667,67 +788,341 @@ export const ContentManager: React.FC<ContentProps> = ({
     );
   }
 
-  // NAVIGATION
+  const headerTopLevelOptions = navItems.filter((i) => i.location === 'HEADER' && !i.parentId && !i.isCta);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl text-[#282421] font-medium">Navigation &amp; Footer Links</h1>
-          <p className="text-sm text-[#645C54] mt-1">Manage header dropdown entries and footer navigation links.</p>
+          <h1 className="font-display text-3xl text-[var(--color-ink)] font-medium">Navigation &amp; Footer Links</h1>
+          <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+            Add, edit, reorder, hide, or remove header navbar and footer links. Publish to update the live site.
+          </p>
         </div>
         {canEdit && (
           <button
             type="button"
-            onClick={async () => {
-              await apiRequest('/api/admin/navigation', { method: 'PUT', token, body: { items: navItems } });
-              onNotify('Navigation saved.');
-              onPublicChanged();
-            }}
+            disabled={saving}
+            onClick={handleSaveNavigation}
             className="btn-primary !min-h-[42px] !py-2 !px-5 !text-sm"
           >
             <Save className="w-4 h-4" />
-            <span>Save Navigation</span>
+            <span>{saving ? 'Publishing...' : 'Save & Publish'}</span>
           </button>
         )}
       </div>
-      <div className="bg-[#FFFEFA] border border-[#DED3C4] rounded-[10px] divide-y divide-[#EDE2D0]">
-        {navItems.map((item, idx) => (
-          <div key={item.id} className="p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-            <input
-              className="mrc-input md:col-span-3 !min-h-[40px]"
-              value={item.label}
-              onChange={(e) => {
-                const next = [...navItems];
-                next[idx] = { ...item, label: e.target.value };
-                setNavItems(next);
-              }}
-            />
-            <input
-              className="mrc-input md:col-span-4 !min-h-[40px]"
-              value={item.url}
-              onChange={(e) => {
-                const next = [...navItems];
-                next[idx] = { ...item, url: e.target.value };
-                setNavItems(next);
-              }}
-            />
-            <span className="md:col-span-3 text-xs font-medium text-[#645C54]">{item.location}</span>
-            <label className="md:col-span-2 inline-flex items-center gap-2 text-xs font-medium">
+
+      {error && (
+        <div className="p-3.5 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-sm text-[#8F2826]">
+          {error}
+        </div>
+      )}
+
+      {canEdit && (
+        <form
+          onSubmit={handleAddNavItem}
+          className="p-5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-alt)] space-y-4"
+        >
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-gold)]">
+            Add Navigation Item
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Label *</label>
               <input
-                type="checkbox"
-                checked={item.visible}
-                onChange={(e) => {
-                  const next = [...navItems];
-                  next[idx] = { ...item, visible: e.target.checked };
-                  setNavItems(next);
-                }}
-                className="accent-[#E66B68]"
+                required
+                placeholder="e.g. About Us"
+                className="mrc-input !min-h-[40px]"
+                value={newNavDraft.label}
+                onChange={(e) => setNewNavDraft({ ...newNavDraft, label: e.target.value })}
               />
-              Visible
-            </label>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Quick Page Target</label>
+              <select
+                className="mrc-input !min-h-[40px]"
+                value={TARGET_PAGE_OPTIONS.some((o) => o.url === newNavDraft.url) ? newNavDraft.url : '__custom'}
+                onChange={(e) => {
+                  if (e.target.value !== '__custom') {
+                    const match = TARGET_PAGE_OPTIONS.find((o) => o.url === e.target.value);
+                    setNewNavDraft({
+                      ...newNavDraft,
+                      url: e.target.value,
+                      label: newNavDraft.label || match?.label || '',
+                    });
+                  }
+                }}
+              >
+                {TARGET_PAGE_OPTIONS.map((opt) => (
+                  <option key={opt.url} value={opt.url}>
+                    {opt.label} ({opt.url})
+                  </option>
+                ))}
+                <option value="__custom">Custom URL...</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Link / Path *</label>
+              <input
+                required
+                placeholder="/page or https://..."
+                className="mrc-input !min-h-[40px]"
+                value={newNavDraft.url}
+                onChange={(e) => setNewNavDraft({ ...newNavDraft, url: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Location</label>
+              <select
+                className="mrc-input !min-h-[40px]"
+                value={newNavDraft.location}
+                onChange={(e) =>
+                  setNewNavDraft({
+                    ...newNavDraft,
+                    location: e.target.value as NavigationItem['location'],
+                    parentId: '',
+                  })
+                }
+              >
+                {NAV_LOCATIONS.map((loc) => (
+                  <option key={loc.key} value={loc.key}>
+                    {loc.title}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-        ))}
-      </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-4 text-xs font-medium">
+              {newNavDraft.location === 'HEADER' && (
+                <div className="flex items-center gap-2">
+                  <label className="text-[var(--color-text-secondary)]">Parent Group:</label>
+                  <select
+                    className="mrc-input !min-h-[34px] !py-1 !px-2 !w-auto !text-xs"
+                    value={newNavDraft.parentId}
+                    onChange={(e) => setNewNavDraft({ ...newNavDraft, parentId: e.target.value })}
+                  >
+                    <option value="">Top-level</option>
+                    {headerTopLevelOptions.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        Under &ldquo;{opt.label}&rdquo;
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {newNavDraft.location === 'HEADER' && (
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newNavDraft.isCta}
+                    onChange={(e) => setNewNavDraft({ ...newNavDraft, isCta: e.target.checked })}
+                    className="accent-[var(--color-navy)]"
+                  />
+                  CTA Button
+                </label>
+              )}
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newNavDraft.openInNewTab}
+                  onChange={(e) => setNewNavDraft({ ...newNavDraft, openInNewTab: e.target.checked })}
+                  className="accent-[var(--color-navy)]"
+                />
+                New Tab
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newNavDraft.visible}
+                  onChange={(e) => setNewNavDraft({ ...newNavDraft, visible: e.target.checked })}
+                  className="accent-[var(--color-navy)]"
+                />
+                Visible
+              </label>
+            </div>
+            <button type="submit" className="btn-secondary !min-h-[38px] !py-1.5 !px-4 !text-xs">
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Item</span>
+            </button>
+          </div>
+        </form>
+      )}
+
+      {NAV_LOCATIONS.map(({ key, title, hint }) => {
+        const groupItems = navItems
+          .filter((i) => i.location === key)
+          .sort((a, b) => a.displayOrder - b.displayOrder);
+
+        return (
+          <section
+            key={key}
+            className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[10px] overflow-hidden"
+          >
+            <div className="px-5 py-3.5 bg-[var(--color-surface-alt)] border-b border-[var(--color-border)] flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-lg text-[var(--color-ink)]">{title}</h2>
+                <p className="text-xs text-[var(--color-text-secondary)]">{hint}</p>
+              </div>
+              <span className="text-xs font-semibold text-[var(--color-text-muted)] tabular-nums">
+                {groupItems.length} item{groupItems.length === 1 ? '' : 's'}
+              </span>
+            </div>
+
+            {groupItems.length === 0 ? (
+              <p className="p-5 text-sm text-[var(--color-text-muted)]">No links configured for this area.</p>
+            ) : (
+              <div className="divide-y divide-[var(--color-border)]">
+                {groupItems.map((item, idx) => (
+                  <div key={item.id} className="p-4 space-y-3">
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                      <div className="md:col-span-3">
+                        <label className="sr-only">Label</label>
+                        <input
+                          disabled={!canEdit}
+                          className="mrc-input !min-h-[38px] !text-sm"
+                          value={item.label}
+                          placeholder="Label"
+                          onChange={(e) =>
+                            setNavItems((prev) => updateNavItem(prev, item.id, { label: e.target.value }))
+                          }
+                        />
+                      </div>
+                      <div className="md:col-span-3">
+                        <label className="sr-only">URL</label>
+                        <input
+                          disabled={!canEdit}
+                          className="mrc-input !min-h-[38px] !text-sm"
+                          value={item.url}
+                          placeholder="/path or https://..."
+                          onChange={(e) =>
+                            setNavItems((prev) => updateNavItem(prev, item.id, { url: e.target.value }))
+                          }
+                        />
+                      </div>
+                      <div className="md:col-span-3">
+                        {key === 'HEADER' ? (
+                          <select
+                            disabled={!canEdit || item.isCta}
+                            className="mrc-input !min-h-[38px] !text-xs"
+                            value={item.parentId || ''}
+                            onChange={(e) =>
+                              setNavItems((prev) =>
+                                updateNavItem(prev, item.id, { parentId: e.target.value || undefined })
+                              )
+                            }
+                          >
+                            <option value="">Top-level link</option>
+                            {headerTopLevelOptions
+                              .filter((opt) => opt.id !== item.id)
+                              .map((opt) => (
+                                <option key={opt.id} value={opt.id}>
+                                  Child of: {opt.label}
+                                </option>
+                              ))}
+                          </select>
+                        ) : (
+                          <span className="text-xs text-[var(--color-text-muted)]">Order #{idx + 1}</span>
+                        )}
+                      </div>
+                      <div className="md:col-span-3 flex items-center justify-end gap-1.5">
+                        {canEdit && (
+                          <>
+                            <button
+                              type="button"
+                              aria-label={`Move ${item.label} up`}
+                              disabled={idx === 0}
+                              onClick={() => setNavItems((prev) => moveNavItem(prev, item.id, 'up'))}
+                              className="w-8 h-8 rounded-md border border-[var(--color-border)] inline-flex items-center justify-center text-[var(--color-ink)] disabled:opacity-35 hover:bg-[var(--color-navy-tint)] cursor-pointer disabled:cursor-not-allowed"
+                            >
+                              <ArrowUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Move ${item.label} down`}
+                              disabled={idx === groupItems.length - 1}
+                              onClick={() => setNavItems((prev) => moveNavItem(prev, item.id, 'down'))}
+                              className="w-8 h-8 rounded-md border border-[var(--color-border)] inline-flex items-center justify-center text-[var(--color-ink)] disabled:opacity-35 hover:bg-[var(--color-navy-tint)] cursor-pointer disabled:cursor-not-allowed"
+                            >
+                              <ArrowDown className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${item.label}`}
+                              onClick={() => setNavItems((prev) => removeNavItem(prev, item.id))}
+                              className="w-8 h-8 rounded-md border border-[var(--color-border)] inline-flex items-center justify-center text-[var(--color-text-muted)] hover:bg-[#FBF1F0] hover:text-[#C93E3C] cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--color-text-secondary)]">
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          disabled={!canEdit}
+                          checked={item.visible}
+                          onChange={(e) =>
+                            setNavItems((prev) => updateNavItem(prev, item.id, { visible: e.target.checked }))
+                          }
+                          className="accent-[var(--color-navy)]"
+                        />
+                        Visible
+                      </label>
+                      {key === 'HEADER' && (
+                        <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            disabled={!canEdit}
+                            checked={Boolean(item.isCta)}
+                            onChange={(e) =>
+                              setNavItems((prev) =>
+                                updateNavItem(prev, item.id, {
+                                  isCta: e.target.checked,
+                                  parentId: e.target.checked ? undefined : item.parentId,
+                                })
+                              )
+                            }
+                            className="accent-[var(--color-navy)]"
+                          />
+                          Primary CTA Button
+                        </label>
+                      )}
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          disabled={!canEdit}
+                          checked={Boolean(item.openInNewTab)}
+                          onChange={(e) =>
+                            setNavItems((prev) => updateNavItem(prev, item.id, { openInNewTab: e.target.checked }))
+                          }
+                          className="accent-[var(--color-navy)]"
+                        />
+                        Open in new tab
+                      </label>
+                      {key === 'HEADER' && item.parentId && (
+                        <input
+                          disabled={!canEdit}
+                          placeholder="Short dropdown description (optional)"
+                          className="mrc-input !min-h-[30px] !py-1 !px-2 !text-xs flex-1 min-w-[200px]"
+                          value={item.description || ''}
+                          onChange={(e) =>
+                            setNavItems((prev) => updateNavItem(prev, item.id, { description: e.target.value }))
+                          }
+                        />
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 };

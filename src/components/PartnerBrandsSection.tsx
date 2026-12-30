@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { DEFAULT_PARTNERS_COPY } from '../../shared/defaults.ts';
+import { useApp } from '../lib/appContext.tsx';
 import { MaskedLine, StaggerReveal } from './MotionPrimitives.tsx';
 
 interface PartnerBrand {
@@ -159,39 +161,45 @@ const PARTNER_BRANDS: PartnerBrand[] = [
 ];
 
 export const PartnerBrandsSection: React.FC = () => {
+  const { bootstrap } = useApp();
   const prefersReducedMotion = useReducedMotion();
   const [isPaused, setIsPaused] = useState(false);
+
+  const settings = bootstrap?.settings;
+  const eyebrow = settings?.partnersEyebrow || DEFAULT_PARTNERS_COPY.eyebrow;
+  const headline = settings?.partnersHeadline || DEFAULT_PARTNERS_COPY.headline;
+  const description = settings?.partnersDescription || DEFAULT_PARTNERS_COPY.description;
 
   const marqueeBrands = useMemo(() => [...PARTNER_BRANDS, ...PARTNER_BRANDS], []);
 
   return (
     <section
-      className="relative bg-[#FFFFFF] border-b border-[#DCE3EC] py-10 sm:py-16 overflow-x-clip"
+      className="relative bg-[var(--color-surface)] border-b border-[var(--color-border)] py-10 sm:py-16 overflow-x-clip"
       aria-label="Global Industrial Partner Brands"
     >
       {/* Balanced Centered Editorial Header */}
       <div className="max-w-[920px] mx-auto px-4 sm:px-6 text-center mb-7 sm:mb-10">
         <StaggerReveal y={14} duration={0.45}>
           <p className="inline-flex items-center justify-center gap-3.5 text-xs font-semibold tracking-[0.16em] uppercase text-[#8A6017] mb-4">
-            <span className="w-8 h-[1.5px] bg-[#C89028]" aria-hidden="true" />
-            <span>Leading Supply Partners</span>
-            <span className="w-8 h-[1.5px] bg-[#C89028]" aria-hidden="true" />
+            <span className="w-8 h-[1.5px] bg-[var(--color-gold)]" aria-hidden="true" />
+            <span>{eyebrow}</span>
+            <span className="w-8 h-[1.5px] bg-[var(--color-gold)]" aria-hidden="true" />
           </p>
         </StaggerReveal>
 
         <MaskedLine delay={0.06}>
-          <h2 className="font-display text-[clamp(1.95rem,3.4vw,2.95rem)] leading-[1.15] tracking-[-0.015em] text-[#182230] font-medium text-balance">
-            Trusted by 200+ world-class industrial brands and organizations of all sizes.
+          <h2 className="font-display text-[clamp(1.95rem,3.4vw,2.95rem)] leading-[1.15] tracking-[-0.015em] text-[var(--color-ink)] font-medium text-balance">
+            {headline}
           </h2>
         </MaskedLine>
 
         <StaggerReveal delay={0.14} y={14}>
-          <p className="mt-4 text-[0.98rem] sm:text-[1.02rem] leading-[1.7] text-[#4B5868] max-w-[640px] mx-auto">
-            We proudly supply products from leading names in semiconductors, personal safety equipment, and industrial motors — ensuring dependable quality across every order.
+          <p className="mt-4 text-[0.98rem] sm:text-[1.02rem] leading-[1.7] text-[var(--color-text-secondary)] max-w-[640px] mx-auto">
+            {description}
           </p>
           <div
             aria-hidden="true"
-            className="mt-6 w-16 h-[2.5px] mx-auto rounded-full bg-gradient-to-r from-[#1A4378] via-[#C89028] to-[#C93E3C]"
+            className="mt-6 w-16 h-[2.5px] mx-auto rounded-full bg-gradient-to-r from-[var(--color-navy)] via-[var(--color-gold)] to-[#C93E3C]"
           />
         </StaggerReveal>
       </div>

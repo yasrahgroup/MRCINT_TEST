@@ -11,6 +11,8 @@ import {
   TrendingUp,
   Wrench,
 } from 'lucide-react';
+import { DEFAULT_WHY_CHOOSE_COPY } from '../../shared/defaults.ts';
+import { useApp } from '../lib/appContext.tsx';
 import { MaskedLine, ScrollRule, StaggerReveal } from './MotionPrimitives.tsx';
 
 const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -189,9 +191,14 @@ const CORE_PILLARS: CorePillar[] = [
 ];
 
 export const WhyChooseUsSection: React.FC = () => {
+  const { bootstrap } = useApp();
   const prefersReducedMotion = useReducedMotion();
   const [activePurposeIdx, setActivePurposeIdx] = useState(0);
   const [activePillarIdx, setActivePillarIdx] = useState(0);
+  const settings = bootstrap?.settings;
+  const eyebrow = settings?.whyChooseUsEyebrow || DEFAULT_WHY_CHOOSE_COPY.eyebrow;
+  const headline = settings?.whyChooseUsHeadline || DEFAULT_WHY_CHOOSE_COPY.headline;
+  const description = settings?.whyChooseUsDescription || DEFAULT_WHY_CHOOSE_COPY.description;
   const [isPurposePaused, setIsPurposePaused] = useState(false);
   const [isPillarPaused, setIsPillarPaused] = useState(false);
 
@@ -217,7 +224,7 @@ export const WhyChooseUsSection: React.FC = () => {
 
   return (
     <section
-      className="relative bg-[#F2F5F8] border-y border-[#DCE3EC] py-10 sm:py-16 lg:py-18 overflow-x-clip"
+      className="relative bg-[var(--color-surface-alt)] border-y border-[var(--color-border)] py-10 sm:py-16 lg:py-18 overflow-x-clip"
       aria-label="Why Choose MRC International"
     >
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10">
@@ -225,27 +232,25 @@ export const WhyChooseUsSection: React.FC = () => {
         <div className="max-w-[940px] mx-auto text-center mb-7 sm:mb-12">
           <StaggerReveal y={14} duration={0.45}>
             <p className="inline-flex items-center justify-center gap-3.5 text-xs font-semibold tracking-[0.16em] uppercase text-[#8A6017] mb-4">
-              <span className="w-8 h-[1.5px] bg-[#C89028]" aria-hidden="true" />
-              <span>Why Choose Us</span>
-              <span className="w-8 h-[1.5px] bg-[#C89028]" aria-hidden="true" />
+              <span className="w-8 h-[1.5px] bg-[var(--color-gold)]" aria-hidden="true" />
+              <span>{eyebrow}</span>
+              <span className="w-8 h-[1.5px] bg-[var(--color-gold)]" aria-hidden="true" />
             </p>
           </StaggerReveal>
 
           <MaskedLine delay={0.06}>
-            <h2 className="font-display text-[clamp(2rem,3.6vw,3.15rem)] leading-[1.15] tracking-[-0.015em] text-[#182230] font-medium text-balance">
-              Real People<span className="text-[#1A4378]">.</span> Real Work
-              <span className="text-[#C89028]">.</span> Real Rewards
-              <span className="text-[#C93E3C]">.</span>
+            <h2 className="font-display text-[clamp(2rem,3.6vw,3.15rem)] leading-[1.15] tracking-[-0.015em] text-[var(--color-ink)] font-medium text-balance">
+              {headline}
             </h2>
           </MaskedLine>
 
           <StaggerReveal delay={0.14} y={14}>
-            <p className="mt-4 text-[0.98rem] sm:text-[1.02rem] leading-[1.7] text-[#4B5868] max-w-[600px] mx-auto">
-              Empowering real individuals through hard work and dedication, leading to meaningful and tangible rewards.
+            <p className="mt-4 text-[0.98rem] sm:text-[1.02rem] leading-[1.7] text-[var(--color-text-secondary)] max-w-[600px] mx-auto">
+              {description}
             </p>
             <div
               aria-hidden="true"
-              className="mt-6 w-16 h-[2.5px] mx-auto rounded-full bg-gradient-to-r from-[#1A4378] via-[#C89028] to-[#C93E3C]"
+              className="mt-6 w-16 h-[2.5px] mx-auto rounded-full bg-gradient-to-r from-[var(--color-navy)] via-[var(--color-gold)] to-[#C93E3C]"
             />
           </StaggerReveal>
         </div>

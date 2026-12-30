@@ -8,7 +8,7 @@ interface AppContextValue {
   bootstrap: PublicBootstrapPayload | null;
   loading: boolean;
   error: string | null;
-  refreshBootstrap: () => Promise<void>;
+  refreshBootstrap: (authToken?: string | null, includeDrafts?: boolean) => Promise<void>;
   quoteItems: QuoteCartItem[];
   quoteCount: number;
   drawerOpen: boolean;
@@ -24,14 +24,49 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+function isDarkColorMode(theme: ThemeSettings): boolean {
+  return theme.colorMode === 'dark';
+}
+
 function applyThemeToDocument(theme: ThemeSettings) {
   const root = document.documentElement;
-  root.style.setProperty('--color-ivory', theme.ivoryBg);
-  root.style.setProperty('--color-ivory-warm', theme.ivoryWarmBg);
-  root.style.setProperty('--color-beige', theme.sandBg);
+  const dark = isDarkColorMode(theme);
+  root.setAttribute('data-theme', dark ? 'dark' : 'light');
+
+  if (dark) {
+    root.style.setProperty('--color-ivory', '#0F1722');
+    root.style.setProperty('--color-ivory-warm', '#16202E');
+    root.style.setProperty('--color-beige', '#1C2838');
+    root.style.setProperty('--color-bg', '#0F1722');
+    root.style.setProperty('--color-surface', '#16202E');
+    root.style.setProperty('--color-surface-alt', '#1C2838');
+    root.style.setProperty('--color-border', '#2A394D');
+    root.style.setProperty('--color-charcoal', '#EEF3F8');
+    root.style.setProperty('--color-ink', '#EEF3F8');
+    root.style.setProperty('--color-text-secondary', '#B8C4D4');
+    root.style.setProperty('--color-text-muted', '#8B9BB0');
+    root.style.setProperty('--color-navy-tint', 'rgba(26, 67, 120, 0.28)');
+    root.style.setProperty('--color-footer-bg', '#131C29');
+  } else {
+    root.style.setProperty('--color-ivory', theme.ivoryBg);
+    root.style.setProperty('--color-ivory-warm', theme.ivoryWarmBg);
+    root.style.setProperty('--color-beige', theme.sandBg);
+    root.style.setProperty('--color-bg', theme.ivoryBg);
+    root.style.setProperty('--color-surface', theme.ivoryWarmBg);
+    root.style.setProperty('--color-surface-alt', theme.sandBg);
+    root.style.setProperty('--color-border', '#DCE3EC');
+    root.style.setProperty('--color-charcoal', '#182230');
+    root.style.setProperty('--color-ink', '#182230');
+    root.style.setProperty('--color-text-secondary', '#4B5868');
+    root.style.setProperty('--color-text-muted', '#657283');
+    root.style.setProperty('--color-navy-tint', '#EDF2F8');
+    root.style.setProperty('--color-footer-bg', theme.footerBg || theme.sandBg);
+  }
+
   root.style.setProperty('--color-gold', theme.champagneGold);
   root.style.setProperty('--color-navy', theme.primaryRed);
   root.style.setProperty('--color-navy-hover', theme.primaryRedHover);
+  root.style.setProperty('--color-navy-pressed', theme.primaryRedPressed);
   root.style.setProperty('--btn-radius', `${theme.buttonRadiusPx}px`);
   root.style.setProperty('--font-display', `"${theme.headingFont}", Georgia, Cambria, serif`);
   root.style.setProperty('--font-body', `"${theme.bodyFont}", system-ui, sans-serif`);
@@ -84,12 +119,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [quoteItems]);
 
-  const refreshBootstrap = useCallback(async () => {
+  const refreshBootstrap = useCallback(async (authToken?: string | null, includeDrafts?: boolean) => {
     try {
       setError(null);
-      const data = await apiRequest<PublicBootstrapPayload>('/api/public/bootstrap');
+      const endpoint = authToken && includeDrafts ? '/api/admin/preview/bootstrap' : '/api/public/bootstrap';
+      const data = await apiRequest<PublicBootstrapPayload>(endpoint, authToken && includeDrafts ? { token: authToken } : undefined);
       setBootstrap(data);
     } catch (err) {
+      if (authToken && includeDrafts) {
+        try {
+          const fallback = await apiRequest<PublicBootstrapPayload>('/api/public/bootstrap');
+          setBootstrap(fallback);
+          return;
+        } catch {
+          // fall through to error
+        }
+      }
       setError(err instanceof Error ? err.message : 'Unable to load website content.');
     } finally {
       setLoading(false);

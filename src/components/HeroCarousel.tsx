@@ -13,6 +13,11 @@ interface HeroCarouselProps {
 const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 export const HeroCarousel: React.FC<HeroCarouselProps> = ({ slides, config }) => {
+  if (!slides || slides.length === 0) return null;
+  return <HeroCarouselContent slides={slides} config={config} />;
+};
+
+const HeroCarouselContent: React.FC<HeroCarouselProps> = ({ slides, config }) => {
   const prefersReducedMotion = useReducedMotion();
   const sectionRef = useRef<HTMLElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -31,7 +36,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ slides, config }) =>
   const ringRotate = useTransform(scrollYProgress, [0, 1], [0, prefersReducedMotion ? 0 : 28]);
 
   const count = slides.length;
-  const safeIndex = count > 0 ? activeIndex % count : 0;
+  const safeIndex = activeIndex % count;
   const activeSlide = slides[safeIndex];
 
   const goNext = useCallback(() => {
@@ -53,8 +58,6 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ slides, config }) =>
     const timer = window.setInterval(goNext, intervalMs);
     return () => window.clearInterval(timer);
   }, [shouldAutoplay, intervalMs, goNext]);
-
-  if (!activeSlide) return null;
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowRight') goNext();

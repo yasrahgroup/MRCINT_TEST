@@ -42,11 +42,29 @@ export const LetsTalkPage: React.FC = () => {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const errorRef = useRef<HTMLDivElement | null>(null);
   const idempotencyKeyRef = useRef<string>(`enq-${crypto.randomUUID()}`);
 
   useEffect(() => {
     document.title = page?.seoTitle || "Let's Talk | MRC International";
   }, [page?.seoTitle]);
+
+  useEffect(() => {
+    const nextTypeParam = (searchParams.get('type') || 'GENERAL').toUpperCase();
+    const nextType: EnquiryType = ['GENERAL', 'PRODUCT', 'SERVICE', 'QUOTATION'].includes(nextTypeParam)
+      ? (nextTypeParam as EnquiryType)
+      : 'GENERAL';
+    setEnquiryType(nextType);
+    if (initialSearch) {
+      setMessage((prev) => (prev.trim() ? prev : `I am enquiring about: ${initialSearch}\n`));
+    }
+  }, [searchParams, initialSearch]);
+
+  useEffect(() => {
+    if (error && errorRef.current) {
+      errorRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [error]);
 
   useEffect(() => {
     void apiRequest<{ products: Array<Product & { categoryName: string }> }>('/api/public/products')
@@ -58,6 +76,8 @@ export const LetsTalkPage: React.FC = () => {
             setProductId(found.id);
             setCategoryId(found.categoryId);
           }
+        } else {
+          setProductId('');
         }
       })
       .catch(() => {
@@ -86,19 +106,42 @@ export const LetsTalkPage: React.FC = () => {
       return;
     }
 
-    if ((enquiryType === 'GENERAL' || enquiryType === 'SERVICE') && message.trim().length < 5) {
-      setError('Please enter a short message describing your requirements.');
+    const trimmedName = fullName.trim();
+    const trimmedEmail = email.trim();
+    const trimmedMessage = message.trim();
+
+    if (trimmedName.length < 2) {
+      setError('Please enter your full name (at least 2 characters).');
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    if (enquiryType === 'SERVICE' && !serviceId) {
+      setError('Please select a service.');
+      return;
+    }
+
+    if ((enquiryType === 'GENERAL' || enquiryType === 'SERVICE') && trimmedMessage.length < 5) {
+      setError('Please enter a brief message describing your requirements (at least 5 characters).');
       return;
     }
 
     setSubmitting(true);
     try {
-      const res = await apiRequest<{ referenceNumber: string; emailStatus: string }>('/api/public/enquiries', {
+      const res = await apiRequest<{
+        referenceNumber: string;
+        emailStatus: string;
+        ackEmailStatus?: string;
+      }>('/api/public/enquiries', {
         method: 'POST',
         body: {
-          fullName: fullName.trim(),
+          fullName: trimmedName,
           companyName: companyName.trim(),
-          email: email.trim(),
+          email: trimmedEmail,
           phone: phone.trim(),
           country: country.trim(),
           enquiryType,
@@ -106,7 +149,7 @@ export const LetsTalkPage: React.FC = () => {
           productId: enquiryType === 'PRODUCT' ? productId : '',
           serviceId: enquiryType === 'SERVICE' ? serviceId : '',
           searchTerm: initialSearch,
-          message: message.trim(),
+          message: trimmedMessage,
           attachments: attachments.map((a) => ({
             fileName: a.fileName,
             mimeType: a.mimeType,
@@ -115,12 +158,17 @@ export const LetsTalkPage: React.FC = () => {
           idempotencyKey: idempotencyKeyRef.current,
         },
       });
+      idempotencyKeyRef.current = `enq-${crypto.randomUUID()}`;
       setAttachments([]);
-      navigate(
-        `/confirmation?type=enquiry&ref=${encodeURIComponent(res.referenceNumber)}&emailStatus=${encodeURIComponent(
-          res.emailStatus
-        )}`
-      );
+      const params = new URLSearchParams({
+        type: 'enquiry',
+        ref: res.referenceNumber,
+        emailStatus: res.emailStatus,
+      });
+      if (res.ackEmailStatus) {
+        params.set('ackEmailStatus', res.ackEmailStatus);
+      }
+      navigate(`/confirmation?${params.toString()}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to submit enquiry. Your details have been preserved.');
     } finally {
@@ -233,7 +281,11 @@ export const LetsTalkPage: React.FC = () => {
             <h2 className="font-display text-2xl text-[#182230]">Send an Enquiry</h2>
 
             {error && (
-              <div role="alert" className="p-4 rounded-lg bg-[#EDF2F8] border border-[#C93E3C] text-sm text-[#182230]">
+              <div
+                ref={errorRef}
+                role="alert"
+                className="p-4 rounded-lg bg-[#EDF2F8] border border-[#C93E3C] text-sm text-[#182230]"
+              >
                 {error}
               </div>
             )}
@@ -245,7 +297,10 @@ export const LetsTalkPage: React.FC = () => {
               <select
                 id="enq-type"
                 value={enquiryType}
-                onChange={(e) => setEnquiryType(e.target.value as EnquiryType)}
+                onChange={(e) => {
+                  setEnquiryType(e.target.value as EnquiryType);
+                  if (error) setError(null);
+                }}
                 className="mrc-input"
               >
                 <option value="GENERAL">General Enquiry</option>
@@ -281,8 +336,12 @@ export const LetsTalkPage: React.FC = () => {
                     <input
                       id="enq-name"
                       required
+                      minLength={2}
                       value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
+                      onChange={(e) => {
+                        setFullName(e.target.value);
+                        if (error) setError(null);
+                      }}
                       className="mrc-input"
                       placeholder="Your full name"
                     />
@@ -311,7 +370,10 @@ export const LetsTalkPage: React.FC = () => {
                       type="email"
                       required
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (error) setError(null);
+                      }}
                       className="mrc-input"
                       placeholder="name@company.com"
                     />
@@ -396,7 +458,10 @@ export const LetsTalkPage: React.FC = () => {
                       id="enq-service"
                       required
                       value={serviceId}
-                      onChange={(e) => setServiceId(e.target.value)}
+                      onChange={(e) => {
+                        setServiceId(e.target.value);
+                        if (error) setError(null);
+                      }}
                       className="mrc-input"
                     >
                       <option value="">Select a service</option>
@@ -421,7 +486,10 @@ export const LetsTalkPage: React.FC = () => {
                     rows={5}
                     required={enquiryType === 'GENERAL' || enquiryType === 'SERVICE'}
                     value={message}
-                    onChange={(e) => setMessage(e.target.value)}
+                    onChange={(e) => {
+                      setMessage(e.target.value);
+                      if (error) setError(null);
+                    }}
                     className="mrc-input resize-y"
                     placeholder="Share your requirements, operating conditions, or questions..."
                   />
@@ -434,7 +502,7 @@ export const LetsTalkPage: React.FC = () => {
                   label="Attach Documents or Specs (optional)"
                 />
 
-                <div className="pt-2">
+                <div className="pt-2 space-y-2.5">
                   <button type="submit" disabled={submitting} className="btn-primary w-full sm:w-auto min-w-[210px] group">
                     {submitting ? (
                       <>
@@ -448,6 +516,9 @@ export const LetsTalkPage: React.FC = () => {
                       </>
                     )}
                   </button>
+                  {error && (
+                    <p className="text-xs text-[#C93E3C] font-medium">{error}</p>
+                  )}
                 </div>
               </>
             )}

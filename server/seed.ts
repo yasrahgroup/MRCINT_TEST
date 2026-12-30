@@ -1084,8 +1084,11 @@ export function createInitialSeed(): DatabaseState {
 
   const navigation = [
     { id: 'nav-home', label: 'Home', url: '/', location: 'HEADER' as const, displayOrder: 1, visible: true },
-    { id: 'nav-products', label: 'Products', url: '/products', location: 'HEADER' as const, parentId: 'offerings', description: 'Explore industrial components and safety equipment.', displayOrder: 2, visible: true },
-    { id: 'nav-services', label: 'Our Services', url: '/services', location: 'HEADER' as const, parentId: 'offerings', description: 'Discover consultation, installation and technical support.', displayOrder: 3, visible: true },
+    { id: 'nav-offerings', label: 'Our Offerings', url: '/products', location: 'HEADER' as const, displayOrder: 2, visible: true },
+    { id: 'nav-products', label: 'Products', url: '/products', location: 'HEADER' as const, parentId: 'nav-offerings', description: 'Explore industrial components and safety equipment.', displayOrder: 3, visible: true },
+    { id: 'nav-services', label: 'Our Services', url: '/services', location: 'HEADER' as const, parentId: 'nav-offerings', description: 'Discover consultation, installation and technical support.', displayOrder: 4, visible: true },
+    { id: 'nav-quote', label: 'Request for Quote', url: '/request-quote', location: 'HEADER' as const, displayOrder: 5, visible: true },
+    { id: 'nav-lets-talk', label: "Let's Talk", url: '/lets-talk', location: 'HEADER' as const, displayOrder: 6, visible: true, isCta: true },
     { id: 'nav-f-home', label: 'Home', url: '/', location: 'FOOTER_COMPANY' as const, displayOrder: 1, visible: true },
     { id: 'nav-f-products', label: 'Products', url: '/products', location: 'FOOTER_COMPANY' as const, displayOrder: 2, visible: true },
     { id: 'nav-f-services', label: 'Our Services', url: '/services', location: 'FOOTER_COMPANY' as const, displayOrder: 3, visible: true },
@@ -1194,7 +1197,8 @@ export function createInitialSeed(): DatabaseState {
       footerBg: '#F2F5F8',
       animationsEnabled: true,
       logoText: 'MRC International FZE',
-      logoImageUrl: '/assets/aistudio/mrc-logo-4-blue-global-4_c702b543.png',
+      logoImageUrl: '/assets/aistudio/Logo_cd10f2ea.png',
+      colorMode: 'light',
       updatedAt: now,
     },
     settings: {
@@ -1208,7 +1212,45 @@ export function createInitialSeed(): DatabaseState {
       mobileHref: 'tel:+971505508798',
       landline: '+971 (04) 254 6217',
       landlineHref: 'tel:+97142546217',
-      copyrightText: 'MRC International. All rights reserved.',
+      copyrightText: 'All rights reserved © {year} MRC International FZE',
+      footerCreditText: 'Digital Experience by Azaroth Tech-Hive',
+      partnersEyebrow: 'Leading Supply Partners',
+      partnersHeadline: 'Trusted by 200+ world-class industrial brands and organizations of all sizes.',
+      partnersDescription:
+        'We proudly supply products from leading names in semiconductors, personal safety equipment, and industrial motors — ensuring dependable quality across every order.',
+      whyChooseUsEyebrow: 'Why Choose Us',
+      whyChooseUsHeadline: 'Real People. Real Work. Real Rewards.',
+      whyChooseUsDescription:
+        'Empowering real individuals through hard work and dedication, leading to meaningful and tangible rewards.',
+      quickConnect: {
+        enabled: true,
+        title: 'Quick Connect',
+        statusText: 'Chris is Online',
+        greeting: 'Need pricing or a quick technical answer? Send a note below to speak directly with our team.',
+        whatsappNumber: '971547795472',
+        whatsappDisplay: '+971 54 779 5472',
+        email: 'info@mrcint.com',
+        mobile: '+971 50 550 8798',
+        mobileHref: 'tel:+971505508798',
+        defaultMessage: 'Hello, I would like to connect with MRC International FZE.',
+        topics: [
+          {
+            id: 'topic-quote',
+            label: 'Request a Quote',
+            text: 'Hello, I would like to request a product quotation from MRC International.',
+          },
+          {
+            id: 'topic-tech',
+            label: 'Technical Support',
+            text: 'Hello, I would like technical assistance from the MRC International team.',
+          },
+          {
+            id: 'topic-general',
+            label: 'General Enquiry',
+            text: 'Hello, I have a general enquiry about your products and services.',
+          },
+        ],
+      },
       maintenanceMode: false,
       defaultSeoTitle: 'MRC International — Industrial Engineering & Safety Equipment',
       defaultSeoDescription:

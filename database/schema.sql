@@ -255,10 +255,35 @@ CREATE TABLE IF NOT EXISTS services (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Commercial: Enquiries & Quotations
+-- Commercial: Customers, Counters, Enquiries & Quotations
+CREATE TABLE IF NOT EXISTS customers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email VARCHAR(180) UNIQUE NOT NULL,
+  full_name VARCHAR(120) NOT NULL,
+  company_name VARCHAR(160),
+  phone VARCHAR(50),
+  country VARCHAR(100),
+  enquiry_count INT NOT NULL DEFAULT 0,
+  quotation_count INT NOT NULL DEFAULT 0,
+  last_submission_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_customers_email ON customers(email);
+CREATE INDEX IF NOT EXISTS idx_customers_last_submission ON customers(last_submission_at DESC);
+
+CREATE TABLE IF NOT EXISTS submission_counters (
+  year INT PRIMARY KEY,
+  rfq_counter INT NOT NULL DEFAULT 0,
+  enquiry_counter INT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS enquiries (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   reference_number VARCHAR(32) UNIQUE NOT NULL,
+  customer_id UUID REFERENCES customers(id) ON DELETE SET NULL,
   enquiry_type VARCHAR(24) NOT NULL,
   full_name VARCHAR(120) NOT NULL,
   company_name VARCHAR(160),
@@ -266,41 +291,59 @@ CREATE TABLE IF NOT EXISTS enquiries (
   phone VARCHAR(50),
   country VARCHAR(100),
   category_id UUID REFERENCES product_categories(id) ON DELETE SET NULL,
+  category_name_snapshot VARCHAR(120),
   product_id UUID REFERENCES products(id) ON DELETE SET NULL,
+  product_name_snapshot VARCHAR(180),
   service_id UUID REFERENCES services(id) ON DELETE SET NULL,
+  service_name_snapshot VARCHAR(180),
   search_term VARCHAR(120),
   message TEXT,
+  attachments JSONB NOT NULL DEFAULT '[]'::jsonb,
   status VARCHAR(24) NOT NULL DEFAULT 'NEW',
   assigned_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
   follow_up_date DATE,
   email_status VARCHAR(16) NOT NULL DEFAULT 'QUEUED',
+  ack_email_status VARCHAR(16) NOT NULL DEFAULT 'QUEUED',
   idempotency_key VARCHAR(120) UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE INDEX IF NOT EXISTS idx_enquiries_created_at ON enquiries(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_enquiries_status ON enquiries(status);
+CREATE INDEX IF NOT EXISTS idx_enquiries_email ON enquiries(email);
+
 CREATE TABLE IF NOT EXISTS quotation_requests (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   reference_number VARCHAR(32) UNIQUE NOT NULL,
+  customer_id UUID REFERENCES customers(id) ON DELETE SET NULL,
   full_name VARCHAR(120) NOT NULL,
   company_name VARCHAR(160),
   email VARCHAR(180) NOT NULL,
   phone VARCHAR(50),
   country VARCHAR(100),
   additional_requirements TEXT,
+  attachments JSONB NOT NULL DEFAULT '[]'::jsonb,
   status VARCHAR(24) NOT NULL DEFAULT 'NEW',
   assigned_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
   follow_up_date DATE,
   email_status VARCHAR(16) NOT NULL DEFAULT 'QUEUED',
+  ack_email_status VARCHAR(16) NOT NULL DEFAULT 'QUEUED',
   idempotency_key VARCHAR(120) UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE INDEX IF NOT EXISTS idx_quotations_created_at ON quotation_requests(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_quotations_status ON quotation_requests(status);
+CREATE INDEX IF NOT EXISTS idx_quotations_email ON quotation_requests(email);
+
 CREATE TABLE IF NOT EXISTS quotation_items (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   quotation_id UUID NOT NULL REFERENCES quotation_requests(id) ON DELETE CASCADE,
   product_id UUID REFERENCES products(id) ON DELETE SET NULL,
+  product_slug_snapshot VARCHAR(160),
+  variant_id VARCHAR(80),
   -- Snapshot protects historical quotations when catalogue entries change
   product_name_snapshot VARCHAR(180) NOT NULL,
   category_name_snapshot VARCHAR(120) NOT NULL,
@@ -309,6 +352,8 @@ CREATE TABLE IF NOT EXISTS quotation_items (
   sku_snapshot VARCHAR(120),
   quantity INT NOT NULL CHECK (quantity >= 1)
 );
+
+CREATE INDEX IF NOT EXISTS idx_quotation_items_quotation ON quotation_items(quotation_id);
 
 CREATE TABLE IF NOT EXISTS internal_notes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -319,6 +364,8 @@ CREATE TABLE IF NOT EXISTS internal_notes (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE INDEX IF NOT EXISTS idx_internal_notes_entity ON internal_notes(entity_type, entity_id);
+
 CREATE TABLE IF NOT EXISTS status_history (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   entity_type VARCHAR(20) NOT NULL,
@@ -326,8 +373,11 @@ CREATE TABLE IF NOT EXISTS status_history (
   from_status VARCHAR(24) NOT NULL,
   to_status VARCHAR(24) NOT NULL,
   changed_by VARCHAR(120) NOT NULL,
+  note TEXT,
   changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE INDEX IF NOT EXISTS idx_status_history_entity ON status_history(entity_type, entity_id);
 
 -- Media, Email & Audit
 CREATE TABLE IF NOT EXISTS media_assets (
@@ -355,6 +405,8 @@ CREATE TABLE IF NOT EXISTS email_delivery_logs (
   related_type VARCHAR(20) NOT NULL,
   related_id VARCHAR(64) NOT NULL,
   reference_number VARCHAR(32) NOT NULL,
+  recipient_role VARCHAR(16) NOT NULL DEFAULT 'INTERNAL',
+  dedupe_key VARCHAR(180) UNIQUE,
   recipients TEXT[] NOT NULL,
   cc TEXT[] NOT NULL DEFAULT '{}',
   reply_to VARCHAR(180),
@@ -362,11 +414,17 @@ CREATE TABLE IF NOT EXISTS email_delivery_logs (
   html_body TEXT NOT NULL,
   status VARCHAR(16) NOT NULL,
   provider_used VARCHAR(32),
+  provider_message_id VARCHAR(200),
   error_message TEXT,
   attempts INT NOT NULL DEFAULT 1,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  last_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  last_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  sent_at TIMESTAMPTZ
 );
+
+CREATE INDEX IF NOT EXISTS idx_email_logs_created_at ON email_delivery_logs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_email_logs_status ON email_delivery_logs(status);
+CREATE INDEX IF NOT EXISTS idx_email_logs_reference ON email_delivery_logs(reference_number);
 
 CREATE TABLE IF NOT EXISTS audit_logs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -50,6 +50,7 @@ export interface SessionRecord {
   tokenHash: string;
   userId: string;
   createdAt: string;
+  lastActivityAt?: string;
   expiresAt: string;
 }
 
@@ -223,6 +224,8 @@ export interface NavigationItem {
   parentId?: string;
   displayOrder: number;
   visible: boolean;
+  openInNewTab?: boolean;
+  isCta?: boolean;
 }
 
 export interface ThemeSettings {
@@ -241,7 +244,28 @@ export interface ThemeSettings {
   animationsEnabled: boolean;
   logoText: string;
   logoImageUrl?: string;
+  colorMode?: 'light' | 'dark';
   updatedAt: string;
+}
+
+export interface QuickConnectTopic {
+  id: string;
+  label: string;
+  text: string;
+}
+
+export interface QuickConnectSettings {
+  enabled: boolean;
+  title: string;
+  statusText: string;
+  greeting: string;
+  whatsappNumber: string;
+  whatsappDisplay: string;
+  email: string;
+  mobile: string;
+  mobileHref: string;
+  defaultMessage: string;
+  topics: QuickConnectTopic[];
 }
 
 export interface WebsiteSettings {
@@ -255,6 +279,14 @@ export interface WebsiteSettings {
   landline: string;
   landlineHref: string;
   copyrightText: string;
+  footerCreditText?: string;
+  partnersEyebrow?: string;
+  partnersHeadline?: string;
+  partnersDescription?: string;
+  whyChooseUsEyebrow?: string;
+  whyChooseUsHeadline?: string;
+  whyChooseUsDescription?: string;
+  quickConnect?: QuickConnectSettings;
   maintenanceMode: boolean;
   defaultSeoTitle: string;
   defaultSeoDescription: string;
@@ -308,9 +340,24 @@ export interface FormAttachment {
   url: string;
 }
 
+export interface CustomerRecord {
+  id: string;
+  email: string;
+  fullName: string;
+  companyName?: string;
+  phone?: string;
+  country?: string;
+  enquiryCount: number;
+  quotationCount: number;
+  lastSubmissionAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface EnquiryRecord {
   id: string;
   referenceNumber: string;
+  customerId?: string;
   enquiryType: EnquiryType;
   fullName: string;
   companyName?: string;
@@ -332,6 +379,7 @@ export interface EnquiryRecord {
   internalNotes: InternalNote[];
   statusHistory: StatusHistoryEntry[];
   emailStatus: EmailDeliveryStatus;
+  ackEmailStatus?: EmailDeliveryStatus;
   idempotencyKey?: string;
   createdAt: string;
   updatedAt: string;
@@ -353,6 +401,7 @@ export interface QuotationItemSnapshot {
 export interface QuotationRequest {
   id: string;
   referenceNumber: string;
+  customerId?: string;
   fullName: string;
   companyName?: string;
   email: string;
@@ -367,6 +416,7 @@ export interface QuotationRequest {
   internalNotes: InternalNote[];
   statusHistory: StatusHistoryEntry[];
   emailStatus: EmailDeliveryStatus;
+  ackEmailStatus?: EmailDeliveryStatus;
   idempotencyKey?: string;
   createdAt: string;
   updatedAt: string;
@@ -389,6 +439,8 @@ export interface EmailDeliveryLog {
   relatedType: 'ENQUIRY' | 'QUOTATION' | 'TEST';
   relatedId: string;
   referenceNumber: string;
+  recipientRole?: 'INTERNAL' | 'CUSTOMER' | 'TEST';
+  dedupeKey?: string;
   to: string[];
   cc: string[];
   replyTo?: string;
@@ -396,10 +448,12 @@ export interface EmailDeliveryLog {
   htmlBody: string;
   status: EmailDeliveryStatus;
   providerUsed: string;
+  providerMessageId?: string;
   errorMessage?: string;
   attempts: number;
   createdAt: string;
   lastAttemptAt: string;
+  sentAt?: string;
 }
 
 export interface AuditLog {

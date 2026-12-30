@@ -56,7 +56,7 @@ export const DashboardView: React.FC<{ token: string; onNavigate: (tab: string) 
     return (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">
         {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className="h-24 rounded-lg bg-[#EDE2D0]" />
+          <div key={i} className="h-24 rounded-lg bg-[var(--color-surface-alt)]" />
         ))}
       </div>
     );
@@ -64,7 +64,7 @@ export const DashboardView: React.FC<{ token: string; onNavigate: (tab: string) 
 
   if (error || !data) {
     return (
-      <div className="p-4 rounded-lg bg-[#FCE3E1] border border-[#E66B68] text-sm text-[#282421]">
+      <div className="p-4 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-[#8F2826] text-sm text-[var(--color-ink)]">
         {error || 'Dashboard data unavailable.'}
       </div>
     );
@@ -85,8 +85,8 @@ export const DashboardView: React.FC<{ token: string; onNavigate: (tab: string) 
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="font-display text-3xl text-[#282421] font-medium">Dashboard</h1>
-        <p className="text-sm text-[#645C54] mt-1">
+        <h1 className="font-display text-3xl text-[var(--color-ink)] font-medium">Dashboard</h1>
+        <p className="text-sm text-[var(--color-text-secondary)] mt-1">
           Live metrics calculated directly from stored catalogue, enquiry, and quotation records.
         </p>
       </div>
@@ -98,51 +98,51 @@ export const DashboardView: React.FC<{ token: string; onNavigate: (tab: string) 
             key={s.label}
             type="button"
             onClick={() => onNavigate(s.tab)}
-            className="text-left p-5 rounded-[10px] border border-[#DED3C4] bg-[#FFFEFA] hover:border-[#C5A36A] transition-colors cursor-pointer"
+            className="text-left p-5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-gold)] transition-colors cursor-pointer"
           >
-            <p className="text-xs font-medium text-[#645C54]">{s.label}</p>
-            <p className="mt-2 font-display text-3xl text-[#282421] tabular-nums">{s.value}</p>
+            <p className="text-xs font-medium text-[var(--color-text-secondary)]">{s.label}</p>
+            <p className="mt-2 font-display text-3xl text-[var(--color-ink)] tabular-nums">{s.value}</p>
           </button>
         ))}
       </div>
 
       {/* 7-day Submissions Trend + Top Requested */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 p-6 rounded-[10px] border border-[#DED3C4] bg-[#FFFEFA]">
-          <h2 className="font-display text-xl text-[#282421] mb-1">Enquiry &amp; Quotation Activity</h2>
-          <p className="text-xs text-[#645C54] mb-5">Last 7 calendar days</p>
+        <div className="lg:col-span-7 p-6 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)]">
+          <h2 className="font-display text-xl text-[var(--color-ink)] mb-1">Enquiry &amp; Quotation Activity</h2>
+          <p className="text-xs text-[var(--color-text-secondary)] mb-5">Last 7 calendar days</p>
           <div className="h-[240px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.trends} margin={{ top: 4, right: 8, left: -24, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#EDE2D0" />
-                <XAxis dataKey="date" tick={{ fill: '#645C54', fontSize: 12 }} />
-                <YAxis allowDecimals={false} tick={{ fill: '#645C54', fontSize: 12 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+                <XAxis dataKey="date" tick={{ fill: 'var(--color-text-secondary)', fontSize: 12 }} />
+                <YAxis allowDecimals={false} tick={{ fill: 'var(--color-text-secondary)', fontSize: 12 }} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#FFFFFF',
-                    borderColor: '#C5A36A',
+                    backgroundColor: 'var(--color-surface)',
+                    borderColor: 'var(--color-gold)',
                     borderRadius: 8,
                     fontSize: 12,
                   }}
                 />
-                <Bar dataKey="quotations" name="Quotations" fill="#F28B88" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="enquiries" name="Enquiries" fill="#C5A36A" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="quotations" name="Quotations" fill="var(--color-navy)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="enquiries" name="Enquiries" fill="var(--color-gold)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="lg:col-span-5 p-6 rounded-[10px] border border-[#DED3C4] bg-[#FFFEFA] space-y-6">
+        <div className="lg:col-span-5 p-6 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] space-y-6">
           <div>
-            <h2 className="font-display text-xl text-[#282421] mb-3">Most Requested Products</h2>
+            <h2 className="font-display text-xl text-[var(--color-ink)] mb-3">Most Requested Products</h2>
             {data.topProducts.length === 0 ? (
-              <p className="text-xs text-[#756A60]">No product requests recorded yet.</p>
+              <p className="text-xs text-[var(--color-text-muted)]">No product requests recorded yet.</p>
             ) : (
               <ul className="space-y-2.5 text-sm">
                 {data.topProducts.map((p) => (
-                  <li key={p.name} className="flex items-center justify-between border-b border-[#EDE2D0] pb-2">
-                    <span className="text-[#282421] truncate pr-3">{p.name}</span>
-                    <span className="font-semibold tabular-nums text-[#96744A]">{p.count}</span>
+                  <li key={p.name} className="flex items-center justify-between border-b border-[var(--color-border)] pb-2">
+                    <span className="text-[var(--color-ink)] truncate pr-3">{p.name}</span>
+                    <span className="font-semibold tabular-nums text-[var(--color-gold)]">{p.count}</span>
                   </li>
                 ))}
               </ul>
@@ -150,15 +150,15 @@ export const DashboardView: React.FC<{ token: string; onNavigate: (tab: string) 
           </div>
 
           <div>
-            <h2 className="font-display text-xl text-[#282421] mb-3">Most Requested Services</h2>
+            <h2 className="font-display text-xl text-[var(--color-ink)] mb-3">Most Requested Services</h2>
             {data.topServices.length === 0 ? (
-              <p className="text-xs text-[#756A60]">No service enquiries recorded yet.</p>
+              <p className="text-xs text-[var(--color-text-muted)]">No service enquiries recorded yet.</p>
             ) : (
               <ul className="space-y-2.5 text-sm">
                 {data.topServices.map((s) => (
-                  <li key={s.name} className="flex items-center justify-between border-b border-[#EDE2D0] pb-2">
-                    <span className="text-[#282421] truncate pr-3">{s.name}</span>
-                    <span className="font-semibold tabular-nums text-[#96744A]">{s.count}</span>
+                  <li key={s.name} className="flex items-center justify-between border-b border-[var(--color-border)] pb-2">
+                    <span className="text-[var(--color-ink)] truncate pr-3">{s.name}</span>
+                    <span className="font-semibold tabular-nums text-[var(--color-gold)]">{s.count}</span>
                   </li>
                 ))}
               </ul>
@@ -168,19 +168,19 @@ export const DashboardView: React.FC<{ token: string; onNavigate: (tab: string) 
       </div>
 
       {/* Recent Submissions */}
-      <div className="rounded-[10px] border border-[#DED3C4] bg-[#FFFEFA] overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#DED3C4] flex items-center justify-between">
-          <h2 className="font-display text-xl text-[#282421]">Recent Submissions</h2>
+      <div className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
+        <div className="px-6 py-4 border-b border-[var(--color-border)] flex items-center justify-between">
+          <h2 className="font-display text-xl text-[var(--color-ink)]">Recent Submissions</h2>
         </div>
         {data.recentSubmissions.length === 0 ? (
-          <p className="p-6 text-sm text-[#645C54]">
+          <p className="p-6 text-sm text-[var(--color-text-secondary)]">
             No enquiries or quotation requests have been submitted yet.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[680px]">
               <thead>
-                <tr className="bg-[#F3EBDE] text-xs uppercase tracking-wider text-[#645C54]">
+                <tr className="bg-[var(--color-surface-alt)] text-xs uppercase tracking-wider text-[var(--color-text-secondary)]">
                   <th className="py-3 px-5 font-semibold">Reference</th>
                   <th className="py-3 px-5 font-semibold">Type</th>
                   <th className="py-3 px-5 font-semibold">Customer</th>
@@ -194,17 +194,17 @@ export const DashboardView: React.FC<{ token: string; onNavigate: (tab: string) 
                   <tr
                     key={sub.id}
                     onClick={() => onNavigate(sub.type === 'QUOTATION' ? 'quotations' : 'enquiries')}
-                    className="border-t border-[#EDE2D0] text-sm hover:bg-[#FAF7F0] cursor-pointer"
+                    className="border-t border-[var(--color-border)] text-sm hover:bg-[var(--color-bg)] cursor-pointer"
                   >
-                    <td className="py-3 px-5 font-semibold tabular-nums text-[#282421]">{sub.referenceNumber}</td>
-                    <td className="py-3 px-5 text-[#645C54]">{sub.type}</td>
-                    <td className="py-3 px-5 text-[#282421]">
+                    <td className="py-3 px-5 font-semibold tabular-nums text-[var(--color-ink)]">{sub.referenceNumber}</td>
+                    <td className="py-3 px-5 text-[var(--color-text-secondary)]">{sub.type}</td>
+                    <td className="py-3 px-5 text-[var(--color-ink)]">
                       {sub.customerName}
                       {sub.companyName ? ` · ${sub.companyName}` : ''}
                     </td>
-                    <td className="py-3 px-5 text-[#645C54]">{sub.summary}</td>
-                    <td className="py-3 px-5 text-[#282421] font-medium">{sub.status.replaceAll('_', ' ')}</td>
-                    <td className="py-3 px-5 text-[#645C54] tabular-nums">
+                    <td className="py-3 px-5 text-[var(--color-text-secondary)]">{sub.summary}</td>
+                    <td className="py-3 px-5 text-[var(--color-ink)] font-medium">{sub.status.replaceAll('_', ' ')}</td>
+                    <td className="py-3 px-5 text-[var(--color-text-secondary)] tabular-nums">
                       {new Date(sub.createdAt).toLocaleDateString()}
                     </td>
                   </tr>
