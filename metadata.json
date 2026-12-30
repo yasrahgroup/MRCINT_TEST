@@ -1,0 +1,6 @@
+{
+  "name": "MRC International",
+  "description": "Industrial fans and motors, semiconductor components, personal safety equipment, technical services, and B2B quotation platform based in Ajman, United Arab Emirates.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

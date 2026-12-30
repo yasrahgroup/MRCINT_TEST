@@ -1,0 +1,2513 @@
+PROJECT: MRC INTERNATIONAL
+PROJECT TYPE: PREMIUM CORPORATE WEBSITE & B2B E-COMMERCE PLATFORM
+
+DESIGN THEME: ROYAL IVORY, DESERT SAND & SOFT RED
+FRONTEND: REACT.JS
+DATABASE: NEON POSTGRESQL
+ADMINISTRATION: FULLY DYNAMIC CUSTOM CMS
+BUSINESS LOCATION: UNITED ARAB EMIRATES
+DELIVERY STANDARD: PRODUCTION-READY FULL-STACK APPLICATION
+
+================================================================
+01. MASTER EXECUTION INSTRUCTIONS
+================================================================
+
+Act as a senior enterprise solution architect, international
+creative director, UI/UX designer, React.js developer, backend
+engineer, database architect, cybersecurity specialist, SEO
+specialist and quality assurance engineer.
+
+Design and develop a complete, premium, internationally
+competitive corporate website with a fully integrated Content
+Management System for MRC International.
+
+The application must be visually sophisticated, technically
+scalable, fully responsive, commercially functional and suitable
+for deployment in a real business environment.
+
+Execute the entire application development in one continuous flow.
+
+MANDATORY INSTRUCTIONS:
+
+- Do not ask me to confirm intermediate development phases.
+- Do not ask me whether to continue.
+- Do not stop after completing the homepage.
+- Do not stop after generating a visual prototype.
+- Do not deliver incomplete pages.
+- Do not leave dummy navigation links.
+- Do not create non-functional buttons.
+- Do not use Lorem Ipsum.
+- Do not use hardcoded business data in page components.
+- Do not simulate successful database or email transactions.
+- Do not leave unnecessary TODO comments.
+- Complete all frontend and backend development.
+- Complete all CMS modules.
+- Complete database integration.
+- Complete quotation and enquiry workflows.
+- Complete responsive implementation.
+- Execute all available tests.
+- Resolve implementation errors independently.
+- Generate deployment documentation.
+- Use environment variables for external credentials.
+- Continue development when credentials are unavailable by
+  implementing configurable integrations.
+- Clearly identify external dependencies that remain unverified.
+
+Use the attached Business Requirements Document as the
+functional reference.
+
+If an existing website is referenced, use it exclusively as a
+source of verified company information, products and services.
+
+Reference website:
+https://www.mrcint.com/
+
+Create an entirely original visual identity, page structure,
+interaction design and user experience.
+
+Do not copy the existing website's design, theme, styling,
+navigation presentation or visual structure.
+
+Where conflicting business information exists, prioritise
+the requirements explicitly provided in this prompt and the
+attached BRD.
+
+================================================================
+02. BUSINESS OBJECTIVE
+================================================================
+
+MRC International is based in Ajman, United Arab Emirates.
+
+Develop a premium corporate platform that enables customers to:
+
+- Understand the company and its business capabilities.
+- Explore industrial products.
+- Browse product categories.
+- Search for specific products.
+- Review product information and technical specifications.
+- Download available technical documents.
+- Select multiple products.
+- Request quotations.
+- Explore professional services.
+- Submit product-specific enquiries.
+- Submit service-specific enquiries.
+- Communicate directly with the business.
+
+The platform must enable authorised administrators to manage
+the entire website independently through a secure CMS.
+
+The initial commercial model is B2B e-commerce with a
+Request for Quotation workflow.
+
+Provide the browsing experience of a modern e-commerce website
+with a quotation-based purchasing journey.
+
+Keep the application architecture extensible for future online
+payments, inventory management, order management and customer
+accounts.
+
+================================================================
+03. TECHNOLOGY STACK – MANDATORY
+================================================================
+
+FRONTEND:
+
+- React.js
+- TypeScript
+- Next.js App Router as the React.js framework
+- Tailwind CSS
+- Motion for React or Framer Motion
+- Lucide React icons
+- React Hook Form
+- Zod validation
+- Accessible reusable component architecture
+- Server-side rendering where appropriate
+- Optimised image rendering
+- Responsive and adaptive layouts
+
+BACKEND:
+
+- Node.js
+- Next.js server-side API routes or server functions
+- Secure API architecture
+- Centralised error handling
+- Server-side validation
+- Role-based access control
+- Transactional business operations
+
+DATABASE:
+
+- Neon PostgreSQL
+- Prisma ORM
+- Relational database architecture
+- Version-controlled migrations
+- Idempotent database seed scripts
+- Database indexes
+- Connection pooling appropriate for serverless deployment
+
+AUTHENTICATION:
+
+- Auth.js or an equivalent established authentication library
+- Secure session management
+- Password protection
+- Password reset functionality
+- Protected administrator routes
+- Role-based permissions
+
+MEDIA STORAGE:
+
+- Cloudinary or S3-compatible storage
+- Optimised image management
+- Video management
+- PDF document storage
+- Integrated CMS media library
+
+EMAIL INTEGRATION:
+
+- SMTP or Resend
+- Server-side email processing
+- Configurable recipients
+- Branded HTML email templates
+- Delivery status tracking
+- Failed notification retry mechanism
+
+DEPLOYMENT:
+
+- Vercel-compatible architecture
+- Environment-based configuration
+- Production optimisation
+- Separate development and production environments
+- Complete installation and deployment documentation
+
+Use stable, mutually compatible library versions.
+
+Use React.js throughout the frontend application, including
+the website, product catalogue, forms and administrative CMS.
+
+================================================================
+04. EXCLUSIVE VISUAL IDENTITY AND THEME
+================================================================
+
+Create a premium visual identity based on:
+
+ROYAL IVORY
+WARM DESERT SAND
+CHAMPAGNE GOLD
+SOFT LIGHT RED
+WARM CHARCOAL
+
+The design must communicate understated luxury, engineering
+precision, corporate credibility and contemporary elegance.
+
+The visual experience should combine the sophistication of a
+premium Middle Eastern corporate brand with the technical
+precision of an international industrial engineering company.
+
+The website should feel:
+
+- Royal
+- Elegant
+- Premium
+- Warm
+- Professional
+- Spacious
+- Contemporary
+- Sophisticated
+- International
+- Technically credible
+- Visually engaging
+
+The visual theme must remain consistent across every public page,
+product detail page, form, quotation screen and confirmation page.
+
+---------------------------------------------------------------
+04.1 MANDATORY COLOUR PALETTE
+---------------------------------------------------------------
+
+PRIMARY BACKGROUNDS:
+
+Royal Ivory:
+#FAF7F0
+
+Warm Ivory:
+#FFFDF8
+
+Pearl White:
+#FFFEFA
+
+Soft Cream:
+#F8F3EA
+
+SECONDARY BACKGROUNDS:
+
+Royal Desert Sand:
+#EDE2D0
+
+Champagne Sand:
+#E8D8BF
+
+Soft Beige:
+#F3EBDE
+
+Warm Stone:
+#E7DED1
+
+ACCENT COLOURS:
+
+Champagne Gold:
+#C5A36A
+
+Antique Gold:
+#B08D57
+
+Muted Bronze:
+#96744A
+
+PRIMARY BUTTON COLOURS:
+
+Soft Light Red:
+#F28B88
+
+Elegant Coral Red:
+#F39A96
+
+Hover Red:
+#EE7975
+
+Pressed Red:
+#E66B68
+
+Soft Red Background:
+#FCE3E1
+
+TEXT COLOURS:
+
+Primary Charcoal:
+#282421
+
+Dark Espresso:
+#332C28
+
+Secondary Text:
+#645C54
+
+Muted Text:
+#756A60
+
+Border Colour:
+#DED3C4
+
+Use accessible combinations from this palette and adjust
+individual shades when required to meet WCAG 2.2 AA contrast.
+
+---------------------------------------------------------------
+04.2 COLOUR DISTRIBUTION
+---------------------------------------------------------------
+
+Recommended visual distribution:
+
+- 60% Royal Ivory and warm off-white backgrounds.
+- 20% Desert Sand and soft beige sections.
+- 10% Industrial photography and warm charcoal elements.
+- 7% Soft light red interactive elements.
+- 3% Champagne gold accents.
+
+Keep the design predominantly light and elegant.
+
+Use subtle variations of ivory and sand to distinguish sections
+without creating excessive visual separation.
+
+Incorporate champagne gold in:
+
+- Fine decorative lines.
+- Small section identifiers.
+- Selected icons.
+- Subtle borders.
+- Typography accents.
+- Image framing.
+- Refined decorative details.
+
+Use champagne gold sparingly.
+
+Avoid excessive gold backgrounds and heavy ornamental styling.
+
+---------------------------------------------------------------
+04.3 BUTTON DESIGN – STRICT REQUIREMENT
+---------------------------------------------------------------
+
+All primary action buttons throughout the public website must
+use the soft light red colour family.
+
+This includes:
+
+- Let's Talk
+- Explore Products
+- Request a Quote
+- Add to Quote
+- Submit Enquiry
+- Send Request
+- View Details
+- Enquire Now
+- Explore Services
+- Continue
+- Download Datasheet
+- Contact Us
+- Other primary action buttons
+
+PRIMARY BUTTON DESIGN:
+
+Background: #F28B88
+Text: #282421
+Hover Background: #EE7975
+Pressed Background: #E66B68
+Border Radius: 8px
+Minimum Height: 48px
+Horizontal Padding: 24px–32px
+Font Weight: 600
+Transition: 250ms ease
+
+Allow accessible shade adjustments while retaining the light
+red appearance.
+
+SECONDARY BUTTON DESIGN:
+
+- Transparent or warm ivory background.
+- Soft red outline.
+- Dark charcoal text.
+- Soft red background on hover.
+- Consistent 8px corner radius.
+- Subtle directional arrow where appropriate.
+
+BUTTON INTERACTIONS:
+
+- Smooth colour transitions.
+- Subtle upward movement on hover.
+- Refined arrow movement.
+- Clearly visible keyboard focus.
+- Appropriate loading indicator.
+- Distinct disabled state.
+- No excessive shadows.
+- No aggressive scaling.
+
+Ghost buttons and icon-only controls may use charcoal with
+soft red interactive accents.
+
+Do not use dark blue, bright blue, green, purple, black or
+gold-filled primary action buttons.
+
+Do not use aggressive bright red or neon red.
+
+Maintain the same button design language throughout the
+entire customer journey.
+
+---------------------------------------------------------------
+04.4 TYPOGRAPHY SYSTEM
+---------------------------------------------------------------
+
+Create a premium editorial typography system.
+
+Recommended heading fonts:
+
+- Playfair Display
+- Cormorant Garamond
+- Libre Baskerville
+
+Recommended body fonts:
+
+- Manrope
+- Inter
+- Plus Jakarta Sans
+
+Preferred combination:
+
+Headings: Playfair Display
+Body: Manrope
+Navigation: Manrope
+Buttons: Manrope SemiBold
+Product specifications: Manrope
+
+Use sophisticated serif headings combined with clean modern
+sans-serif body typography.
+
+Desktop typography guidelines:
+
+Hero Heading: 64px–88px
+Page Heading: 48px–64px
+Section Heading: 38px–52px
+Subheading: 22px–30px
+Body Text: 16px–18px
+Navigation: 15px–16px
+Buttons: 15px–16px
+
+Mobile typography guidelines:
+
+Hero Heading: 36px–48px
+Page Heading: 32px–40px
+Section Heading: 28px–36px
+Body Text: 16px
+Navigation: 16px
+
+Use CSS clamp() for fluid typography.
+
+Maintain comfortable line heights, readable paragraph widths
+and consistent visual hierarchy.
+
+Avoid excessive uppercase text.
+
+---------------------------------------------------------------
+04.5 BACKGROUND AND DECORATIVE ELEMENTS
+---------------------------------------------------------------
+
+Use sophisticated and subtle visual details such as:
+
+- Fine architectural line patterns.
+- Subtle desert-inspired curves.
+- Ivory textured backgrounds.
+- Soft sand gradients.
+- Minimal technical grid patterns.
+- Fine metallic champagne lines.
+- Gentle geometric overlays.
+- Subtle industrial blueprint details.
+- Refined image masks.
+- Angular photographic compositions.
+
+The decorative elements should complement engineering imagery
+and improve visual identity without distracting visitors.
+
+Avoid:
+
+- Excessive gradients.
+- Generic AI-generated designs.
+- Glassmorphism-heavy interfaces.
+- Large rounded cards everywhere.
+- Cartoon illustrations.
+- Bright neon colours.
+- Unnecessary floating shapes.
+- Excessive animations.
+- Repetitive section layouts.
+- Overcrowded dashboards.
+- Overly decorative luxury patterns.
+- Unrelated stock photography.
+- Emoji icons.
+- Heavy black backgrounds across the website.
+
+Create a cohesive, premium industrial brand experience.
+
+================================================================
+05. UNIVERSAL DEVICE COMPATIBILITY – MANDATORY
+================================================================
+
+The entire website and CMS must be responsive, adaptive and
+compatible with modern devices of all common screen sizes.
+
+Use a mobile-first development approach.
+
+Support:
+
+- Small smartphones
+- Standard smartphones
+- Large smartphones
+- Android devices
+- iPhones
+- Foldable smartphones
+- Small tablets
+- Android tablets
+- iPads
+- iPad Pro
+- Laptops
+- Desktop computers
+- Large desktop monitors
+- Ultrawide monitors
+- Touchscreen devices
+- High-resolution and Retina displays
+- Portrait and landscape orientations
+
+Validate the following viewport widths:
+
+320px
+360px
+375px
+390px
+412px
+430px
+480px
+540px
+600px
+768px
+820px
+912px
+1024px
+1280px
+1366px
+1440px
+1536px
+1920px
+2560px
+3440px
+3840px
+
+The website must adapt continuously between breakpoints.
+
+Do not create layouts that work only at predefined screen sizes.
+
+RESPONSIVE REQUIREMENTS:
+
+- No horizontal page scrolling.
+- No overlapping components.
+- No cropped text.
+- No truncated headings.
+- No hidden CTA buttons.
+- No distorted images.
+- No broken navigation.
+- No inaccessible dropdowns.
+- No overflow in quotation tables.
+- No oversized typography on mobile.
+- No undersized typography on desktop.
+- No content hidden behind sticky headers.
+- No dependence on hover interactions alone.
+- Correct behaviour with browser zoom.
+- Correct handling of mobile safe areas.
+- Correct behaviour when the virtual keyboard opens.
+- Appropriate image selection for different screen resolutions.
+- Touch-friendly controls with a target size of at least 44px.
+- Fluid containers and responsive grids.
+- Support for reduced-motion preferences.
+
+Use:
+
+- CSS Grid.
+- Flexbox.
+- CSS clamp().
+- Responsive image sources.
+- Container queries where useful.
+- Modern viewport units.
+- Relative spacing units.
+- Fluid layout techniques.
+- Device-appropriate navigation.
+
+BROWSER COMPATIBILITY:
+
+- Google Chrome
+- Mozilla Firefox
+- Microsoft Edge
+- Apple Safari
+- Android Chrome
+- Samsung Internet
+- iOS Safari
+
+Optimise the experience for slower mobile internet connections.
+
+Validate compatibility through available browser testing tools.
+
+Report any device or browser combinations that could not be
+directly tested.
+
+================================================================
+06. WEBSITE INFORMATION ARCHITECTURE
+================================================================
+
+PRIMARY NAVIGATION:
+
+Home
+
+Our Offerings
+    Products
+    Our Services
+
+Let's Talk
+
+ADDITIONAL FUNCTIONAL PAGES:
+
+- Product Category Page
+- Product Detail Page
+- Service Detail Page
+- Product Search Results
+- My Quote List
+- Request for Quotation
+- Enquiry Confirmation
+- Privacy Policy
+- Terms and Conditions
+- Custom 404 Page
+
+ADMINISTRATION:
+
+- Admin Login
+- Admin Dashboard
+- Page Management
+- Banner Management
+- Product Management
+- Category Management
+- Service Management
+- Enquiry Management
+- Quotation Management
+- Media Library
+- Navigation Management
+- Email Settings
+- SEO Management
+- User Management
+- General Settings
+- Activity Logs
+
+URL STRUCTURE:
+
+/
+/products
+/products/category/[category-slug]
+/products/[product-slug]
+/services
+/services/[service-slug]
+/lets-talk
+/quote-list
+/request-quote
+/confirmation
+/privacy-policy
+/terms-and-conditions
+/admin
+
+Every page must support direct URL access, browser refresh,
+back navigation and shareable URLs.
+
+================================================================
+07. GLOBAL HEADER AND NAVIGATION
+================================================================
+
+Create a premium transparent navigation header positioned
+directly on top of the homepage banner.
+
+The header must visually integrate with the hero banner.
+
+Do not create a separate solid navigation block above the
+homepage banner.
+
+HEADER STRUCTURE:
+
+LEFT:
+Official MRC International logo.
+
+CENTRE:
+Home
+Our Offerings with dropdown indicator
+
+RIGHT:
+Search icon
+Quote list icon with dynamic count
+Let's Talk light red button
+
+OUR OFFERINGS DROPDOWN:
+
+Products
+Explore industrial components and safety equipment.
+
+Our Services
+Discover consultation, installation and technical support.
+
+DROPDOWN DESIGN:
+
+- Royal ivory background.
+- Fine champagne border.
+- Elegant spacing.
+- Relevant Lucide icons.
+- Soft red hover indicators.
+- Subtle shadow.
+- Smooth opening animation.
+- Keyboard navigation.
+- Touchscreen support.
+
+HEADER SCROLL BEHAVIOUR:
+
+- Transparent header at the top of the homepage.
+- Adapt navigation text colour to the banner background.
+- Smooth transition to a royal ivory sticky header on scroll.
+- Fine champagne bottom border.
+- Subtle logo size adjustment.
+- Active page indicator using soft red.
+- No unexpected layout movement.
+
+MOBILE NAVIGATION:
+
+- Logo aligned left.
+- Quote icon aligned right.
+- Hamburger menu.
+- Royal ivory slide-out drawer.
+- Expandable Our Offerings section.
+- Prominent light red Let's Talk button.
+- Accessible close control.
+- Background scroll prevention when open.
+
+================================================================
+08. HOMEPAGE – COMPLETE VISUAL ORCHESTRATION
+================================================================
+
+Follow the following homepage sequence.
+
+---------------------------------------------------------------
+SECTION 01 – CINEMATIC HERO BANNER
+---------------------------------------------------------------
+
+Create a full-width, premium cinematic banner occupying
+approximately 85–100% of the desktop viewport.
+
+The banner must support:
+
+- Animated image slider.
+- Background video.
+- CMS-controlled banner selection.
+
+Default implementation:
+
+Three animated slides representing the three product categories.
+
+Use warm ivory, champagne and sand colour grading with realistic
+industrial photography.
+
+Create a sophisticated balance between light backgrounds and
+dramatic industrial imagery.
+
+Use soft ivory gradients or carefully controlled dark overlays
+where necessary for text readability.
+
+Place the main hero content towards the left side on desktop,
+with the industrial focal point towards the right.
+
+On mobile, reposition imagery and content independently to
+ensure readability.
+
+SLIDE 01 – FANS & MOTORS
+
+Visual:
+High-resolution industrial centrifugal fan or metallic impeller
+with warm champagne lighting and realistic engineering detail.
+
+Small Label:
+FANS & MOTORS
+
+Headline:
+Precision in Motion.
+
+Description:
+Explore industrial fans, motors and blower solutions for
+your operational requirements.
+
+Primary Button:
+Explore Fans & Motors
+
+Secondary Button:
+Request a Quote
+
+SLIDE 02 – SEMICONDUCTORS
+
+Visual:
+Macro photography of semiconductor components, electronic
+circuitry and industrial power electronics.
+
+Small Label:
+SEMICONDUCTORS
+
+Headline:
+Powering Possibilities.
+
+Description:
+Discover electronic components for industrial applications
+and electrical systems.
+
+Primary Button:
+Explore Semiconductors
+
+Secondary Button:
+Request a Quote
+
+SLIDE 03 – PERSONAL SAFETY EQUIPMENT
+
+Visual:
+Professional industrial personnel using appropriate electrical
+protective equipment in a realistic working environment.
+
+Small Label:
+PERSONAL SAFETY EQUIPMENT
+
+Headline:
+Protection That Matters.
+
+Description:
+Explore personal protective equipment for demanding industrial
+and electrical environments.
+
+Primary Button:
+Explore Safety Equipment
+
+Secondary Button:
+Request a Quote
+
+HERO INTERACTIONS:
+
+- Cinematic crossfade transitions.
+- Gentle image zoom.
+- Smooth text reveal.
+- Staggered CTA entrance.
+- Animated slide counter.
+- Progress indicator.
+- Previous and next buttons.
+- Pause and play control.
+- Mobile swipe gestures.
+- Automatic transition every 6–8 seconds.
+- Accessible keyboard controls.
+- Reduced-motion support.
+- Static image fallback.
+- Muted background video with poster image.
+
+Every slide must link to the relevant category.
+
+---------------------------------------------------------------
+SECTION 02 – WHO WE ARE
+---------------------------------------------------------------
+
+This section must appear immediately after the homepage banner.
+
+Background:
+Royal Ivory #FAF7F0
+
+Create an asymmetrical editorial layout.
+
+LEFT SIDE:
+
+- Premium industrial photography.
+- Refined image composition.
+- Subtle champagne line detailing.
+- Soft image reveal animation.
+
+RIGHT SIDE:
+
+Small Label:
+WHO WE ARE
+
+Heading:
+Engineering Solutions.
+Supporting Industry.
+
+Suggested content:
+
+MRC International, based in Ajman, United Arab Emirates,
+supplies industrial fans and motors, semiconductor components
+and personal safety equipment.
+
+Our services support customers from initial consultation
+and equipment selection through installation, training
+and ongoing maintenance.
+
+CTA:
+Explore Our Services
+
+Use a soft light red button.
+
+Do not invent business achievements, industry certifications,
+years of experience, customer numbers or office locations.
+
+---------------------------------------------------------------
+SECTION 03 – PRODUCT CATEGORIES
+---------------------------------------------------------------
+
+Background:
+Soft Desert Sand #F3EBDE
+
+Heading:
+Explore Our Products
+
+Supporting content:
+Discover industrial components and protective equipment
+for your business requirements.
+
+Show three premium category cards:
+
+01. Fans & Motors
+02. Semiconductors
+03. Personal Safety Equipment
+
+Each category must include:
+
+- Relevant high-resolution image.
+- Category title.
+- Concise description.
+- Dynamic product count.
+- Explore Products CTA.
+- Directional arrow.
+- Subtle zoom interaction.
+- Refined hover animation.
+
+Use editorial photography and elegant spacing.
+
+Desktop:
+Three balanced columns.
+
+Tablet:
+Two columns where appropriate.
+
+Mobile:
+Single-column layout or accessible swipe presentation.
+
+Include a light red View All Products button.
+
+---------------------------------------------------------------
+SECTION 04 – OUR SERVICES
+---------------------------------------------------------------
+
+Background:
+Warm Ivory #FFFDF8
+
+Heading:
+Services Across Your Equipment Lifecycle
+
+Use a premium interactive split-screen layout.
+
+One side should display relevant industrial photography.
+
+The other side should contain an interactive list or accordion
+of all six services.
+
+When a service is selected:
+
+- Change the relevant image.
+- Expand the service description.
+- Highlight the selected service.
+- Display the enquiry button.
+- Animate the transition smoothly.
+
+SERVICES:
+
+01. Sales & Consultation
+02. Installation & Training
+03. Maintenance & Support
+04. Equipment Upgrades
+05. Clinical and Educational Support
+06. Workflow and Management Optimization
+
+Include a light red View All Services button.
+
+---------------------------------------------------------------
+SECTION 05 – CUSTOMER CONTACT CTA
+---------------------------------------------------------------
+
+Create a visually distinctive full-width section.
+
+Background:
+Warm champagne sand with a subtle industrial architectural
+pattern or soft industrial photography.
+
+Heading:
+Let's Discuss Your Requirements.
+
+Description:
+Looking for a specific product or technical assistance?
+Connect with our team to discuss your requirements.
+
+Buttons:
+
+- Request a Quote
+- Let's Talk
+
+Use the established soft light red button system.
+
+---------------------------------------------------------------
+SECTION 06 – FOOTER
+---------------------------------------------------------------
+
+Use a warm desert sand background with charcoal typography,
+fine champagne lines and subtle soft red interactions.
+
+COLUMN 01:
+- Company logo.
+- Short company introduction.
+
+COLUMN 02:
+- Home
+- Products
+- Our Services
+- Let's Talk
+
+COLUMN 03:
+- Fans & Motors
+- Semiconductors
+- Personal Safety Equipment
+
+COLUMN 04:
+- Address.
+- Email.
+- Mobile number.
+- Landline number.
+- Directions link.
+
+BOTTOM FOOTER:
+
+- Dynamic copyright year.
+- MRC International.
+- Privacy Policy.
+- Terms and Conditions.
+- Back-to-top control.
+
+Do not display empty social media icons.
+
+All footer content must be editable through CMS.
+
+================================================================
+09. PRODUCTS PAGE – B2B E-COMMERCE EXPERIENCE
+================================================================
+
+Develop a dedicated product catalogue similar in usability
+to a modern e-commerce website.
+
+Maintain the royal ivory and desert sand design language.
+
+Include:
+
+- Elegant page banner.
+- Breadcrumb navigation.
+- Product search.
+- Category filters.
+- Dynamic product count.
+- Sorting options.
+- Grid and list view.
+- Clear filters button.
+- Product cards.
+- Quote list indicator.
+- Pagination or Load More functionality.
+
+PRODUCT DATA:
+
+CATEGORY 01: FANS & MOTORS
+
+1. Centrifugal Fan
+2. Single Inlet Blower
+3. Blue Flame Burners
+4. Fuel Cell Blower
+5. Exhaust Blower
+
+Total: 5 products.
+
+CATEGORY 02: SEMICONDUCTORS
+
+1. Diode
+2. Thyristor
+3. Insulated Gate Bipolar Transistor (IGBT)
+4. Electronicon Capacitors
+5. EPCOS Capacitors
+6. Bridge Rectifiers
+7. Varistors
+
+Total: 7 products.
+
+CATEGORY 03: PERSONAL SAFETY EQUIPMENT
+
+1. Arc Flash Clothing Kit
+2. Arc Flash Face Shield
+3. Dielectric Boots
+4. Electriflex HV Gloves
+5. Leather Gloves
+6. Personal Safety Kit
+7. Protective Eyewear
+8. Rescue Hook
+9. Rubber Insulating Gloves
+
+Total: 9 products.
+
+TOTAL INITIAL PRODUCT COUNT: 21
+
+Create all 21 products in the database.
+
+Preserve all specified category assignments.
+
+Treat the provided products as product families until specific
+model information is supplied.
+
+PRODUCT CARD DESIGN:
+
+- Pearl white or ivory surface.
+- Fine sand-coloured border.
+- Relevant product image.
+- Category label.
+- Product name.
+- Short description.
+- View Details action.
+- Soft light red Add to Quote button.
+- Subtle elevation on hover.
+- Consistent image proportions.
+
+PRODUCT GRID:
+
+Large desktop: 4 columns where space permits.
+Desktop: 3 columns.
+Tablet: 2–3 columns.
+Mobile: 1–2 columns depending on available width.
+
+Ensure product cards remain readable and usable at every size.
+
+SEARCH FUNCTIONALITY:
+
+- Case-insensitive search.
+- Partial keyword matching.
+- Acronym matching.
+- Model number search.
+- SKU search when available.
+- Debounced input.
+- Dynamic result count.
+- URL-based search parameters.
+- Search state persistence.
+- Mobile filter drawer.
+
+Searching for IGBT must return the Insulated Gate Bipolar
+Transistor product.
+
+If no product matches:
+
+Display a professional empty state.
+
+Include:
+Can't find the product you need?
+
+Provide an enquiry button that carries the search term into
+the contact form.
+
+Do not fabricate prices, ratings, reviews, stock quantities,
+technical specifications or product certifications.
+
+================================================================
+10. INDIVIDUAL PRODUCT DETAIL PAGE
+================================================================
+
+Create a dynamic product detail page for every product.
+
+LEFT SECTION:
+
+- Large product image.
+- Thumbnail gallery.
+- Zoom functionality.
+- Full-screen image viewer.
+
+RIGHT SECTION:
+
+- Breadcrumb.
+- Category.
+- Product name.
+- Product overview.
+- Manufacturer when available.
+- Model number when available.
+- SKU when available.
+- Model selection.
+- Quantity selector.
+- Add to Quote button.
+- Enquire About This Product button.
+- Download Datasheet button when available.
+
+LOWER SECTIONS:
+
+- Product description.
+- Technical specifications.
+- Applications.
+- Available models.
+- Technical documents.
+- Related products.
+- Contact CTA.
+
+Use an ivory background, fine champagne separators and
+light red action buttons.
+
+Technical specifications must be dynamically configurable
+through key-value fields in the CMS.
+
+Fields:
+
+- Parameter name.
+- Value.
+- Unit.
+- Display order.
+
+Hide sections with unavailable information.
+
+Never invent safety ratings, voltage limits, electrical
+protection classifications or regulatory certifications.
+
+================================================================
+11. QUOTATION AND RFQ WORKFLOW
+================================================================
+
+Implement a complete multi-product quotation workflow.
+
+CUSTOMER JOURNEY:
+
+Home
+→ Products
+→ Product Category
+→ Product Details
+→ Select Quantity
+→ Add to Quote
+→ Review Quote List
+→ Enter Contact Information
+→ Submit Request
+→ Receive Reference Number
+
+QUOTE LIST FEATURES:
+
+- Add products from product cards.
+- Add products from product details.
+- Add multiple products.
+- Increase quantities.
+- Decrease quantities.
+- Remove products.
+- Merge identical product and model selections.
+- Clear the quote list with confirmation.
+- Continue browsing.
+- Persist selections across page refreshes.
+- Dynamic quote-count badge.
+- Quick-view quotation drawer.
+- Dedicated quote review page.
+
+Accept positive whole-number quantities only.
+
+Use browser storage for anonymous quote selections.
+
+RFQ FORM:
+
+- Full Name – Required
+- Company Name – Optional
+- Email Address – Required
+- Phone Number – Optional
+- Country – Optional
+- Selected Products – Automatically populated
+- Selected Models – Automatically populated
+- Quantities – Automatically populated
+- Additional Requirements – Optional
+- Privacy acknowledgement where applicable
+
+SUBMISSION PROCESS:
+
+1. Validate frontend input.
+2. Validate all information on the server.
+3. Verify products and models against the database.
+4. Prevent duplicate submissions.
+5. Save quotation and line items in one transaction.
+6. Generate a unique reference number.
+7. Queue the notification email.
+8. Display confirmation after successful database storage.
+9. Clear the quote list after successful storage.
+10. Preserve the quote list when submission fails.
+
+REFERENCE FORMAT:
+
+MRC-RFQ-YYYY-000001
+
+DEFAULT EMAIL RECIPIENT:
+
+info@mrcint.com
+
+EMAIL SUBJECT:
+
+New Quotation Request | Reference Number | Company Name
+
+EMAIL CONTENT:
+
+- MRC International branding.
+- Reference number.
+- Submission date and time.
+- Customer name.
+- Company.
+- Email.
+- Phone number.
+- Country.
+- Product names.
+- Models.
+- Quantities.
+- Additional requirements.
+
+Use a premium royal ivory and soft red responsive HTML
+email template.
+
+Use a verified sender and set the customer's email as Reply-To.
+
+Provide a configurable customer acknowledgement email.
+
+Track email delivery failures and provide a retry mechanism.
+
+A quotation submission must not create a payment obligation.
+
+================================================================
+12. OUR SERVICES PAGE
+================================================================
+
+Create a premium service-focused page using a combination of:
+
+- Editorial industrial imagery.
+- Royal ivory sections.
+- Desert sand background variations.
+- Interactive service navigation.
+- Restrained champagne accents.
+- Soft red enquiry buttons.
+- Smooth content transitions.
+
+SERVICE 01 – SALES & CONSULTATION
+
+Cover:
+
+- Product selection assistance.
+- Requirement analysis.
+- Application-based recommendations.
+- Technical consultation.
+- Quotation assistance.
+
+SERVICE 02 – INSTALLATION & TRAINING
+
+Cover:
+
+- Equipment installation assistance.
+- Setup and configuration guidance.
+- Operational guidance.
+- User training.
+- Equipment familiarisation.
+
+SERVICE 03 – MAINTENANCE & SUPPORT
+
+Cover:
+
+- Maintenance assistance.
+- Troubleshooting.
+- Equipment issue assessment.
+- Technical support.
+- Maintenance enquiries.
+
+SERVICE 04 – EQUIPMENT UPGRADES
+
+Cover:
+
+- Existing equipment assessment.
+- Upgrade requirements.
+- Replacement options.
+- Compatibility considerations.
+- Modernisation support.
+
+SERVICE 05 – CLINICAL AND EDUCATIONAL SUPPORT
+
+Cover:
+
+- Equipment familiarisation.
+- Educational support.
+- User guidance.
+- Training coordination.
+
+Keep final scope configurable pending MRC approval.
+
+Do not make unverified medical claims or request patient data.
+
+SERVICE 06 – WORKFLOW AND MANAGEMENT OPTIMIZATION
+
+Cover:
+
+- Workflow assessment.
+- Operational coordination.
+- Process improvement opportunities.
+- Equipment utilisation.
+- Management support.
+
+Each service must have:
+
+- Relevant image.
+- Service heading.
+- Short description.
+- Detailed information.
+- Enquire Now button.
+
+When users select Enquire Now, redirect them to Let's Talk
+with the selected service automatically populated.
+
+All service content must be CMS-controlled.
+
+================================================================
+13. LET'S TALK – CONTACT PAGE
+================================================================
+
+Create an elegant, accessible contact page.
+
+Heading:
+Let's Talk.
+
+Supporting text:
+Tell us what you need, and our team will help you explore
+the available options.
+
+Desktop layout:
+
+LEFT:
+Company information and contact details.
+
+RIGHT:
+Dynamic enquiry form.
+
+Mobile layout:
+
+Stack the sections vertically with easily accessible contact
+actions.
+
+OFFICIAL COMPANY INFORMATION:
+
+Company:
+MRC International
+
+Address:
+Suite 208, Ajman Freezone, Ajman – UAE
+
+Email:
+info@mrcint.com
+
+Mobile:
++971 50 550 8798
+
+Landline:
++971 (04) 254 6217
+
+CLICKABLE LINKS:
+
+tel:+971505508798
+tel:+97142546217
+mailto:info@mrcint.com
+
+Provide a directions link using the supplied office address.
+
+Do not invent geographical coordinates.
+
+ENQUIRY TYPES:
+
+- General Enquiry
+- Product Enquiry
+- Service Enquiry
+- Request for Quotation
+
+FORM FIELDS:
+
+- Full Name.
+- Company Name.
+- Email Address.
+- Phone Number.
+- Country.
+- Enquiry Type.
+- Product Category where applicable.
+- Product Selection where applicable.
+- Service Selection where applicable.
+- Message.
+
+CONDITIONAL BEHAVIOUR:
+
+General Enquiry:
+Require a message.
+
+Product Enquiry:
+Automatically populate the product when redirected from
+a product page.
+
+Service Enquiry:
+Automatically populate the selected service and require
+a message.
+
+Quotation:
+Display the selected products and quantities.
+Require at least one product.
+
+Use elegant ivory input fields, warm sand borders and
+soft red focus indicators with sufficient contrast.
+
+Use a light red Submit Enquiry button.
+
+Generate a unique enquiry reference:
+
+MRC-ENQ-YYYY-000001
+
+Save all submissions to the database.
+
+Send notifications to:
+
+info@mrcint.com
+
+Provide clear success and failure messages.
+
+Preserve form information when submission fails.
+
+================================================================
+14. FULLY DYNAMIC CONTENT MANAGEMENT SYSTEM
+================================================================
+
+Build a secure, separate and fully functional CMS at /admin.
+
+Every public-facing business content element must be manageable
+without editing source code.
+
+The CMS must be intuitive enough for non-technical business users.
+
+Use a clean, professional ivory and sand administrative interface
+with consistent soft red action buttons.
+
+CMS NAVIGATION:
+
+01. Dashboard
+
+02. Website Management
+    - Home Page
+    - Who We Are
+    - Products Page
+    - Services Page
+    - Let's Talk Page
+    - Privacy Policy
+    - Terms and Conditions
+
+03. Banner Management
+    - Image Slides
+    - Video Banners
+    - Banner Configuration
+
+04. Catalogue Management
+    - Categories
+    - Products
+    - Models and Variants
+    - Specifications
+    - Technical Documents
+
+05. Services Management
+
+06. Enquiry Management
+    - General Enquiries
+    - Product Enquiries
+    - Service Enquiries
+
+07. Quotation Management
+
+08. Media Library
+
+09. Navigation and Footer Management
+
+10. Theme and Appearance
+
+11. SEO Management
+
+12. Email Configuration
+
+13. User and Role Management
+
+14. General Settings
+
+15. Activity Logs
+
+---------------------------------------------------------------
+14.1 DASHBOARD
+---------------------------------------------------------------
+
+Display database-driven metrics:
+
+- Total products.
+- Published products.
+- Total categories.
+- Total services.
+- Total enquiries.
+- New enquiries.
+- Pending quotation requests.
+- Closed quotations.
+- Recent submissions.
+- Enquiry trends.
+- Most requested products.
+- Most requested services.
+
+Do not display fabricated dashboard statistics.
+
+---------------------------------------------------------------
+14.2 PAGE-WISE CONTENT MANAGEMENT
+---------------------------------------------------------------
+
+Organise all website content by page and section.
+
+Example:
+
+Home Page
+  → Header
+  → Hero Banner
+  → Who We Are
+  → Product Categories
+  → Our Services
+  → Contact CTA
+  → Footer
+
+Allow editing of:
+
+- Titles.
+- Headings.
+- Descriptions.
+- Paragraphs.
+- Images.
+- Videos.
+- Icons.
+- Button labels.
+- Button links.
+- Section visibility.
+- Display order.
+- Background images.
+- SEO information.
+- Publication status.
+
+Provide:
+
+- Draft.
+- Preview.
+- Publish.
+- Unpublish.
+- Content revision history.
+- Restore previous version.
+- Drag-and-drop ordering where appropriate.
+
+Published content changes must appear on the public website
+without requiring code changes or website redeployment.
+
+---------------------------------------------------------------
+14.3 BANNER MANAGEMENT
+---------------------------------------------------------------
+
+Allow administrators to:
+
+- Create new banner slides.
+- Edit banner slides.
+- Upload desktop images.
+- Upload mobile-specific images.
+- Upload banner videos.
+- Configure video poster images.
+- Change headings.
+- Change descriptions.
+- Update CTA labels.
+- Update CTA destinations.
+- Set slide order.
+- Change transition duration.
+- Enable or disable autoplay.
+- Select animation style.
+- Adjust text alignment.
+- Adjust overlay opacity.
+- Publish and unpublish slides.
+
+---------------------------------------------------------------
+14.4 PRODUCT AND CATEGORY MANAGEMENT
+---------------------------------------------------------------
+
+Administrators must be able to:
+
+- Create products.
+- Edit products.
+- Duplicate products.
+- Archive products.
+- Publish and unpublish products.
+- Create new categories.
+- Edit categories.
+- Reorder categories.
+- Assign products to categories.
+- Upload multiple images.
+- Add model numbers.
+- Add SKUs.
+- Add technical specifications.
+- Upload PDF datasheets.
+- Add related products.
+- Configure product SEO.
+- Manage display order.
+- Set featured products.
+
+New categories and products must automatically appear in
+the relevant public website sections after publication.
+
+Protect historical quotation data when product information
+is modified or archived.
+
+---------------------------------------------------------------
+14.5 SERVICE MANAGEMENT
+---------------------------------------------------------------
+
+Support:
+
+- Create services.
+- Edit services.
+- Archive services.
+- Service titles.
+- Short descriptions.
+- Detailed descriptions.
+- Featured images.
+- Icons.
+- Service highlights.
+- CTA labels.
+- Display order.
+- SEO information.
+- Publication status.
+
+New published services must automatically appear in the
+service enquiry dropdown.
+
+---------------------------------------------------------------
+14.6 ENQUIRY AND QUOTATION MANAGEMENT
+---------------------------------------------------------------
+
+Provide:
+
+- Reference number.
+- Customer name.
+- Company information.
+- Contact details.
+- Products requested.
+- Services requested.
+- Quantities.
+- Customer message.
+- Submission timestamp.
+- Assigned employee.
+- Internal notes.
+- Follow-up date.
+- Status.
+- Email delivery status.
+
+ENQUIRY STATUSES:
+
+- New
+- Assigned
+- In Progress
+- Awaiting Customer
+- Resolved
+- Closed
+
+QUOTATION STATUSES:
+
+- New
+- Under Review
+- Quoted
+- Accepted
+- Declined
+- Closed
+
+Provide:
+
+- Search.
+- Filters.
+- Sorting.
+- Staff assignment.
+- Internal comments.
+- Status history.
+- Secure CSV export.
+- Print-friendly quotation summary.
+- Failed email retry.
+- Date-range filtering.
+
+---------------------------------------------------------------
+14.7 THEME AND APPEARANCE MANAGEMENT
+---------------------------------------------------------------
+
+Allow authorised administrators to manage the design system
+without requiring source code modifications.
+
+Configurable elements:
+
+- Primary ivory background.
+- Secondary sand background.
+- Accent gold colour.
+- Primary light red button colour.
+- Button hover colour.
+- Button border radius.
+- Heading typography.
+- Body typography.
+- Logo.
+- Alternative logo.
+- Favicon.
+- Header appearance.
+- Footer appearance.
+- Animation enable and disable.
+- Selected section backgrounds.
+
+Provide live preview before publishing appearance changes.
+
+Include a Restore Default Royal Ivory Theme option.
+
+Validate colour combinations and warn administrators of
+insufficient accessibility contrast.
+
+---------------------------------------------------------------
+14.8 EMAIL CONFIGURATION
+---------------------------------------------------------------
+
+Default recipient:
+
+info@mrcint.com
+
+Allow different routing for:
+
+- General enquiries.
+- Product enquiries.
+- Service enquiries.
+- Quotation requests.
+
+Support:
+
+- To recipients.
+- CC recipients.
+- Subject templates.
+- Email templates.
+- Customer acknowledgements.
+- Test email.
+- Email delivery history.
+- Notifications retry.
+
+Store email provider credentials securely on the server.
+
+Do not expose SMTP passwords or API keys to the frontend.
+
+---------------------------------------------------------------
+14.9 GLOBAL SETTINGS
+---------------------------------------------------------------
+
+Include:
+
+- Company name.
+- Company address.
+- Logo.
+- Favicon.
+- Email.
+- Mobile number.
+- Landline number.
+- Map link.
+- Social media links.
+- Navigation items.
+- Footer links.
+- Copyright details.
+- SEO defaults.
+- Maintenance mode.
+
+All contact information must be maintained from one central
+database-controlled configuration.
+
+================================================================
+15. NEON POSTGRESQL DATABASE ARCHITECTURE
+================================================================
+
+Create a complete relational PostgreSQL database.
+
+Include appropriate tables or relational models for:
+
+- Users
+- Roles
+- Permissions
+- Sessions
+- WebsiteSettings
+- ThemeSettings
+- Pages
+- PageSections
+- NavigationItems
+- Banners
+- ProductCategories
+- Products
+- ProductImages
+- ProductVariants
+- ProductSpecifications
+- ProductDocuments
+- RelatedProducts
+- Services
+- Enquiries
+- QuotationRequests
+- QuotationItems
+- InternalNotes
+- StatusHistory
+- MediaAssets
+- EmailSettings
+- EmailTemplates
+- EmailDeliveryLogs
+- NotificationOutbox
+- SEOSettings
+- AuditLogs
+- ContentRevisions
+
+Implement:
+
+- Primary keys.
+- Foreign keys.
+- Unique slugs.
+- Unique reference numbers.
+- Appropriate indexes.
+- Created and updated timestamps.
+- Publication status.
+- Display ordering.
+- Archive controls.
+- Transactional quotation processing.
+- Duplicate submission prevention.
+- Historical product snapshots.
+- Data integrity constraints.
+
+Create database migrations and seed scripts.
+
+INITIAL DATABASE SEED:
+
+- 3 product categories.
+- 21 products.
+- 6 services.
+- 3 homepage banner slides.
+- Complete homepage content.
+- Navigation structure.
+- Official contact details.
+- Default email recipient.
+- Royal Ivory theme configuration.
+- Soft light red button configuration.
+- Default SEO configuration.
+
+Provide a secure initial administrator creation process.
+
+Do not create predictable administrator credentials.
+
+================================================================
+16. ANIMATIONS AND MICRO-INTERACTIONS
+================================================================
+
+Make the website feel smooth, sophisticated and engaging.
+
+Implement purposeful animations using Motion for React or
+Framer Motion.
+
+Include:
+
+- Cinematic hero transitions.
+- Text reveal animations.
+- Smooth image transitions.
+- Subtle image parallax.
+- Scroll-triggered content reveal.
+- Animated navigation indicators.
+- Dropdown transitions.
+- Product image hover zoom.
+- Service accordion animation.
+- Soft red button hover transitions.
+- Quote drawer animation.
+- Add-to-quote feedback.
+- Form submission feedback.
+- Skeleton loading states.
+- Smooth page transitions.
+- Back-to-top animation.
+
+ANIMATION TIMING:
+
+Micro-interactions:
+150–250ms
+
+Standard transitions:
+250–450ms
+
+Section reveals:
+400–700ms
+
+Hero transitions:
+700–1200ms
+
+Use natural easing and GPU-friendly transform and opacity
+animations.
+
+Do not slow down user interactions.
+
+Do not implement scroll hijacking.
+
+Respect reduced-motion preferences.
+
+Disable unnecessary animation on lower-performance devices.
+
+================================================================
+17. SEO, ACCESSIBILITY AND PERFORMANCE
+================================================================
+
+Implement:
+
+- Server-rendered public content.
+- Dynamic page titles.
+- Meta descriptions.
+- Canonical URLs.
+- XML sitemap.
+- Robots.txt.
+- Open Graph metadata.
+- Social sharing images.
+- Breadcrumbs.
+- Semantic HTML.
+- Accessible heading hierarchy.
+- Image alternative text.
+- SEO-friendly URLs.
+- Dynamic product metadata.
+- Custom 404 page.
+- Redirect handling for changed slugs.
+
+STRUCTURED DATA:
+
+- Organization.
+- BreadcrumbList.
+- Product.
+- Service.
+
+Use approved business information only.
+
+Do not generate fabricated reviews, product prices or offers.
+
+Exclude administrative and private pages from search indexing.
+
+ACCESSIBILITY:
+
+Target WCAG 2.2 AA.
+
+Include:
+
+- Keyboard navigation.
+- Visible focus states.
+- Screen-reader support.
+- Accessible forms.
+- Accessible error messages.
+- Sufficient text contrast.
+- Accessible slider controls.
+- Touch-friendly interactions.
+- Reduced-motion support.
+
+PERFORMANCE TARGETS:
+
+Lighthouse Performance: 90+
+Accessibility: 95+
+Best Practices: 95+
+SEO: 95+
+
+Core Web Vitals targets:
+
+LCP: Under 2.5 seconds
+CLS: Under 0.1
+INP: Under 200 milliseconds
+
+Implement:
+
+- WebP and AVIF images.
+- Responsive image sizes.
+- Lazy loading.
+- Hero image prioritisation.
+- Font optimisation.
+- Code splitting.
+- Efficient caching.
+- CMS cache invalidation.
+- Database query optimisation.
+- Video compression.
+- Optimised media delivery.
+
+Report actual performance results only when measured.
+
+================================================================
+18. SECURITY AND DATA PROTECTION
+================================================================
+
+Implement established security practices throughout the
+application.
+
+Include:
+
+- HTTPS-ready configuration.
+- Secure authentication.
+- Server-side input validation.
+- Parameterised database queries.
+- Role-based permissions.
+- Secure session cookies.
+- CSRF protection where applicable.
+- Content sanitisation.
+- Output encoding.
+- Rate limiting.
+- Spam prevention.
+- Secure media upload validation.
+- Restricted file types and sizes.
+- Protected administrative APIs.
+- Audit logging.
+- Secure password reset.
+- Session expiry.
+- Content Security Policy.
+- Environment-based credentials.
+- Data retention controls.
+
+ADMINISTRATIVE ROLES:
+
+SUPER ADMIN:
+Full system access.
+
+CONTENT ADMIN:
+Website content, banners, products, services, media and SEO.
+
+SALES USER:
+Enquiries, quotations, customer follow-ups and internal notes.
+
+READ-ONLY USER:
+Authorised records and reports without editing permissions.
+
+Enforce permissions on both frontend and backend.
+
+Do not expose database credentials, private keys, passwords
+or customer information through client-side code.
+
+================================================================
+19. IMAGE AND CONTENT STANDARDS
+================================================================
+
+Use premium realistic industrial photography with warm,
+refined colour grading that complements the ivory and
+desert sand theme.
+
+Required visual categories:
+
+- Industrial centrifugal fans.
+- Industrial motors.
+- Industrial blowers.
+- Semiconductor components.
+- Power electronic components.
+- Capacitors.
+- Electrical protective equipment.
+- Arc flash protection equipment.
+- Safety gloves.
+- Industrial engineers.
+- Equipment installation.
+- Maintenance and training.
+
+Use legally usable images and relevant visual assets.
+
+Provide separate mobile image crops where necessary.
+
+When official assets are unavailable:
+
+- Use appropriate illustrative imagery.
+- Identify temporary assets in the handover.
+- Keep all assets editable through CMS.
+- Use a temporary text-based company identity if the official
+  logo has not been supplied.
+
+Do not modify the original company logo when provided.
+
+Do not invent:
+
+- Client testimonials.
+- Customer logos.
+- Product certifications.
+- Manufacturer partnerships.
+- Business awards.
+- Project statistics.
+- Founding dates.
+- Years of experience.
+- Customer counts.
+- International office locations.
+- Regulatory approvals.
+
+Do not include an FAQ section.
+
+================================================================
+20. END-TO-END QUALITY ASSURANCE
+================================================================
+
+Use Playwright or an equivalent testing framework.
+
+TEST 01 – THEME CONSISTENCY
+
+- Verify Royal Ivory backgrounds.
+- Verify Desert Sand sections.
+- Verify light red primary buttons.
+- Verify champagne accents.
+- Verify consistent typography.
+- Verify accessible colour contrast.
+- Verify consistent branding across all pages.
+
+TEST 02 – NAVIGATION
+
+- Logo returns to Home.
+- Our Offerings dropdown opens.
+- Products navigation works.
+- Our Services navigation works.
+- Let's Talk navigation works.
+- Mobile menu works.
+- Keyboard navigation works.
+
+TEST 03 – HOMEPAGE
+
+- Three banner slides display.
+- Slide controls work.
+- Banner CTA destinations are correct.
+- Who We Are follows the banner.
+- Category links work.
+- Service interactions work.
+- Contact CTA works.
+- Reduced-motion mode works.
+
+TEST 04 – PRODUCT CATALOGUE
+
+- Exactly 21 initial products are available.
+- Fans & Motors returns 5 products.
+- Semiconductors returns 7 products.
+- Personal Safety Equipment returns 9 products.
+- IGBT search returns the correct product.
+- Clearing filters restores all products.
+- Product detail pages load.
+- Empty search states work.
+
+TEST 05 – QUOTATION
+
+- Add multiple products.
+- Merge duplicate selections.
+- Modify quantities.
+- Reject invalid quantities.
+- Remove products.
+- Refresh the browser.
+- Verify quote persistence.
+- Submit quotation.
+- Verify database records.
+- Verify reference generation.
+- Verify notification processing.
+- Prevent duplicate submissions.
+- Verify failure recovery.
+
+TEST 06 – SERVICES
+
+- Open all six services.
+- Verify service details.
+- Click Enquire Now.
+- Verify preselected service.
+- Submit service enquiry.
+- Verify database storage.
+- Verify email processing.
+
+TEST 07 – CONTACT
+
+- Validate required fields.
+- Validate email format.
+- Verify conditional form fields.
+- Verify click-to-call links.
+- Verify email links.
+- Verify successful submission.
+- Verify failure handling.
+
+TEST 08 – CMS
+
+- Administrator authentication.
+- Create and update categories.
+- Create and update products.
+- Upload product images.
+- Upload datasheets.
+- Create and update services.
+- Update homepage content.
+- Modify banner slides.
+- Change email recipients.
+- Change appearance settings.
+- Publish changes.
+- Verify public content updates.
+- Verify draft content remains private.
+- Verify role restrictions.
+
+TEST 09 – RESPONSIVE COMPATIBILITY
+
+Test all specified viewport sizes.
+
+Verify:
+
+- Smartphone portrait.
+- Smartphone landscape.
+- Tablet portrait.
+- Tablet landscape.
+- Laptop.
+- Desktop.
+- Ultrawide monitor.
+- Touch interaction.
+- Keyboard interaction.
+- Browser zoom.
+- Mobile keyboard behaviour.
+- Sidebar and menu behaviour.
+- Product grid responsiveness.
+- Form responsiveness.
+- Quotation responsiveness.
+- CMS responsiveness.
+
+TEST 10 – APPLICATION QUALITY
+
+- TypeScript validation.
+- Lint validation.
+- Unit testing.
+- API integration testing.
+- Production build.
+- Broken link detection.
+- Browser console errors.
+- Accessibility testing.
+- Performance testing.
+- Migration testing.
+- Seed testing.
+- Loading state testing.
+- Empty state testing.
+
+Use sandbox email providers or test environments during testing.
+
+Do not send test messages to actual customers.
+
+Resolve defects and rerun affected tests.
+
+Generate an execution report containing:
+
+- Test case.
+- Expected result.
+- Actual result.
+- Pass, Fail or Not Run.
+- Outstanding dependency.
+
+================================================================
+21. CONTINUOUS DEVELOPMENT ORCHESTRATION
+================================================================
+
+Execute the following phases internally without requesting
+approval between phases.
+
+PHASE 01:
+Project architecture and environment configuration.
+
+PHASE 02:
+Royal Ivory and Desert Sand design system.
+
+PHASE 03:
+Light red button system and reusable React.js components.
+
+PHASE 04:
+Neon PostgreSQL database schema, migrations and seed data.
+
+PHASE 05:
+Global header, navigation and footer.
+
+PHASE 06:
+Homepage and cinematic animated banner.
+
+PHASE 07:
+Product catalogue, categories and product details.
+
+PHASE 08:
+Quotation list and RFQ workflow.
+
+PHASE 09:
+Services page and service enquiry flow.
+
+PHASE 10:
+Let's Talk page and email notifications.
+
+PHASE 11:
+Authentication and administrative portal.
+
+PHASE 12:
+Full CMS integration and theme management.
+
+PHASE 13:
+Universal responsive device compatibility.
+
+PHASE 14:
+SEO, accessibility, security and performance optimisation.
+
+PHASE 15:
+End-to-end testing and defect resolution.
+
+PHASE 16:
+Production build and deployment preparation.
+
+PHASE 17:
+Documentation and final handover.
+
+Do not pause between phases.
+
+Do not request permission to proceed to the next phase.
+
+================================================================
+22. FINAL DELIVERABLES
+================================================================
+
+Deliver:
+
+1. Complete React.js frontend source code.
+2. Complete Node.js backend implementation.
+3. Functional Neon PostgreSQL integration.
+4. Database schema.
+5. Database migration files.
+6. Initial database seed scripts.
+7. Fully functional administrative CMS.
+8. Secure authentication.
+9. Complete product catalogue.
+10. Product category management.
+11. Service management.
+12. Quotation management.
+13. Enquiry management.
+14. Email notification integration.
+15. Media library.
+16. Theme and appearance management.
+17. Responsive website.
+18. Responsive CMS.
+19. SEO configuration.
+20. Automated testing scripts.
+21. Environment configuration example.
+22. Production build configuration.
+23. Installation guide.
+24. Deployment guide.
+25. Administrator user guide.
+26. Testing report.
+
+Include a complete README containing:
+
+- Project structure.
+- Prerequisites.
+- Installation commands.
+- Local development commands.
+- Neon PostgreSQL configuration.
+- Database migration commands.
+- Database seed commands.
+- First administrator setup.
+- Email provider configuration.
+- Media storage configuration.
+- Environment variables.
+- Testing commands.
+- Production build commands.
+- Vercel deployment instructions.
+- Outstanding external dependencies.
+
+Include an .env.example file without real credentials.
+
+================================================================
+23. FINAL QUALITY DIRECTIVE
+================================================================
+
+The finished application must look and function like a premium
+international industrial corporate website developed by an
+experienced professional digital agency.
+
+The strongest visual priorities are:
+
+- Royal Ivory and Desert Sand theme.
+- Elegant light red action buttons.
+- Sophisticated champagne gold detailing.
+- Premium editorial typography.
+- Cinematic industrial photography.
+- Generous white space.
+- Smooth purposeful transitions.
+- Clean and professional layouts.
+- Exceptional mobile experience.
+
+The strongest functional priorities are:
+
+- React.js architecture.
+- Universal responsive compatibility.
+- Dynamic product catalogue.
+- Complete quotation workflow.
+- Fully manageable CMS.
+- Neon PostgreSQL integration.
+- Configurable email routing.
+- Secure administration.
+- Accessibility.
+- Performance.
+- Maintainability.
+
+Every visible interactive element must function correctly.
+
+Every business content section must be manageable through CMS.
+
+Every product and service must be database-driven.
+
+Every quotation and enquiry must be processed through the
+backend.
+
+Every page must adapt to the available screen size.
+
+Preserve the Royal Ivory, Desert Sand and Soft Light Red
+visual identity throughout the entire application.
+
+Begin development immediately.
+
+Continue independently until all achievable implementation,
+integration, testing and documentation tasks are complete.
+
+Provide the final implementation summary, actual test results,
+deployment instructions and remaining external configuration
+requirements only after completing the development workflow.

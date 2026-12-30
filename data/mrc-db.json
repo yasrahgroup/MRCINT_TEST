@@ -1,0 +1,1816 @@
+{
+  "meta": {
+    "version": 1,
+    "rfqCounter": 1,
+    "enquiryCounter": 0,
+    "counterYear": 2026
+  },
+  "users": [],
+  "sessions": [],
+  "categories": [
+    {
+      "id": "cat-fans-motors",
+      "slug": "fans-and-motors",
+      "name": "Fans & Motors",
+      "shortDescription": "Industrial centrifugal fans, single inlet blowers, fuel cell blowers, exhaust blowers, and combustion burner solutions.",
+      "imageUrl": "/src/assets/images/hero_fans_motors_1798569936094.jpg",
+      "displayOrder": 1,
+      "status": "PUBLISHED",
+      "seoTitle": "Fans & Motors | MRC International",
+      "seoDescription": "Explore industrial centrifugal fans, single inlet blowers, blue flame burners, fuel cell blowers, and exhaust blowers from MRC International in Ajman, UAE.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-29T18:54:21.991Z"
+    },
+    {
+      "id": "cat-semiconductors",
+      "slug": "semiconductors",
+      "name": "Semiconductors",
+      "shortDescription": "Power semiconductor devices, diodes, thyristors, IGBTs, bridge rectifiers, varistors, and industrial film capacitors.",
+      "imageUrl": "/src/assets/images/hero_semiconductors_1798569936512.jpg",
+      "displayOrder": 2,
+      "status": "PUBLISHED",
+      "seoTitle": "Semiconductors | MRC International",
+      "seoDescription": "Browse industrial power semiconductors including diodes, thyristors, IGBT modules, capacitors, bridge rectifiers, and varistors.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-29T18:54:21.991Z"
+    },
+    {
+      "id": "cat-personal-safety",
+      "slug": "personal-safety-equipment",
+      "name": "Personal Safety Equipment",
+      "shortDescription": "Electrical and industrial personal protective equipment including arc flash kits, insulating gloves, boots, eyewear, and rescue hooks.",
+      "imageUrl": "/src/assets/images/hero_safety_equipment_1798569937997.jpg",
+      "displayOrder": 3,
+      "status": "PUBLISHED",
+      "seoTitle": "Personal Safety Equipment | MRC International",
+      "seoDescription": "Request quotations for arc flash clothing kits, face shields, dielectric boots, insulating gloves, protective eyewear, and rescue hooks.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-29T18:54:21.991Z"
+    }
+  ],
+  "products": [
+    {
+      "id": "prod-centrifugal-fan",
+      "slug": "centrifugal-fan",
+      "categoryId": "cat-fans-motors",
+      "name": "Centrifugal Fan",
+      "acronyms": [
+        "CF",
+        "HVAC"
+      ],
+      "shortDescription": "Industrial radial-flow fan family engineered for steady airflow and air-handling systems.",
+      "description": "Centrifugal fans move air or gas radially using a rotating impeller housing, suited to industrial ventilation, process cooling, and commercial air-handling assemblies. Contact our team with your required airflow configuration and mounting constraints to discuss suitable options.",
+      "applications": [
+        "Industrial ventilation",
+        "Air handling units",
+        "Process cooling",
+        "Equipment enclosures"
+      ],
+      "imageUrl": "/src/assets/images/prod_centrifugal_fan_1798588576545.jpg",
+      "gallery": [
+        "/src/assets/images/prod_centrifugal_fan_1798588576545.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "impeller",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-single-inlet-blower",
+        "prod-exhaust-blower",
+        "prod-fuel-cell-blower"
+      ],
+      "featured": true,
+      "displayOrder": 1,
+      "status": "PUBLISHED",
+      "seoTitle": "Centrifugal Fan | Fans & Motors | MRC International",
+      "seoDescription": "Industrial centrifugal fan family supplied by MRC International, Ajman, UAE. Submit a quotation request for project configurations.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-single-inlet-blower",
+      "slug": "single-inlet-blower",
+      "categoryId": "cat-fans-motors",
+      "name": "Single Inlet Blower",
+      "acronyms": [
+        "SIB"
+      ],
+      "shortDescription": "Compact single-side suction blower family for directed airflow in industrial machinery and cabinets.",
+      "description": "Single inlet blowers draw air from one side of the impeller housing for compact integration into industrial equipment, cooling ducts, and heating systems. Reach out with your installation space and operating requirements for selection guidance.",
+      "applications": [
+        "Enclosure cooling",
+        "Ducted air supply",
+        "OEM machinery integration",
+        "Commercial equipment"
+      ],
+      "imageUrl": "/src/assets/images/prod_single_inlet_blower_1798588576015.jpg",
+      "gallery": [
+        "/src/assets/images/prod_single_inlet_blower_1798588576015.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "blower",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-centrifugal-fan",
+        "prod-exhaust-blower",
+        "prod-blue-flame-burners"
+      ],
+      "featured": true,
+      "displayOrder": 2,
+      "status": "PUBLISHED",
+      "seoTitle": "Single Inlet Blower | Fans & Motors | MRC International",
+      "seoDescription": "Single inlet blower solutions for industrial and OEM airflow requirements from MRC International.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-blue-flame-burners",
+      "slug": "blue-flame-burners",
+      "categoryId": "cat-fans-motors",
+      "name": "Blue Flame Burners",
+      "acronyms": [
+        "BFB"
+      ],
+      "shortDescription": "Combustion burner product family designed for thermal and heating system integration.",
+      "description": "Blue flame burners support controlled combustion air-fuel delivery in compatible heating and industrial thermal systems. Share your burner application details and technical parameters with MRC International to explore available configurations.",
+      "applications": [
+        "Industrial heating assemblies",
+        "Boiler and burner systems",
+        "Thermal equipment"
+      ],
+      "imageUrl": "/src/assets/images/prod_blue_flame_burners_1798588628822.jpg",
+      "gallery": [
+        "/src/assets/images/prod_blue_flame_burners_1798588628822.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "burner",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-fuel-cell-blower",
+        "prod-single-inlet-blower",
+        "prod-centrifugal-fan"
+      ],
+      "featured": false,
+      "displayOrder": 3,
+      "status": "PUBLISHED",
+      "seoTitle": "Blue Flame Burners | Fans & Motors | MRC International",
+      "seoDescription": "Enquire about blue flame burner assemblies and supporting components from MRC International, UAE.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-fuel-cell-blower",
+      "slug": "fuel-cell-blower",
+      "categoryId": "cat-fans-motors",
+      "name": "Fuel Cell Blower",
+      "acronyms": [
+        "FCB"
+      ],
+      "shortDescription": "Precision air-moving blower family for controlled gas and air circulation applications.",
+      "description": "Fuel cell blowers provide controlled air supply for specialized energy and industrial process systems. Contact our technical team with system requirements to identify available options and lead times.",
+      "applications": [
+        "Air supply subsystems",
+        "Specialized process equipment",
+        "Energy research installations"
+      ],
+      "imageUrl": "/src/assets/images/prod_fuel_cell_blower_v2_1798588672687.jpg",
+      "gallery": [
+        "/src/assets/images/prod_fuel_cell_blower_v2_1798588672687.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "turbine",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-centrifugal-fan",
+        "prod-exhaust-blower",
+        "prod-single-inlet-blower"
+      ],
+      "featured": false,
+      "displayOrder": 4,
+      "status": "PUBLISHED",
+      "seoTitle": "Fuel Cell Blower | Fans & Motors | MRC International",
+      "seoDescription": "Fuel cell blower product family available for quotation requests at MRC International.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-exhaust-blower",
+      "slug": "exhaust-blower",
+      "categoryId": "cat-fans-motors",
+      "name": "Exhaust Blower",
+      "acronyms": [
+        "EB"
+      ],
+      "shortDescription": "Air extraction blower family supporting fume, heat, and stale air removal in facilities.",
+      "description": "Exhaust blowers are used to extract warm or contaminated air from enclosed equipment rooms, utility areas, and process lines. Submit a quotation enquiry with your ductwork layout and air extraction goals.",
+      "applications": [
+        "Facility air extraction",
+        "Equipment room ventilation",
+        "Heat removal ducts",
+        "Process exhaust"
+      ],
+      "imageUrl": "/src/assets/images/prod_exhaust_blower_1798588628571.jpg",
+      "gallery": [
+        "/src/assets/images/prod_exhaust_blower_1798588628571.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "exhaust",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-centrifugal-fan",
+        "prod-single-inlet-blower",
+        "prod-fuel-cell-blower"
+      ],
+      "featured": false,
+      "displayOrder": 5,
+      "status": "PUBLISHED",
+      "seoTitle": "Exhaust Blower | Fans & Motors | MRC International",
+      "seoDescription": "Industrial exhaust blower family supplied by MRC International in Ajman, United Arab Emirates.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-diode",
+      "slug": "diode",
+      "categoryId": "cat-semiconductors",
+      "name": "Diode",
+      "acronyms": [
+        "PN"
+      ],
+      "shortDescription": "Industrial power diode family for rectification, polarity protection, and electrical control circuits.",
+      "description": "Industrial diodes allow current flow in a single direction within power conversion, rectification, and protection assemblies. Request assistance from our team with package style and electrical application details.",
+      "applications": [
+        "Power rectification",
+        "Industrial drives",
+        "Polarity protection",
+        "Power supply assemblies"
+      ],
+      "imageUrl": "/src/assets/images/prod_diode_1798588630195.jpg",
+      "gallery": [
+        "/src/assets/images/prod_diode_1798588630195.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "diode",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-thyristor",
+        "prod-bridge-rectifiers",
+        "prod-igbt"
+      ],
+      "featured": false,
+      "displayOrder": 1,
+      "status": "PUBLISHED",
+      "seoTitle": "Diode | Semiconductors | MRC International",
+      "seoDescription": "Industrial diode product family for electrical and power conversion applications.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-thyristor",
+      "slug": "thyristor",
+      "categoryId": "cat-semiconductors",
+      "name": "Thyristor",
+      "acronyms": [
+        "SCR"
+      ],
+      "shortDescription": "Controlled semiconductor switching device family (SCR) for industrial power regulation.",
+      "description": "Thyristors provide gated power switching for industrial rectifiers, soft starters, and voltage control assemblies. Contact MRC International to confirm required module format and application specifications.",
+      "applications": [
+        "Motor soft starters",
+        "Phase-controlled rectifiers",
+        "Industrial heating control",
+        "Power regulation"
+      ],
+      "imageUrl": "/src/assets/images/prod_thyristor_1798588629278.jpg",
+      "gallery": [
+        "/src/assets/images/prod_thyristor_1798588629278.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "thyristor",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-diode",
+        "prod-igbt",
+        "prod-bridge-rectifiers"
+      ],
+      "featured": false,
+      "displayOrder": 2,
+      "status": "PUBLISHED",
+      "seoTitle": "Thyristor | Semiconductors | MRC International",
+      "seoDescription": "Thyristor semiconductor components available for B2B quotation requests at MRC International.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-igbt",
+      "slug": "insulated-gate-bipolar-transistor-igbt",
+      "categoryId": "cat-semiconductors",
+      "name": "Insulated Gate Bipolar Transistor (IGBT)",
+      "shortName": "IGBT",
+      "acronyms": [
+        "IGBT",
+        "TRANSISTOR"
+      ],
+      "shortDescription": "High-efficiency power switching semiconductor family for inverters, motor drives, and power systems.",
+      "description": "Insulated Gate Bipolar Transistors (IGBTs) combine gate-driven control with robust current-handling capabilities for modern power conversion, variable frequency drives, and industrial inverters. Share your required part reference or circuit parameters for quotation support.",
+      "applications": [
+        "Variable frequency drives",
+        "Industrial inverters",
+        "Power conversion systems",
+        "Uninterruptible power supplies"
+      ],
+      "imageUrl": "/src/assets/images/prod_igbt_1798588631019.jpg",
+      "gallery": [
+        "/src/assets/images/prod_igbt_1798588631019.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "igbt",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-thyristor",
+        "prod-diode",
+        "prod-electronicon-capacitors"
+      ],
+      "featured": true,
+      "displayOrder": 3,
+      "status": "PUBLISHED",
+      "seoTitle": "Insulated Gate Bipolar Transistor (IGBT) | MRC International",
+      "seoDescription": "IGBT semiconductor modules and components for industrial power applications from MRC International.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-electronicon-capacitors",
+      "slug": "electronicon-capacitors",
+      "categoryId": "cat-semiconductors",
+      "name": "Electronicon Capacitors",
+      "manufacturer": "Electronicon",
+      "acronyms": [
+        "CAP",
+        "ELECTRONICON"
+      ],
+      "shortDescription": "Industrial capacitor family supporting power electronics, filtering, and reactive power applications.",
+      "description": "Electronicon Capacitors are offered as a product family for industrial electrical panels, DC-link assemblies, and power quality applications. Contact our sales team with existing part codes or replacement criteria.",
+      "applications": [
+        "Power factor correction",
+        "DC-link filtering",
+        "Industrial electrical cabinets",
+        "Energy systems"
+      ],
+      "imageUrl": "/src/assets/images/prod_electronicon_capacitors_1798588672833.jpg",
+      "gallery": [
+        "/src/assets/images/prod_electronicon_capacitors_1798588672833.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "capacitor-a",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-epcos-capacitors",
+        "prod-igbt",
+        "prod-varistors"
+      ],
+      "featured": true,
+      "displayOrder": 4,
+      "status": "PUBLISHED",
+      "seoTitle": "Electronicon Capacitors | Semiconductors | MRC International",
+      "seoDescription": "Request quotations for Electronicon Capacitors through MRC International in Ajman, UAE.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-epcos-capacitors",
+      "slug": "epcos-capacitors",
+      "categoryId": "cat-semiconductors",
+      "name": "EPCOS Capacitors",
+      "manufacturer": "EPCOS",
+      "acronyms": [
+        "CAP",
+        "EPCOS",
+        "TDK"
+      ],
+      "shortDescription": "Industrial capacitor product family for electrical filtering, conditioning, and drive assemblies.",
+      "description": "EPCOS Capacitors serve industrial automation panels, power supply units, and harmonic conditioning assemblies. Provide your required part references or mounting dimensions to request pricing and availability.",
+      "applications": [
+        "Harmonic filtering",
+        "Industrial power supplies",
+        "Drive systems",
+        "Control panels"
+      ],
+      "imageUrl": "/src/assets/images/prod_epcos_capacitors_1798588673243.jpg",
+      "gallery": [
+        "/src/assets/images/prod_epcos_capacitors_1798588673243.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "capacitor-b",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-electronicon-capacitors",
+        "prod-varistors",
+        "prod-bridge-rectifiers"
+      ],
+      "featured": false,
+      "displayOrder": 5,
+      "status": "PUBLISHED",
+      "seoTitle": "EPCOS Capacitors | Semiconductors | MRC International",
+      "seoDescription": "EPCOS Capacitors available for quotation enquiry at MRC International.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-bridge-rectifiers",
+      "slug": "bridge-rectifiers",
+      "categoryId": "cat-semiconductors",
+      "name": "Bridge Rectifiers",
+      "acronyms": [
+        "BR",
+        "RECTIFIER"
+      ],
+      "shortDescription": "Integrated diode bridge assemblies for AC-to-DC industrial power conversion.",
+      "description": "Bridge rectifiers provide consolidated AC-to-DC conversion packages for power supplies, battery charging units, and motor control circuits. Submit your configuration needs to our team for available models.",
+      "applications": [
+        "AC-to-DC power supplies",
+        "Battery chargers",
+        "Motor drives",
+        "Industrial control gear"
+      ],
+      "imageUrl": "/src/assets/images/prod_bridge_rectifiers_1798588630016.jpg",
+      "gallery": [
+        "/src/assets/images/prod_bridge_rectifiers_1798588630016.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "rectifier",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-diode",
+        "prod-thyristor",
+        "prod-igbt"
+      ],
+      "featured": false,
+      "displayOrder": 6,
+      "status": "PUBLISHED",
+      "seoTitle": "Bridge Rectifiers | Semiconductors | MRC International",
+      "seoDescription": "Bridge rectifier assemblies supplied by MRC International, Ajman, UAE.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-varistors",
+      "slug": "varistors",
+      "categoryId": "cat-semiconductors",
+      "name": "Varistors",
+      "acronyms": [
+        "MOV",
+        "VDR"
+      ],
+      "shortDescription": "Voltage-dependent resistor family for transient surge protection in electronic circuits.",
+      "description": "Varistors help protect sensitive electrical and industrial electronic equipment from transient voltage spikes. Share your circuit environment and replacement reference to explore available units.",
+      "applications": [
+        "Surge suppression",
+        "Power distribution panels",
+        "Industrial control electronics",
+        "Motor protection circuits"
+      ],
+      "imageUrl": "/src/assets/images/prod_varistors_1798588673609.jpg",
+      "gallery": [
+        "/src/assets/images/prod_varistors_1798588673609.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "varistor",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-epcos-capacitors",
+        "prod-electronicon-capacitors",
+        "prod-diode"
+      ],
+      "featured": false,
+      "displayOrder": 7,
+      "status": "PUBLISHED",
+      "seoTitle": "Varistors | Semiconductors | MRC International",
+      "seoDescription": "Industrial varistors for surge protection enquiries at MRC International.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-arc-flash-clothing-kit",
+      "slug": "arc-flash-clothing-kit",
+      "categoryId": "cat-personal-safety",
+      "name": "Arc Flash Clothing Kit",
+      "acronyms": [
+        "AFK",
+        "PPE"
+      ],
+      "shortDescription": "Protective garment kit family intended for electrical maintenance and arc-hazard work environments.",
+      "description": "Arc Flash Clothing Kits bring together protective garments for personnel working around energized electrical systems. Discuss your team sizing, site requirements, and garment composition needs with our specialists before ordering.",
+      "applications": [
+        "Electrical switchgear maintenance",
+        "Substation operations",
+        "Industrial plant electrical teams"
+      ],
+      "imageUrl": "/src/assets/images/prod_arc_flash_clothing_kit_1798588674944.jpg",
+      "gallery": [
+        "/src/assets/images/prod_arc_flash_clothing_kit_1798588674944.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "arc-kit",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-arc-flash-face-shield",
+        "prod-personal-safety-kit",
+        "prod-dielectric-boots"
+      ],
+      "featured": true,
+      "displayOrder": 1,
+      "status": "PUBLISHED",
+      "seoTitle": "Arc Flash Clothing Kit | Personal Safety Equipment | MRC International",
+      "seoDescription": "Arc Flash Clothing Kits supplied by MRC International in Ajman, UAE. Contact our team for sizing and quotation options.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-arc-flash-face-shield",
+      "slug": "arc-flash-face-shield",
+      "categoryId": "cat-personal-safety",
+      "name": "Arc Flash Face Shield",
+      "acronyms": [
+        "AFFS",
+        "PPE"
+      ],
+      "shortDescription": "Protective face shield family designed for electrical inspection and maintenance tasks.",
+      "description": "Arc Flash Face Shields protect the face and eyes during electrical maintenance and troubleshooting tasks. Contact MRC International with compatibility requirements for your existing helmet or head protection gear.",
+      "applications": [
+        "Electrical panel inspection",
+        "Switchgear operation",
+        "Maintenance teams"
+      ],
+      "imageUrl": "/src/assets/images/prod_arc_flash_face_shield_1798588675605.jpg",
+      "gallery": [
+        "/src/assets/images/prod_arc_flash_face_shield_1798588675605.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "shield",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-arc-flash-clothing-kit",
+        "prod-protective-eyewear",
+        "prod-personal-safety-kit"
+      ],
+      "featured": false,
+      "displayOrder": 2,
+      "status": "PUBLISHED",
+      "seoTitle": "Arc Flash Face Shield | Personal Safety Equipment | MRC International",
+      "seoDescription": "Request quotation details for Arc Flash Face Shields from MRC International.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-dielectric-boots",
+      "slug": "dielectric-boots",
+      "categoryId": "cat-personal-safety",
+      "name": "Dielectric Boots",
+      "acronyms": [
+        "PPE"
+      ],
+      "shortDescription": "Insulating safety footwear family intended for electrical and industrial work environments.",
+      "description": "Dielectric Boots are designed as protective footwear for teams working around electrical hazards and damp industrial floors. Share required sizes and site usage context to receive quotation options.",
+      "applications": [
+        "Electrical utility sites",
+        "Substations and switchrooms",
+        "Industrial maintenance"
+      ],
+      "imageUrl": "/src/assets/images/prod_dielectric_boots_1798588675828.jpg",
+      "gallery": [
+        "/src/assets/images/prod_dielectric_boots_1798588675828.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "boots",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-rubber-insulating-gloves",
+        "prod-electriflex-hv-gloves",
+        "prod-arc-flash-clothing-kit"
+      ],
+      "featured": false,
+      "displayOrder": 3,
+      "status": "PUBLISHED",
+      "seoTitle": "Dielectric Boots | Personal Safety Equipment | MRC International",
+      "seoDescription": "Dielectric safety boots for electrical work environments from MRC International.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-electriflex-hv-gloves",
+      "slug": "electriflex-hv-gloves",
+      "categoryId": "cat-personal-safety",
+      "name": "Electriflex HV Gloves",
+      "acronyms": [
+        "HV",
+        "PPE"
+      ],
+      "shortDescription": "High-voltage insulating glove family for specialized electrical operations and testing.",
+      "description": "Electriflex HV Gloves provide hand protection as part of an electrical safety ensemble. Please contact our team with required sizes, quantity, and operational context to review available configurations.",
+      "applications": [
+        "Electrical testing",
+        "High-voltage maintenance teams",
+        "Utility operations"
+      ],
+      "imageUrl": "/src/assets/images/prod_electriflex_hv_gloves_1798588675529.jpg",
+      "gallery": [
+        "/src/assets/images/prod_electriflex_hv_gloves_1798588675529.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "hv-gloves",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-rubber-insulating-gloves",
+        "prod-leather-gloves",
+        "prod-dielectric-boots"
+      ],
+      "featured": true,
+      "displayOrder": 4,
+      "status": "PUBLISHED",
+      "seoTitle": "Electriflex HV Gloves | Personal Safety Equipment | MRC International",
+      "seoDescription": "Enquire about Electriflex HV Gloves from MRC International, Ajman, UAE.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-leather-gloves",
+      "slug": "leather-gloves",
+      "categoryId": "cat-personal-safety",
+      "name": "Leather Gloves",
+      "acronyms": [
+        "PPE"
+      ],
+      "shortDescription": "Protective leather gloves suitable for mechanical handling and over-glove applications.",
+      "description": "Leather Gloves offer abrasion and mechanical protection in industrial environments and are commonly paired as protector gloves over insulating rubber gloves. Reach out with sizing and volume requirements.",
+      "applications": [
+        "Protector over-gloves",
+        "General industrial handling",
+        "Mechanical maintenance"
+      ],
+      "imageUrl": "/src/assets/images/prod_leather_gloves_1798588716846.jpg",
+      "gallery": [
+        "/src/assets/images/prod_leather_gloves_1798588716846.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "leather-gloves",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-rubber-insulating-gloves",
+        "prod-electriflex-hv-gloves",
+        "prod-personal-safety-kit"
+      ],
+      "featured": false,
+      "displayOrder": 5,
+      "status": "PUBLISHED",
+      "seoTitle": "Leather Gloves | Personal Safety Equipment | MRC International",
+      "seoDescription": "Industrial leather gloves available for B2B quotation requests.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-personal-safety-kit",
+      "slug": "personal-safety-kit",
+      "categoryId": "cat-personal-safety",
+      "name": "Personal Safety Kit",
+      "acronyms": [
+        "PSK",
+        "PPE"
+      ],
+      "shortDescription": "Bundled personal protective equipment kit family for streamlined site and team provisioning.",
+      "description": "Personal Safety Kits consolidate essential protective gear for field engineers and facility maintenance staff. Contact MRC International to discuss kit contents tailored to your operational team.",
+      "applications": [
+        "Field service engineers",
+        "Facility maintenance kits",
+        "Industrial site onboarding"
+      ],
+      "imageUrl": "/src/assets/images/prod_personal_safety_kit_1798588719396.jpg",
+      "gallery": [
+        "/src/assets/images/prod_personal_safety_kit_1798588719396.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "safety-kit",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-arc-flash-clothing-kit",
+        "prod-protective-eyewear",
+        "prod-rescue-hook"
+      ],
+      "featured": false,
+      "displayOrder": 6,
+      "status": "PUBLISHED",
+      "seoTitle": "Personal Safety Kit | Personal Safety Equipment | MRC International",
+      "seoDescription": "Personal Safety Kits available for quotation enquiry at MRC International.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-protective-eyewear",
+      "slug": "protective-eyewear",
+      "categoryId": "cat-personal-safety",
+      "name": "Protective Eyewear",
+      "acronyms": [
+        "PPE"
+      ],
+      "shortDescription": "Industrial safety eyewear family for everyday eye protection across technical workspaces.",
+      "description": "Protective Eyewear supports daily eye safety during equipment inspection, commissioning, and workshop maintenance. Share quantity requirements and lens preferences with our team.",
+      "applications": [
+        "Panel inspection",
+        "Industrial workshops",
+        "Installation and commissioning"
+      ],
+      "imageUrl": "/src/assets/images/prod_protective_eyewear_1798588717516.jpg",
+      "gallery": [
+        "/src/assets/images/prod_protective_eyewear_1798588717516.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "eyewear",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-arc-flash-face-shield",
+        "prod-personal-safety-kit",
+        "prod-leather-gloves"
+      ],
+      "featured": false,
+      "displayOrder": 7,
+      "status": "PUBLISHED",
+      "seoTitle": "Protective Eyewear | Personal Safety Equipment | MRC International",
+      "seoDescription": "Industrial protective eyewear family supplied by MRC International.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-rescue-hook",
+      "slug": "rescue-hook",
+      "categoryId": "cat-personal-safety",
+      "name": "Rescue Hook",
+      "acronyms": [
+        "PPE"
+      ],
+      "shortDescription": "Insulated emergency rescue hook family for electrical safety rooms and switchyards.",
+      "description": "Rescue Hooks are emergency-response tools staged in electrical equipment rooms and maintenance areas to assist personnel during electrical incidents. Contact us for available lengths and storage options.",
+      "applications": [
+        "Switchrooms and substations",
+        "Electrical maintenance bays",
+        "Industrial safety stations"
+      ],
+      "imageUrl": "/src/assets/images/prod_rescue_hook_v2_1798588900196.jpg",
+      "gallery": [
+        "/src/assets/images/prod_rescue_hook_v2_1798588900196.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "hook",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-dielectric-boots",
+        "prod-rubber-insulating-gloves",
+        "prod-personal-safety-kit"
+      ],
+      "featured": false,
+      "displayOrder": 8,
+      "status": "PUBLISHED",
+      "seoTitle": "Rescue Hook | Personal Safety Equipment | MRC International",
+      "seoDescription": "Electrical rescue hooks available for quotation requests at MRC International.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "prod-rubber-insulating-gloves",
+      "slug": "rubber-insulating-gloves",
+      "categoryId": "cat-personal-safety",
+      "name": "Rubber Insulating Gloves",
+      "acronyms": [
+        "RIG",
+        "PPE"
+      ],
+      "shortDescription": "Electrical insulating rubber glove family supporting safe handling during energized tasks.",
+      "description": "Rubber Insulating Gloves are used by electrical personnel as part of a layered hand-protection system. Contact our team with required sizes, quantities, and protector glove pairings.",
+      "applications": [
+        "Electrical panel work",
+        "Utility and substation maintenance",
+        "Industrial diagnostics"
+      ],
+      "imageUrl": "/src/assets/images/prod_rubber_insulating_gloves_1798588718459.jpg",
+      "gallery": [
+        "/src/assets/images/prod_rubber_insulating_gloves_1798588718459.jpg"
+      ],
+      "imageFocalPosition": "object-center",
+      "imageStyleKey": "rubber-gloves",
+      "variants": [],
+      "specifications": [],
+      "documents": [],
+      "relatedProductIds": [
+        "prod-electriflex-hv-gloves",
+        "prod-leather-gloves",
+        "prod-dielectric-boots"
+      ],
+      "featured": false,
+      "displayOrder": 9,
+      "status": "PUBLISHED",
+      "seoTitle": "Rubber Insulating Gloves | Personal Safety Equipment | MRC International",
+      "seoDescription": "Rubber insulating gloves supplied by MRC International in Ajman, United Arab Emirates.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    }
+  ],
+  "services": [
+    {
+      "id": "srv-sales-consultation",
+      "slug": "sales-and-consultation",
+      "numberLabel": "01",
+      "title": "Sales & Consultation",
+      "shortDescription": "Practical product selection assistance, requirement analysis, and quotation support tailored to your industrial application.",
+      "detailedDescription": "Our team works directly with procurement and engineering teams to clarify operating requirements, evaluate product families, and prepare structured quotations for fans and motors, semiconductors, and personal safety equipment.",
+      "highlights": [
+        "Product selection assistance",
+        "Requirement analysis",
+        "Application-based recommendations",
+        "Technical consultation",
+        "Quotation assistance"
+      ],
+      "imageUrl": "/src/assets/images/about_engineering_editorial_1798569936979.jpg",
+      "iconName": "Compass",
+      "ctaLabel": "Enquire Now",
+      "displayOrder": 1,
+      "status": "PUBLISHED",
+      "seoTitle": "Sales & Consultation | MRC International",
+      "seoDescription": "Product selection assistance, requirement analysis, and technical consultation from MRC International.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "srv-installation-training",
+      "slug": "installation-and-training",
+      "numberLabel": "02",
+      "title": "Installation & Training",
+      "shortDescription": "Structured equipment installation assistance, setup guidance, operational walkthroughs, and team familiarisation.",
+      "detailedDescription": "From initial positioning and configuration guidance through practical user training, we help operational teams adopt newly supplied equipment smoothly and confidently.",
+      "highlights": [
+        "Equipment installation assistance",
+        "Setup and configuration guidance",
+        "Operational guidance",
+        "User training",
+        "Equipment familiarisation"
+      ],
+      "imageUrl": "/src/assets/images/service_installation_support_1798569938737.jpg",
+      "iconName": "Wrench",
+      "ctaLabel": "Enquire Now",
+      "displayOrder": 2,
+      "status": "PUBLISHED",
+      "seoTitle": "Installation & Training | MRC International",
+      "seoDescription": "Equipment installation guidance, setup support, and user training services.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "srv-maintenance-support",
+      "slug": "maintenance-and-support",
+      "numberLabel": "03",
+      "title": "Maintenance & Support",
+      "shortDescription": "Responsive maintenance assistance, troubleshooting guidance, equipment assessment, and ongoing technical enquiries.",
+      "detailedDescription": "Keep essential industrial equipment operating reliably with structured issue assessment, troubleshooting support, and direct communication for replacement or servicing requirements.",
+      "highlights": [
+        "Maintenance assistance",
+        "Troubleshooting",
+        "Equipment issue assessment",
+        "Technical support",
+        "Maintenance enquiries"
+      ],
+      "imageUrl": "/src/assets/images/srv_maintenance_support_1798588574887.jpg",
+      "iconName": "ShieldCheck",
+      "ctaLabel": "Enquire Now",
+      "displayOrder": 3,
+      "status": "PUBLISHED",
+      "seoTitle": "Maintenance & Support | MRC International",
+      "seoDescription": "Ongoing maintenance assistance, troubleshooting, and technical support from MRC International.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "srv-equipment-upgrades",
+      "slug": "equipment-upgrades",
+      "numberLabel": "04",
+      "title": "Equipment Upgrades",
+      "shortDescription": "Assessment of existing installations, replacement options, compatibility review, and modernisation planning.",
+      "detailedDescription": "When legacy equipment requires renewal or expansion, we assist with reviewing current installations, evaluating compatible alternatives, and planning practical upgrades.",
+      "highlights": [
+        "Existing equipment assessment",
+        "Upgrade requirements",
+        "Replacement options",
+        "Compatibility considerations",
+        "Modernisation support"
+      ],
+      "imageUrl": "/src/assets/images/srv_equipment_upgrades_1798588573830.jpg",
+      "iconName": "Layers",
+      "ctaLabel": "Enquire Now",
+      "displayOrder": 4,
+      "status": "PUBLISHED",
+      "seoTitle": "Equipment Upgrades | MRC International",
+      "seoDescription": "Assessment of existing equipment, compatible replacement options, and modernisation support.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "srv-clinical-educational",
+      "slug": "clinical-and-educational-support",
+      "numberLabel": "05",
+      "title": "Clinical and Educational Support",
+      "shortDescription": "Equipment familiarisation, educational guidance, user orientation, and structured training coordination.",
+      "detailedDescription": "We coordinate equipment familiarisation sessions and clear user guidance tailored to institutional and educational teams. Final engagement scope is confirmed in consultation with MRC International based on project requirements.",
+      "highlights": [
+        "Equipment familiarisation",
+        "Educational support",
+        "User guidance",
+        "Training coordination"
+      ],
+      "imageUrl": "/src/assets/images/srv_clinical_educational_1798588575633.jpg",
+      "iconName": "GraduationCap",
+      "ctaLabel": "Enquire Now",
+      "displayOrder": 5,
+      "status": "PUBLISHED",
+      "seoTitle": "Clinical and Educational Support | MRC International",
+      "seoDescription": "Equipment familiarisation, educational guidance, and training coordination.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "srv-workflow-optimization",
+      "slug": "workflow-and-management-optimization",
+      "numberLabel": "06",
+      "title": "Workflow and Management Optimization",
+      "shortDescription": "Operational coordination, workflow review, equipment utilisation planning, and process improvement support.",
+      "detailedDescription": "Support smoother day-to-day execution through practical workflow review, coordination of equipment provisioning, and clear process improvement recommendations tailored to your facility.",
+      "highlights": [
+        "Workflow assessment",
+        "Operational coordination",
+        "Process improvement opportunities",
+        "Equipment utilisation",
+        "Management support"
+      ],
+      "imageUrl": "/src/assets/images/srv_workflow_optimization_1798588576275.jpg",
+      "iconName": "SlidersHorizontal",
+      "ctaLabel": "Enquire Now",
+      "displayOrder": 6,
+      "status": "PUBLISHED",
+      "seoTitle": "Workflow and Management Optimization | MRC International",
+      "seoDescription": "Operational coordination, workflow assessment, and management support services.",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-30T00:02:14.614Z"
+    }
+  ],
+  "banners": [
+    {
+      "id": "banner-fans",
+      "label": "Industrial Supply",
+      "headline": "Precision Components for Industry.",
+      "description": "Explore industrial fans and motors, power semiconductors, and personal safety equipment tailored to your operational needs.",
+      "mediaType": "IMAGE",
+      "desktopImageUrl": "/src/assets/images/banner_explore_products_1798582913152.jpg",
+      "mobileImageUrl": "/src/assets/images/banner_explore_products_1798582913152.jpg",
+      "primaryCtaLabel": "Explore Products",
+      "primaryCtaLink": "/products",
+      "secondaryCtaLabel": "",
+      "secondaryCtaLink": "",
+      "textAlignment": "left",
+      "overlayOpacity": 0.72,
+      "transitionDurationMs": 900,
+      "animationStyle": "crossfade",
+      "displayOrder": 1,
+      "status": "PUBLISHED",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-29T22:26:45.705Z"
+    },
+    {
+      "id": "banner-semiconductors",
+      "label": "Technical Services",
+      "headline": "Support Across Every Stage.",
+      "description": "From technical consultation and installation through commissioning, maintenance, and equipment upgrades.",
+      "mediaType": "IMAGE",
+      "desktopImageUrl": "/src/assets/images/banner_avail_service_1798582913410.jpg",
+      "mobileImageUrl": "/src/assets/images/banner_avail_service_1798582913410.jpg",
+      "primaryCtaLabel": "Avail for Service",
+      "primaryCtaLink": "/services",
+      "secondaryCtaLabel": "",
+      "secondaryCtaLink": "",
+      "textAlignment": "left",
+      "overlayOpacity": 0.72,
+      "transitionDurationMs": 900,
+      "animationStyle": "crossfade",
+      "displayOrder": 2,
+      "status": "PUBLISHED",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-29T22:26:45.705Z"
+    },
+    {
+      "id": "banner-safety",
+      "label": "Ajman Freezone · UAE",
+      "headline": "Let's Discuss Your Project.",
+      "description": "Connect directly with our team in Ajman Freezone for sourcing guidance, technical support, and project coordination.",
+      "mediaType": "IMAGE",
+      "desktopImageUrl": "/src/assets/images/banner_lets_talk_1798582913076.jpg",
+      "mobileImageUrl": "/src/assets/images/banner_lets_talk_1798582913076.jpg",
+      "primaryCtaLabel": "Let's Talk",
+      "primaryCtaLink": "/lets-talk",
+      "secondaryCtaLabel": "",
+      "secondaryCtaLink": "",
+      "textAlignment": "left",
+      "overlayOpacity": 0.72,
+      "transitionDurationMs": 900,
+      "animationStyle": "crossfade",
+      "displayOrder": 3,
+      "status": "PUBLISHED",
+      "createdAt": "2026-12-29T18:54:21.991Z",
+      "updatedAt": "2026-12-29T22:26:45.705Z"
+    }
+  ],
+  "bannerConfig": {
+    "autoplay": true,
+    "intervalMs": 7000,
+    "pauseOnHover": true
+  },
+  "pages": [
+    {
+      "id": "page-home",
+      "slug": "home",
+      "name": "Home Page",
+      "title": "MRC International",
+      "seoTitle": "MRC International — Industrial Fans, Semiconductors & Safety Equipment",
+      "seoDescription": "Based in Ajman, United Arab Emirates, MRC International supplies industrial fans and motors, semiconductor components, and personal safety equipment with lifecycle technical services.",
+      "status": "PUBLISHED",
+      "updatedAt": "2026-12-29T18:54:21.991Z",
+      "revisions": [],
+      "sections": [
+        {
+          "id": "sec-home-who",
+          "key": "who_we_are",
+          "label": "Who We Are",
+          "title": "Engineering Solutions. Supporting Industry.",
+          "body": "MRC International, based in Ajman, United Arab Emirates, supplies industrial fans and motors, semiconductor components and personal safety equipment.",
+          "secondaryBody": "Our services support customers from initial consultation and equipment selection through installation, training and ongoing maintenance.",
+          "imageUrl": "/src/assets/images/about_engineering_editorial_1798569936979.jpg",
+          "ctaLabel": "Explore Our Services",
+          "ctaLink": "/services",
+          "visible": true,
+          "displayOrder": 1
+        },
+        {
+          "id": "sec-home-categories",
+          "key": "product_categories",
+          "label": "Product Portfolio",
+          "title": "Explore Our Products",
+          "body": "Discover industrial components and protective equipment for your business requirements.",
+          "ctaLabel": "View All Products",
+          "ctaLink": "/products",
+          "visible": true,
+          "displayOrder": 2
+        },
+        {
+          "id": "sec-home-services",
+          "key": "our_services",
+          "label": "Our Services",
+          "title": "Services Across Your Equipment Lifecycle",
+          "body": "From initial specification and installation through ongoing support and workflow coordination.",
+          "ctaLabel": "View All Services",
+          "ctaLink": "/services",
+          "visible": true,
+          "displayOrder": 3
+        },
+        {
+          "id": "sec-home-cta",
+          "key": "contact_cta",
+          "label": "Connect With Us",
+          "title": "Let's Discuss Your Requirements.",
+          "body": "Looking for a specific product or technical assistance? Connect with our team to discuss your requirements.",
+          "ctaLabel": "Request a Quote",
+          "ctaLink": "/request-quote",
+          "secondaryCtaLabel": "Let's Talk",
+          "secondaryCtaLink": "/lets-talk",
+          "visible": true,
+          "displayOrder": 4
+        }
+      ]
+    },
+    {
+      "id": "page-products",
+      "slug": "products",
+      "name": "Products Page",
+      "title": "Industrial Product Catalogue",
+      "seoTitle": "Products | MRC International",
+      "seoDescription": "Browse industrial fans and motors, semiconductors, and personal safety equipment from MRC International.",
+      "status": "PUBLISHED",
+      "updatedAt": "2026-12-29T18:54:21.991Z",
+      "revisions": [],
+      "sections": [
+        {
+          "id": "sec-prod-hero",
+          "key": "hero",
+          "label": "Catalogue",
+          "title": "Industrial Products & Equipment",
+          "body": "Browse product families across fans and motors, semiconductors, and personal safety equipment. Select items and submit a single quotation request.",
+          "visible": true,
+          "displayOrder": 1
+        }
+      ]
+    },
+    {
+      "id": "page-services",
+      "slug": "services",
+      "name": "Services Page",
+      "title": "Professional Services",
+      "seoTitle": "Our Services | MRC International",
+      "seoDescription": "Consultation, installation, training, maintenance, upgrades, and workflow optimization services.",
+      "status": "PUBLISHED",
+      "updatedAt": "2026-12-29T18:54:21.991Z",
+      "revisions": [],
+      "sections": [
+        {
+          "id": "sec-srv-hero",
+          "key": "hero",
+          "label": "Our Services",
+          "title": "Technical Support Across Your Equipment Lifecycle",
+          "body": "From product selection and installation to maintenance, upgrades, and operational coordination, our services help teams work clearly and reliably.",
+          "visible": true,
+          "displayOrder": 1
+        }
+      ]
+    },
+    {
+      "id": "page-lets-talk",
+      "slug": "lets-talk",
+      "name": "Let's Talk Page",
+      "title": "Let's Talk.",
+      "seoTitle": "Let's Talk | MRC International",
+      "seoDescription": "Contact MRC International in Ajman Freezone, UAE for product enquiries, service requests, and quotations.",
+      "status": "PUBLISHED",
+      "updatedAt": "2026-12-29T18:54:21.991Z",
+      "revisions": [],
+      "sections": [
+        {
+          "id": "sec-talk-hero",
+          "key": "hero",
+          "label": "Direct Enquiry",
+          "title": "Let's Talk.",
+          "body": "Tell us what you need, and our team will help you explore the available options.",
+          "visible": true,
+          "displayOrder": 1
+        }
+      ]
+    },
+    {
+      "id": "page-privacy",
+      "slug": "privacy-policy",
+      "name": "Privacy Policy",
+      "title": "Privacy Policy",
+      "seoTitle": "Privacy Policy | MRC International",
+      "seoDescription": "How MRC International handles quotation and enquiry information submitted through this website.",
+      "status": "PUBLISHED",
+      "updatedAt": "2026-12-29T18:54:21.991Z",
+      "revisions": [],
+      "sections": [
+        {
+          "id": "sec-privacy-1",
+          "key": "information_collected",
+          "title": "Information We Collect",
+          "body": "When you submit a quotation request or enquiry through MRC International, we collect the contact details and requirement information you voluntarily provide, including your name, company name, email address, telephone number, country, selected products or services, and message.",
+          "visible": true,
+          "displayOrder": 1
+        },
+        {
+          "id": "sec-privacy-2",
+          "key": "how_used",
+          "title": "How We Use Submitted Information",
+          "body": "Submitted details are used strictly to respond to your enquiry, prepare requested quotations, coordinate product or service discussions, and maintain internal communication records.",
+          "visible": true,
+          "displayOrder": 2
+        },
+        {
+          "id": "sec-privacy-3",
+          "key": "storage_retention",
+          "title": "Local Quote List & Contact Rights",
+          "body": "Anonymous quote selections made while browsing are stored locally in your browser so your list remains intact across page refreshes until submitted or cleared. For privacy questions or record removal requests, please contact info@mrcint.com.",
+          "visible": true,
+          "displayOrder": 3
+        }
+      ]
+    },
+    {
+      "id": "page-terms",
+      "slug": "terms-and-conditions",
+      "name": "Terms and Conditions",
+      "title": "Terms and Conditions",
+      "seoTitle": "Terms and Conditions | MRC International",
+      "seoDescription": "Terms governing website use and non-binding quotation requests submitted to MRC International.",
+      "status": "PUBLISHED",
+      "updatedAt": "2026-12-29T18:54:21.991Z",
+      "revisions": [],
+      "sections": [
+        {
+          "id": "sec-terms-1",
+          "key": "rfq_nature",
+          "title": "Quotation Requests Are Non-Binding",
+          "body": "Submitting a Request for Quotation (RFQ) or product enquiry through this platform initiates a commercial inquiry only and does not create a purchase order, binding contract, or payment obligation.",
+          "visible": true,
+          "displayOrder": 1
+        },
+        {
+          "id": "sec-terms-2",
+          "key": "specifications",
+          "title": "Product Information & Availability",
+          "body": "Products displayed in the catalogue represent product families unless specific model details are provided. Technical specifications, suitability, pricing, and lead times are confirmed directly by MRC International during the quotation stage.",
+          "visible": true,
+          "displayOrder": 2
+        },
+        {
+          "id": "sec-terms-3",
+          "key": "contact",
+          "title": "Business Enquiries",
+          "body": "For clarifications regarding these terms, contact MRC International at Suite 208, Ajman Freezone, Ajman – UAE, or email info@mrcint.com.",
+          "visible": true,
+          "displayOrder": 3
+        }
+      ]
+    }
+  ],
+  "navigation": [
+    {
+      "id": "nav-home",
+      "label": "Home",
+      "url": "/",
+      "location": "HEADER",
+      "displayOrder": 1,
+      "visible": true
+    },
+    {
+      "id": "nav-products",
+      "label": "Products",
+      "url": "/products",
+      "location": "HEADER",
+      "parentId": "offerings",
+      "description": "Explore industrial components and safety equipment.",
+      "displayOrder": 2,
+      "visible": true
+    },
+    {
+      "id": "nav-services",
+      "label": "Our Services",
+      "url": "/services",
+      "location": "HEADER",
+      "parentId": "offerings",
+      "description": "Discover consultation, installation and technical support.",
+      "displayOrder": 3,
+      "visible": true
+    },
+    {
+      "id": "nav-f-home",
+      "label": "Home",
+      "url": "/",
+      "location": "FOOTER_COMPANY",
+      "displayOrder": 1,
+      "visible": true
+    },
+    {
+      "id": "nav-f-products",
+      "label": "Products",
+      "url": "/products",
+      "location": "FOOTER_COMPANY",
+      "displayOrder": 2,
+      "visible": true
+    },
+    {
+      "id": "nav-f-services",
+      "label": "Our Services",
+      "url": "/services",
+      "location": "FOOTER_COMPANY",
+      "displayOrder": 3,
+      "visible": true
+    },
+    {
+      "id": "nav-f-talk",
+      "label": "Let's Talk",
+      "url": "/lets-talk",
+      "location": "FOOTER_COMPANY",
+      "displayOrder": 4,
+      "visible": true
+    },
+    {
+      "id": "nav-l-privacy",
+      "label": "Privacy Policy",
+      "url": "/privacy-policy",
+      "location": "FOOTER_LEGAL",
+      "displayOrder": 1,
+      "visible": true
+    },
+    {
+      "id": "nav-l-terms",
+      "label": "Terms and Conditions",
+      "url": "/terms-and-conditions",
+      "location": "FOOTER_LEGAL",
+      "displayOrder": 2,
+      "visible": true
+    }
+  ],
+  "theme": {
+    "ivoryBg": "#FAFBFC",
+    "ivoryWarmBg": "#FFFFFF",
+    "sandBg": "#F2F5F8",
+    "champagneGold": "#C89028",
+    "primaryRed": "#1A4378",
+    "primaryRedHover": "#143560",
+    "primaryRedPressed": "#102B4F",
+    "buttonRadiusPx": 4,
+    "headingFont": "Playfair Display",
+    "bodyFont": "Manrope",
+    "headerStyle": "solid_ivory",
+    "footerBg": "#F2F5F8",
+    "animationsEnabled": true,
+    "logoText": "MRC International FZE",
+    "updatedAt": "2026-12-29T23:40:52.207Z",
+    "logoImageUrl": "/assets/aistudio/mrc-logo-4-blue-global-4_c702b543.png"
+  },
+  "settings": {
+    "companyName": "MRC International",
+    "companyIntro": "Supplying industrial fans and motors, semiconductor components, and personal safety equipment from Ajman, United Arab Emirates.",
+    "address": "Suite 208, Ajman Freezone, Ajman – UAE",
+    "directionsUrl": "https://www.google.com/maps/search/?api=1&query=Suite+208+Ajman+Freezone+Ajman+UAE",
+    "email": "info@mrcint.com",
+    "mobile": "+971 50 550 8798",
+    "mobileHref": "tel:+971505508798",
+    "landline": "+971 (04) 254 6217",
+    "landlineHref": "tel:+97142546217",
+    "copyrightText": "MRC International. All rights reserved.",
+    "maintenanceMode": false,
+    "defaultSeoTitle": "MRC International — Industrial Engineering & Safety Equipment",
+    "defaultSeoDescription": "MRC International, based in Ajman, United Arab Emirates, supplies industrial fans and motors, semiconductor components, and personal safety equipment.",
+    "canonicalBaseUrl": "https://ais-dev-qa37qfz5qqirkvmojni25e-705234585473.asia-southeast1.run.app",
+    "updatedAt": "2026-12-29T18:54:21.991Z"
+  },
+  "emailSettings": {
+    "provider": "none",
+    "fromName": "MRC International",
+    "fromEmail": "no-reply@mrcint.com",
+    "routing": {
+      "GENERAL": {
+        "to": [
+          "info@mrcint.com"
+        ],
+        "cc": [],
+        "subjectTemplate": "General Enquiry | {{referenceNumber}} | {{companyOrName}}",
+        "sendAcknowledgement": true,
+        "acknowledgementSubject": "We Received Your Enquiry | {{referenceNumber}}"
+      },
+      "PRODUCT": {
+        "to": [
+          "info@mrcint.com"
+        ],
+        "cc": [],
+        "subjectTemplate": "Product Enquiry | {{referenceNumber}} | {{productName}}",
+        "sendAcknowledgement": true,
+        "acknowledgementSubject": "Product Enquiry Received | {{referenceNumber}}"
+      },
+      "SERVICE": {
+        "to": [
+          "info@mrcint.com"
+        ],
+        "cc": [],
+        "subjectTemplate": "Service Enquiry | {{referenceNumber}} | {{serviceName}}",
+        "sendAcknowledgement": true,
+        "acknowledgementSubject": "Service Enquiry Received | {{referenceNumber}}"
+      },
+      "QUOTATION": {
+        "to": [
+          "info@mrcint.com"
+        ],
+        "cc": [],
+        "subjectTemplate": "New Quotation Request | {{referenceNumber}} | {{companyOrName}}",
+        "sendAcknowledgement": true,
+        "acknowledgementSubject": "Quotation Request Received | {{referenceNumber}}"
+      }
+    },
+    "updatedAt": "2026-12-29T18:54:21.991Z"
+  },
+  "enquiries": [],
+  "quotations": [
+    {
+      "id": "rfq-f78d1405-19e",
+      "referenceNumber": "MRC-RFQ-2026-000001",
+      "fullName": "Ew",
+      "email": "idrees96@gmail.com",
+      "country": "United Arab Emirates",
+      "items": [
+        {
+          "id": "qi-6d4aa2f2-268",
+          "productId": "prod-single-inlet-blower",
+          "productSlug": "single-inlet-blower",
+          "productName": "Single Inlet Blower",
+          "categoryName": "Fans & Motors",
+          "quantity": 14
+        },
+        {
+          "id": "qi-78b95a4b-8ea",
+          "productId": "prod-centrifugal-fan",
+          "productSlug": "centrifugal-fan",
+          "productName": "Centrifugal Fan",
+          "categoryName": "Fans & Motors",
+          "quantity": 8
+        },
+        {
+          "id": "qi-46d6bc73-a67",
+          "productId": "prod-blue-flame-burners",
+          "productSlug": "blue-flame-burners",
+          "productName": "Blue Flame Burners",
+          "categoryName": "Fans & Motors",
+          "quantity": 10
+        }
+      ],
+      "status": "NEW",
+      "internalNotes": [],
+      "statusHistory": [
+        {
+          "id": "sh-4bde738d-92b",
+          "fromStatus": "NONE",
+          "toStatus": "NEW",
+          "changedBy": "Customer Portal",
+          "note": "Quotation request submitted online.",
+          "changedAt": "2026-12-29T21:49:56.031Z"
+        }
+      ],
+      "emailStatus": "FAILED",
+      "idempotencyKey": "rfq-c22cbc9b-2f2c-4f63-8708-e5a9107df02e",
+      "createdAt": "2026-12-29T21:49:56.031Z",
+      "updatedAt": "2026-12-29T21:49:56.031Z"
+    }
+  ],
+  "media": [
+    {
+      "id": "media-fans",
+      "title": "Industrial Centrifugal Fan Hero",
+      "url": "/src/assets/images/hero_fans_motors_1798569936094.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Precision stainless steel centrifugal fan impeller on warm ivory and sand backdrop",
+      "source": "GENERATED",
+      "createdAt": "2026-12-29T18:54:21.991Z"
+    },
+    {
+      "id": "media-semi",
+      "title": "Power Semiconductor IGBT Macro",
+      "url": "/src/assets/images/hero_semiconductors_1798569936512.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Industrial power semiconductor IGBT modules with copper contacts",
+      "source": "GENERATED",
+      "createdAt": "2026-12-29T18:54:21.991Z"
+    },
+    {
+      "id": "media-safety",
+      "title": "Electrical Safety PPE Engineer",
+      "url": "/src/assets/images/hero_safety_equipment_1798569937997.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Engineer wearing arc flash personal protective equipment in architectural facility",
+      "source": "GENERATED",
+      "createdAt": "2026-12-29T18:54:21.991Z"
+    },
+    {
+      "id": "media-about",
+      "title": "Engineering Studio Editorial",
+      "url": "/src/assets/images/about_engineering_editorial_1798569936979.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Industrial engineering studio with blower assembly and drawings on travertine table",
+      "source": "GENERATED",
+      "createdAt": "2026-12-29T18:54:21.991Z"
+    },
+    {
+      "id": "media-capacitors",
+      "title": "Capacitors & Rectifiers Studio",
+      "url": "/src/assets/images/product_capacitors_modules_1798569937809.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Industrial cylindrical film capacitors and bridge rectifier modules on warm stone",
+      "source": "GENERATED",
+      "createdAt": "2026-12-29T18:54:21.991Z"
+    },
+    {
+      "id": "media-services",
+      "title": "Installation & Commissioning Team",
+      "url": "/src/assets/images/service_installation_support_1798569938737.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Two engineers reviewing motor control ventilation panel during commissioning",
+      "source": "GENERATED",
+      "createdAt": "2026-12-29T18:54:21.991Z"
+    },
+    {
+      "id": "media-prod-centrifugal-fan",
+      "title": "Centrifugal Fan Studio Photo",
+      "url": "/src/assets/images/prod_centrifugal_fan_1798588576545.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Centrifugal Fan industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-single-inlet-blower",
+      "title": "Single Inlet Blower Studio Photo",
+      "url": "/src/assets/images/prod_single_inlet_blower_1798588576015.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Single Inlet Blower industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-blue-flame-burners",
+      "title": "Blue Flame Burners Studio Photo",
+      "url": "/src/assets/images/prod_blue_flame_burners_1798588628822.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Blue Flame Burners industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-fuel-cell-blower",
+      "title": "Fuel Cell Blower Studio Photo",
+      "url": "/src/assets/images/prod_fuel_cell_blower_v2_1798588672687.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Fuel Cell Blower industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-exhaust-blower",
+      "title": "Exhaust Blower Studio Photo",
+      "url": "/src/assets/images/prod_exhaust_blower_1798588628571.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Exhaust Blower industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-diode",
+      "title": "Diode Studio Photo",
+      "url": "/src/assets/images/prod_diode_1798588630195.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Diode industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-thyristor",
+      "title": "Thyristor Studio Photo",
+      "url": "/src/assets/images/prod_thyristor_1798588629278.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Thyristor industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-igbt",
+      "title": "Insulated Gate Bipolar Transistor (IGBT) Studio Photo",
+      "url": "/src/assets/images/prod_igbt_1798588631019.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Insulated Gate Bipolar Transistor (IGBT) industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-electronicon-capacitors",
+      "title": "Electronicon Capacitors Studio Photo",
+      "url": "/src/assets/images/prod_electronicon_capacitors_1798588672833.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Electronicon Capacitors industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-epcos-capacitors",
+      "title": "EPCOS Capacitors Studio Photo",
+      "url": "/src/assets/images/prod_epcos_capacitors_1798588673243.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "EPCOS Capacitors industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-bridge-rectifiers",
+      "title": "Bridge Rectifiers Studio Photo",
+      "url": "/src/assets/images/prod_bridge_rectifiers_1798588630016.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Bridge Rectifiers industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-varistors",
+      "title": "Varistors Studio Photo",
+      "url": "/src/assets/images/prod_varistors_1798588673609.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Varistors industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-arc-flash-clothing-kit",
+      "title": "Arc Flash Clothing Kit Studio Photo",
+      "url": "/src/assets/images/prod_arc_flash_clothing_kit_1798588674944.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Arc Flash Clothing Kit industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-arc-flash-face-shield",
+      "title": "Arc Flash Face Shield Studio Photo",
+      "url": "/src/assets/images/prod_arc_flash_face_shield_1798588675605.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Arc Flash Face Shield industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-dielectric-boots",
+      "title": "Dielectric Boots Studio Photo",
+      "url": "/src/assets/images/prod_dielectric_boots_1798588675828.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Dielectric Boots industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-electriflex-hv-gloves",
+      "title": "Electriflex HV Gloves Studio Photo",
+      "url": "/src/assets/images/prod_electriflex_hv_gloves_1798588675529.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Electriflex HV Gloves industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-leather-gloves",
+      "title": "Leather Gloves Studio Photo",
+      "url": "/src/assets/images/prod_leather_gloves_1798588716846.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Leather Gloves industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-personal-safety-kit",
+      "title": "Personal Safety Kit Studio Photo",
+      "url": "/src/assets/images/prod_personal_safety_kit_1798588719396.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Personal Safety Kit industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-protective-eyewear",
+      "title": "Protective Eyewear Studio Photo",
+      "url": "/src/assets/images/prod_protective_eyewear_1798588717516.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Protective Eyewear industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-rescue-hook",
+      "title": "Rescue Hook Studio Photo",
+      "url": "/src/assets/images/prod_rescue_hook_v2_1798588900196.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Rescue Hook industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-prod-rubber-insulating-gloves",
+      "title": "Rubber Insulating Gloves Studio Photo",
+      "url": "/src/assets/images/prod_rubber_insulating_gloves_1798588718459.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Rubber Insulating Gloves industrial studio photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-srv-maintenance-support",
+      "title": "Maintenance & Support Editorial Photo",
+      "url": "/src/assets/images/srv_maintenance_support_1798588574887.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Maintenance & Support technical service photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-srv-equipment-upgrades",
+      "title": "Equipment Upgrades Editorial Photo",
+      "url": "/src/assets/images/srv_equipment_upgrades_1798588573830.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Equipment Upgrades technical service photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-srv-clinical-educational",
+      "title": "Clinical and Educational Support Editorial Photo",
+      "url": "/src/assets/images/srv_clinical_educational_1798588575633.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Clinical and Educational Support technical service photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    },
+    {
+      "id": "media-srv-workflow-optimization",
+      "title": "Workflow and Management Optimization Editorial Photo",
+      "url": "/src/assets/images/srv_workflow_optimization_1798588576275.jpg",
+      "mimeType": "image/jpeg",
+      "kind": "IMAGE",
+      "altText": "Workflow and Management Optimization technical service photograph",
+      "source": "GENERATED",
+      "createdAt": "2026-12-30T00:02:14.614Z"
+    }
+  ],
+  "emailLogs": [
+    {
+      "id": "eml-55c0bd97-10d",
+      "relatedType": "QUOTATION",
+      "relatedId": "rfq-f78d1405-19e",
+      "referenceNumber": "MRC-RFQ-2026-000001",
+      "to": [
+        "info@mrcint.com"
+      ],
+      "cc": [],
+      "replyTo": "idrees96@gmail.com",
+      "subject": "New Quotation Request | MRC-RFQ-2026-000001 | Ew",
+      "htmlBody": "<!doctype html>\n<html lang=\"en\">\n<body style=\"margin:0;padding:24px;background:#FAF7F0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#282421;\">\n  <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"max-width:640px;margin:0 auto;background:#FFFEFA;border:1px solid #DED3C4;border-radius:10px;overflow:hidden;\">\n    <tr>\n      <td style=\"padding:26px 28px;background:#EDE2D0;border-bottom:2px solid #C5A36A;\">\n        <div style=\"font-family:Georgia,serif;font-size:22px;color:#282421;font-weight:600;\">MRC International</div>\n        <div style=\"font-size:12px;color:#645C54;margin-top:4px;\">Suite 208, Ajman Freezone, Ajman – UAE</div>\n      </td>\n    </tr>\n    <tr>\n      <td style=\"padding:28px;\">\n        <h2 style=\"margin:0 0 8px;font-family:Georgia,serif;font-size:24px;color:#282421;\">New Quotation Request</h2>\n        <p style=\"margin:0 0 20px;font-size:14px;line-height:1.6;color:#645C54;\">A new multi-product quotation request has been submitted through the MRC International website.</p>\n        <div style=\"display:inline-block;padding:8px 14px;background:#FCE3E1;border:1px solid #F28B88;border-radius:6px;font-size:13px;font-weight:600;color:#282421;margin-bottom:20px;\">\n          Reference: MRC-RFQ-2026-000001\n        </div>\n        <table width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"border-collapse:collapse;border-top:1px solid #DED3C4;\">\n          \n      <tr>\n        <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#645C54;font-size:13px;font-weight:600;width:34%;\">Full Name</td>\n        <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#282421;font-size:14px;\">Ew</td>\n      </tr>\n      <tr>\n        <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#645C54;font-size:13px;font-weight:600;width:34%;\">Email Address</td>\n        <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#282421;font-size:14px;\">idrees96@gmail.com</td>\n      </tr>\n      <tr>\n        <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#645C54;font-size:13px;font-weight:600;width:34%;\">Country</td>\n        <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#282421;font-size:14px;\">United Arab Emirates</td>\n      </tr>\n          <tr>\n            <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#645C54;font-size:13px;font-weight:600;\">Submitted</td>\n            <td style=\"padding:10px 14px;border-bottom:1px solid #DED3C4;color:#282421;font-size:14px;\">Tue, 29 Dec 2026 21:49:56 GMT</td>\n          </tr>\n        </table>\n        \n      <div style=\"margin-top:24px;\">\n        <h3 style=\"margin:0 0 10px;font-family:Georgia,serif;font-size:18px;color:#282421;\">Requested Products</h3>\n        <table width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"border-collapse:collapse;border:1px solid #DED3C4;background:#FFFEFA;\">\n          <thead>\n            <tr style=\"background:#F3EBDE;\">\n              <th align=\"left\" style=\"padding:10px 12px;font-size:12px;color:#282421;border-bottom:1px solid #DED3C4;\">Product</th>\n              <th align=\"left\" style=\"padding:10px 12px;font-size:12px;color:#282421;border-bottom:1px solid #DED3C4;\">Model / SKU</th>\n              <th align=\"right\" style=\"padding:10px 12px;font-size:12px;color:#282421;border-bottom:1px solid #DED3C4;\">Quantity</th>\n            </tr>\n          </thead>\n          <tbody>\n            \n              <tr>\n                <td style=\"padding:10px 12px;font-size:14px;color:#282421;border-bottom:1px solid #EDE2D0;\">Single Inlet Blower</td>\n                <td style=\"padding:10px 12px;font-size:13px;color:#645C54;border-bottom:1px solid #EDE2D0;\">Standard family</td>\n                <td align=\"right\" style=\"padding:10px 12px;font-size:14px;font-weight:600;color:#282421;border-bottom:1px solid #EDE2D0;\">14</td>\n              </tr>\n              <tr>\n                <td style=\"padding:10px 12px;font-size:14px;color:#282421;border-bottom:1px solid #EDE2D0;\">Centrifugal Fan</td>\n                <td style=\"padding:10px 12px;font-size:13px;color:#645C54;border-bottom:1px solid #EDE2D0;\">Standard family</td>\n                <td align=\"right\" style=\"padding:10px 12px;font-size:14px;font-weight:600;color:#282421;border-bottom:1px solid #EDE2D0;\">8</td>\n              </tr>\n              <tr>\n                <td style=\"padding:10px 12px;font-size:14px;color:#282421;border-bottom:1px solid #EDE2D0;\">Blue Flame Burners</td>\n                <td style=\"padding:10px 12px;font-size:13px;color:#645C54;border-bottom:1px solid #EDE2D0;\">Standard family</td>\n                <td align=\"right\" style=\"padding:10px 12px;font-size:14px;font-weight:600;color:#282421;border-bottom:1px solid #EDE2D0;\">10</td>\n              </tr>\n          </tbody>\n        </table>\n      </div>\n        \n      </td>\n    </tr>\n    <tr>\n      <td style=\"padding:18px 28px;background:#F3EBDE;border-top:1px solid #DED3C4;font-size:12px;color:#645C54;\">\n        This notification was generated by the MRC International web platform. Quotation submissions do not create a payment obligation.\n      </td>\n    </tr>\n  </table>\n</body>\n</html>",
+      "status": "FAILED",
+      "providerUsed": "resend",
+      "errorMessage": "Resend HTTP 401: {\"message\":\"API key is invalid\",\"name\":\"validation_error\",\"statusCode\":401}",
+      "attempts": 1,
+      "createdAt": "2026-12-29T21:49:56.362Z",
+      "lastAttemptAt": "2026-12-29T21:49:56.362Z"
+    }
+  ],
+  "auditLogs": []
+}
