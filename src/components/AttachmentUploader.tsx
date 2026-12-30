@@ -21,8 +21,8 @@ interface AttachmentUploaderProps {
 
 const ACCEPTED_EXTENSIONS = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv', '.txt', '.png', '.jpg', '.jpeg', '.webp'];
 const DEFAULT_MAX_FILES = 5;
-const DEFAULT_MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB
-const MAX_TOTAL_BYTES = 12 * 1024 * 1024; // 12 MB
+const DEFAULT_MAX_FILE_BYTES = 3 * 1024 * 1024; // 3 MB
+const MAX_TOTAL_BYTES = 3 * 1024 * 1024; // 3 MB combined (~4 MB base64 JSON, safely under Vercel's 4.5 MB request limit)
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -49,7 +49,7 @@ export const AttachmentUploader: React.FC<AttachmentUploaderProps> = ({
   onChange,
   id = 'form-attachments',
   label = 'Attachments (optional)',
-  helperText = 'PDF, Word, Excel, CSV, TXT, or images (JPG, PNG, WebP) · Up to 5 files, 4 MB each.',
+  helperText = 'PDF, Word, Excel, CSV, TXT, or images (JPG, PNG, WebP) · Up to 5 files, 3 MB total.',
   maxFiles = DEFAULT_MAX_FILES,
   maxFileBytes = DEFAULT_MAX_FILE_BYTES,
 }) => {

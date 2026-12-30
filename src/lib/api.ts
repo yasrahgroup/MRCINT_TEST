@@ -48,6 +48,10 @@ export async function apiRequest<T>(
     const message =
       isJson && data && typeof data === 'object' && 'error' in data
         ? String((data as { error: unknown }).error)
+        : res.status === 413
+        ? 'Your attachments are too large for a single upload. Please keep combined files under 3 MB and try again.'
+        : res.status === 429
+        ? 'Too many requests. Please wait a moment and try again.'
         : `Request failed (${res.status})`;
     throw new ApiError(message, res.status, isJson);
   }

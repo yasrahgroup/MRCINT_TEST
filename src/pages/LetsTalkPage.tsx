@@ -7,6 +7,10 @@ import { apiRequest, isBackendUnavailable, safeExternalHref } from '../lib/api.t
 import { getStaticProducts } from '../lib/staticPublicData.ts';
 import { useApp } from '../lib/appContext.tsx';
 
+type EnquiryFieldErrors = Partial<
+  Record<'fullName' | 'email' | 'phone' | 'serviceId' | 'message', string>
+>;
+
 export const LetsTalkPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -40,11 +44,14 @@ export const LetsTalkPage: React.FC = () => {
     initialSearch ? `I am enquiring about: ${initialSearch}\n` : ''
   );
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
+  const [honeypot, setHoneypot] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<EnquiryFieldErrors>({});
   const errorRef = useRef<HTMLDivElement | null>(null);
   const idempotencyKeyRef = useRef<string>(`enq-${crypto.randomUUID()}`);
+  const formStartedAtRef = useRef<number>(Date.now());
 
   useEffect(() => {
     document.title = page?.seoTitle || "Let's Talk | MRC International";
@@ -64,6 +71,7 @@ export const LetsTalkPage: React.FC = () => {
   useEffect(() => {
     if (error && errorRef.current) {
       errorRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      errorRef.current.focus();
     }
   }, [error]);
 
@@ -109,6 +117,16 @@ export const LetsTalkPage: React.FC = () => {
     return allProducts.filter((p) => p.categoryId === categoryId);
   }, [allProducts, categoryId]);
 
+  const clearFieldError = (field: keyof EnquiryFieldErrors) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+    if (error) setError(null);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -120,41 +138,51 @@ export const LetsTalkPage: React.FC = () => {
 
     const trimmedName = fullName.trim();
     const trimmedEmail = email.trim();
+    const trimmedPhone = phone.trim();
     const trimmedMessage = message.trim();
 
+    const nextFieldErrors: EnquiryFieldErrors = {};
+
     if (trimmedName.length < 2) {
-      setError('Please enter your full name (at least 2 characters).');
-      return;
+      nextFieldErrors.fullName = 'Please enter your full name (at least 2 characters).';
     }
-
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setError('Please enter a valid email address.');
-      return;
+      nextFieldErrors.email = 'Please enter a valid email address.';
     }
-
+    if (trimmedPhone && !/^[0-9+\-()\s.]{5,40}$/.test(trimmedPhone)) {
+      nextFieldErrors.phone = 'Please enter a valid phone number.';
+    }
     if (enquiryType === 'SERVICE' && !serviceId) {
-      setError('Please select a service.');
-      return;
+      nextFieldErrors.serviceId = 'Please select a service.';
     }
-
     if ((enquiryType === 'GENERAL' || enquiryType === 'SERVICE') && trimmedMessage.length < 5) {
-      setError('Please enter a brief message describing your requirements (at least 5 characters).');
+      nextFieldErrors.message = 'Please enter a brief message describing your requirements (at least 5 characters).';
+    }
+    if (enquiryType === 'PRODUCT' && !productId && trimmedMessage.length < 5) {
+      nextFieldErrors.message = 'Please select a product or briefly describe the item you need.';
+    }
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setError(Object.values(nextFieldErrors)[0] || 'Please review the highlighted fields.');
       return;
     }
 
+    setFieldErrors({});
     setSubmitting(true);
     try {
       const res = await apiRequest<{
         referenceNumber: string;
         emailStatus: string;
         ackEmailStatus?: string;
+        duplicate?: boolean;
       }>('/api/public/enquiries', {
         method: 'POST',
         body: {
           fullName: trimmedName,
           companyName: companyName.trim(),
           email: trimmedEmail,
-          phone: phone.trim(),
+          phone: trimmedPhone,
           country: country.trim(),
           enquiryType,
           categoryId,
@@ -162,6 +190,8 @@ export const LetsTalkPage: React.FC = () => {
           serviceId: enquiryType === 'SERVICE' ? serviceId : '',
           searchTerm: initialSearch,
           message: trimmedMessage,
+          website: honeypot,
+          formElapsedMs: Math.max(0, Date.now() - formStartedAtRef.current),
           attachments: attachments.map((a) => ({
             fileName: a.fileName,
             mimeType: a.mimeType,
@@ -171,6 +201,7 @@ export const LetsTalkPage: React.FC = () => {
         },
       });
       idempotencyKeyRef.current = `enq-${crypto.randomUUID()}`;
+      formStartedAtRef.current = Date.now();
       setAttachments([]);
       const params = new URLSearchParams({
         type: 'enquiry',
@@ -180,13 +211,21 @@ export const LetsTalkPage: React.FC = () => {
       if (res.ackEmailStatus) {
         params.set('ackEmailStatus', res.ackEmailStatus);
       }
+      if (res.duplicate) {
+        params.set('duplicate', '1');
+      }
       navigate(`/confirmation?${params.toString()}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to submit enquiry. Your details have been preserved.');
+      setError(
+        err instanceof Error ? err.message : 'Unable to submit enquiry. Your details have been preserved.'
+      );
     } finally {
       setSubmitting(false);
     }
   };
+
+  const messageRequired =
+    enquiryType === 'GENERAL' || enquiryType === 'SERVICE' || (enquiryType === 'PRODUCT' && !productId);
 
   return (
     <main className="pt-[72px] min-h-screen bg-transparent">
@@ -288,15 +327,31 @@ export const LetsTalkPage: React.FC = () => {
           {/* Right: Dynamic Enquiry Form */}
           <form
             onSubmit={handleSubmit}
-            className="lg:col-span-7 bg-[#FFFFFF] border border-[#DCE3EC] rounded-[10px] p-6 sm:p-8 space-y-5"
+            noValidate
+            className="lg:col-span-7 bg-[#FFFFFF] border border-[#DCE3EC] rounded-[10px] p-6 sm:p-8 space-y-5 relative"
           >
             <h2 className="font-display text-2xl text-[#182230]">Send an Enquiry</h2>
+
+            {/* Honeypot anti-spam trap (hidden from real users and assistive tech) */}
+            <div className="absolute -left-[9999px] w-px h-px overflow-hidden" aria-hidden="true">
+              <label htmlFor="enq-website">Website</label>
+              <input
+                id="enq-website"
+                name="website"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                value={honeypot}
+                onChange={(e) => setHoneypot(e.target.value)}
+              />
+            </div>
 
             {error && (
               <div
                 ref={errorRef}
                 role="alert"
-                className="p-4 rounded-lg bg-[#EDF2F8] border border-[#C93E3C] text-sm text-[#182230]"
+                tabIndex={-1}
+                className="p-4 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-sm text-[#7D2321] focus:outline-none focus:ring-2 focus:ring-[#C93E3C]/30"
               >
                 {error}
               </div>
@@ -311,6 +366,7 @@ export const LetsTalkPage: React.FC = () => {
                 value={enquiryType}
                 onChange={(e) => {
                   setEnquiryType(e.target.value as EnquiryType);
+                  setFieldErrors({});
                   if (error) setError(null);
                 }}
                 className="mrc-input"
@@ -347,16 +403,25 @@ export const LetsTalkPage: React.FC = () => {
                     </label>
                     <input
                       id="enq-name"
+                      name="fullName"
+                      autoComplete="name"
                       required
                       minLength={2}
                       value={fullName}
                       onChange={(e) => {
                         setFullName(e.target.value);
-                        if (error) setError(null);
+                        clearFieldError('fullName');
                       }}
-                      className="mrc-input"
+                      aria-invalid={Boolean(fieldErrors.fullName)}
+                      aria-describedby={fieldErrors.fullName ? 'enq-name-error' : undefined}
+                      className={`mrc-input ${fieldErrors.fullName ? '!border-[#C93E3C]' : ''}`}
                       placeholder="Your full name"
                     />
+                    {fieldErrors.fullName && (
+                      <p id="enq-name-error" className="mt-1 text-xs font-medium text-[#B2312F]">
+                        {fieldErrors.fullName}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label htmlFor="enq-company" className="block text-sm font-semibold text-[#182230] mb-1.5">
@@ -364,6 +429,8 @@ export const LetsTalkPage: React.FC = () => {
                     </label>
                     <input
                       id="enq-company"
+                      name="companyName"
+                      autoComplete="organization"
                       value={companyName}
                       onChange={(e) => setCompanyName(e.target.value)}
                       className="mrc-input"
@@ -379,16 +446,25 @@ export const LetsTalkPage: React.FC = () => {
                     </label>
                     <input
                       id="enq-email"
+                      name="email"
                       type="email"
+                      autoComplete="email"
                       required
                       value={email}
                       onChange={(e) => {
                         setEmail(e.target.value);
-                        if (error) setError(null);
+                        clearFieldError('email');
                       }}
-                      className="mrc-input"
+                      aria-invalid={Boolean(fieldErrors.email)}
+                      aria-describedby={fieldErrors.email ? 'enq-email-error' : undefined}
+                      className={`mrc-input ${fieldErrors.email ? '!border-[#C93E3C]' : ''}`}
                       placeholder="name@company.com"
                     />
+                    {fieldErrors.email && (
+                      <p id="enq-email-error" className="mt-1 text-xs font-medium text-[#B2312F]">
+                        {fieldErrors.email}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label htmlFor="enq-phone" className="block text-sm font-semibold text-[#182230] mb-1.5">
@@ -396,12 +472,24 @@ export const LetsTalkPage: React.FC = () => {
                     </label>
                     <input
                       id="enq-phone"
+                      name="phone"
                       type="tel"
+                      autoComplete="tel"
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className="mrc-input"
+                      onChange={(e) => {
+                        setPhone(e.target.value);
+                        clearFieldError('phone');
+                      }}
+                      aria-invalid={Boolean(fieldErrors.phone)}
+                      aria-describedby={fieldErrors.phone ? 'enq-phone-error' : undefined}
+                      className={`mrc-input ${fieldErrors.phone ? '!border-[#C93E3C]' : ''}`}
                       placeholder="+971 ..."
                     />
+                    {fieldErrors.phone && (
+                      <p id="enq-phone-error" className="mt-1 text-xs font-medium text-[#B2312F]">
+                        {fieldErrors.phone}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -411,6 +499,8 @@ export const LetsTalkPage: React.FC = () => {
                   </label>
                   <input
                     id="enq-country"
+                    name="country"
+                    autoComplete="country-name"
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
                     className="mrc-input"
@@ -447,7 +537,10 @@ export const LetsTalkPage: React.FC = () => {
                       <select
                         id="enq-product"
                         value={productId}
-                        onChange={(e) => setProductId(e.target.value)}
+                        onChange={(e) => {
+                          setProductId(e.target.value);
+                          clearFieldError('message');
+                        }}
                         className="mrc-input"
                       >
                         <option value="">Select a product (optional)</option>
@@ -472,9 +565,11 @@ export const LetsTalkPage: React.FC = () => {
                       value={serviceId}
                       onChange={(e) => {
                         setServiceId(e.target.value);
-                        if (error) setError(null);
+                        clearFieldError('serviceId');
                       }}
-                      className="mrc-input"
+                      aria-invalid={Boolean(fieldErrors.serviceId)}
+                      aria-describedby={fieldErrors.serviceId ? 'enq-service-error' : undefined}
+                      className={`mrc-input ${fieldErrors.serviceId ? '!border-[#C93E3C]' : ''}`}
                     >
                       <option value="">Select a service</option>
                       {services.map((s) => (
@@ -483,28 +578,37 @@ export const LetsTalkPage: React.FC = () => {
                         </option>
                       ))}
                     </select>
+                    {fieldErrors.serviceId && (
+                      <p id="enq-service-error" className="mt-1 text-xs font-medium text-[#B2312F]">
+                        {fieldErrors.serviceId}
+                      </p>
+                    )}
                   </div>
                 )}
 
                 <div>
                   <label htmlFor="enq-message" className="block text-sm font-semibold text-[#182230] mb-1.5">
-                    Message{' '}
-                    {(enquiryType === 'GENERAL' || enquiryType === 'SERVICE') && (
-                      <span className="text-[#C93E3C]">*</span>
-                    )}
+                    Message {messageRequired && <span className="text-[#C93E3C]">*</span>}
                   </label>
                   <textarea
                     id="enq-message"
                     rows={5}
-                    required={enquiryType === 'GENERAL' || enquiryType === 'SERVICE'}
+                    required={messageRequired}
                     value={message}
                     onChange={(e) => {
                       setMessage(e.target.value);
-                      if (error) setError(null);
+                      clearFieldError('message');
                     }}
-                    className="mrc-input resize-y"
+                    aria-invalid={Boolean(fieldErrors.message)}
+                    aria-describedby={fieldErrors.message ? 'enq-message-error' : undefined}
+                    className={`mrc-input resize-y ${fieldErrors.message ? '!border-[#C93E3C]' : ''}`}
                     placeholder="Share your requirements, operating conditions, or questions..."
                   />
+                  {fieldErrors.message && (
+                    <p id="enq-message-error" className="mt-1 text-xs font-medium text-[#B2312F]">
+                      {fieldErrors.message}
+                    </p>
+                  )}
                 </div>
 
                 <AttachmentUploader
@@ -515,7 +619,11 @@ export const LetsTalkPage: React.FC = () => {
                 />
 
                 <div className="pt-2 space-y-2.5">
-                  <button type="submit" disabled={submitting} className="btn-primary w-full sm:w-auto min-w-[210px] group">
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="btn-primary w-full sm:w-auto min-w-[210px] group"
+                  >
                     {submitting ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -528,9 +636,6 @@ export const LetsTalkPage: React.FC = () => {
                       </>
                     )}
                   </button>
-                  {error && (
-                    <p className="text-xs text-[#C93E3C] font-medium">{error}</p>
-                  )}
                 </div>
               </>
             )}

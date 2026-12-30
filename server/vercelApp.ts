@@ -1,10 +1,6 @@
 import 'dotenv/config';
-import crypto from 'crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import fs from 'fs';
 import path from 'path';
-import { z } from 'zod';
-import type { EmailSettings, FormAttachment } from '../shared/types.ts';
 import {
   DEFAULT_FOOTER_CREDIT,
   DEFAULT_LOGO_URL,
@@ -18,241 +14,24 @@ import {
   createBoundedRateLimiter,
   publicApiHeadersMiddleware,
 } from './botProtection.ts';
-import { resolveActiveProvider, resolveSmtpConfig } from './email.ts';
+import {
+  resolveActiveProvider,
+  resolveRuntimeEmailSettings,
+  resolveSmtpConfig,
+} from './email.ts';
 import { isNeonConfigured } from './neonDb.ts';
-import { generateId, store, UPLOADS_DIR } from './store.ts';
+import { store, UPLOADS_DIR } from './store.ts';
+import {
+  cleanupAttachmentFiles,
+  enquirySchema,
+  isSpamSubmission,
+  redactErrorText,
+  rfqSchema,
+  saveIncomingAttachments,
+} from './submissionHelpers.ts';
 import { processEnquirySubmission, processRfqSubmission } from './submissions.ts';
 
-const ATTACHMENT_MAX_FILES = 5;
-const ATTACHMENT_MAX_FILE_BYTES = 4 * 1024 * 1024;
-const ATTACHMENT_MAX_TOTAL_BYTES = 12 * 1024 * 1024;
-
-const ALLOWED_ATTACHMENT_EXTS: Record<string, { mime: string }> = {
-  '.pdf': { mime: 'application/pdf' },
-  '.doc': { mime: 'application/msword' },
-  '.docx': { mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
-  '.xls': { mime: 'application/vnd.ms-excel' },
-  '.xlsx': { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
-  '.csv': { mime: 'text/csv' },
-  '.txt': { mime: 'text/plain' },
-  '.png': { mime: 'image/png' },
-  '.jpg': { mime: 'image/jpeg' },
-  '.jpeg': { mime: 'image/jpeg' },
-  '.webp': { mime: 'image/webp' },
-};
-
-const incomingAttachmentSchema = z.object({
-  fileName: z.string().trim().min(1).max(200),
-  mimeType: z.string().trim().max(150).optional().default('application/octet-stream'),
-  dataBase64: z.string().min(1).max(7_000_000),
-});
-
-function sanitizeDisplayFileName(raw: string): string {
-  const base = path.basename(raw.replaceAll('\\', '/'));
-  const cleaned = base.replace(/[\u0000-\u001f\u007f"<>:|?*]/g, '_').trim();
-  return (cleaned || 'attachment').slice(0, 120);
-}
-
-function verifyAttachmentSignature(ext: string, buf: Buffer): boolean {
-  if (buf.length === 0) return false;
-  switch (ext) {
-    case '.pdf':
-      return buf.length >= 4 && buf.subarray(0, 4).toString('ascii') === '%PDF';
-    case '.png':
-      return (
-        buf.length >= 8 &&
-        buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
-      );
-    case '.jpg':
-    case '.jpeg':
-      return buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
-    case '.webp':
-      return (
-        buf.length >= 12 &&
-        buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
-        buf.subarray(8, 12).toString('ascii') === 'WEBP'
-      );
-    case '.docx':
-    case '.xlsx':
-      return (
-        buf.length >= 4 &&
-        buf[0] === 0x50 &&
-        buf[1] === 0x4b &&
-        (buf[2] === 0x03 || buf[2] === 0x05 || buf[2] === 0x07)
-      );
-    case '.doc':
-    case '.xls':
-      return buf.length >= 4 && buf.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]));
-    case '.txt':
-    case '.csv':
-      return !buf.subarray(0, Math.min(buf.length, 4096)).includes(0x00);
-    default:
-      return false;
-  }
-}
-
 const ATTACHMENTS_DIR = path.resolve(UPLOADS_DIR, 'attachments');
-
-function ensureAttachmentsDir(): void {
-  if (!fs.existsSync(ATTACHMENTS_DIR)) {
-    fs.mkdirSync(ATTACHMENTS_DIR, { recursive: true });
-  }
-}
-
-function cleanupFiles(paths: string[]): void {
-  for (const p of paths) {
-    try {
-      if (p.startsWith(ATTACHMENTS_DIR + path.sep) && fs.existsSync(p)) {
-        fs.unlinkSync(p);
-      }
-    } catch {
-      // ignore cleanup failure
-    }
-  }
-}
-
-function saveIncomingAttachments(
-  incoming: Array<{ fileName: string; mimeType: string; dataBase64: string }> | undefined
-): { saved: FormAttachment[]; writtenPaths: string[] } {
-  if (!incoming || incoming.length === 0) return { saved: [], writtenPaths: [] };
-  if (incoming.length > ATTACHMENT_MAX_FILES) {
-    throw new Error(`You can attach up to ${ATTACHMENT_MAX_FILES} files per submission.`);
-  }
-  ensureAttachmentsDir();
-
-  const saved: FormAttachment[] = [];
-  const writtenPaths: string[] = [];
-  let totalBytes = 0;
-
-  try {
-    for (const item of incoming) {
-      const displayName = sanitizeDisplayFileName(item.fileName);
-      const ext = path.extname(displayName).toLowerCase();
-      const rule = ALLOWED_ATTACHMENT_EXTS[ext];
-      if (!rule) {
-        throw new Error(`Unsupported attachment type for "${displayName}".`);
-      }
-
-      const cleanBase64 = item.dataBase64.replace(/^data:[^;]+;base64,/, '').replace(/\s+/g, '');
-      const buf = Buffer.from(cleanBase64, 'base64');
-      if (buf.length === 0) {
-        throw new Error(`Attachment "${displayName}" is empty.`);
-      }
-      if (buf.length > ATTACHMENT_MAX_FILE_BYTES) {
-        throw new Error(`Attachment "${displayName}" exceeds the 4 MB file size limit.`);
-      }
-      totalBytes += buf.length;
-      if (totalBytes > ATTACHMENT_MAX_TOTAL_BYTES) {
-        throw new Error('Total attachment size exceeds the 12 MB limit.');
-      }
-      if (!verifyAttachmentSignature(ext, buf)) {
-        throw new Error(`Attachment "${displayName}" does not match its declared file format.`);
-      }
-
-      const storedName = `att-${Date.now()}-${crypto.randomBytes(8).toString('hex')}${ext}`;
-      const targetPath = path.resolve(ATTACHMENTS_DIR, storedName);
-      if (!targetPath.startsWith(ATTACHMENTS_DIR + path.sep)) {
-        throw new Error('Invalid attachment destination.');
-      }
-
-      fs.writeFileSync(targetPath, buf);
-      writtenPaths.push(targetPath);
-
-      saved.push({
-        id: generateId('att'),
-        fileName: displayName,
-        mimeType: rule.mime,
-        sizeBytes: buf.length,
-        storedName,
-        url: `/api/admin/attachments/${storedName}`,
-      });
-    }
-    return { saved, writtenPaths };
-  } catch (err) {
-    cleanupFiles(writtenPaths);
-    throw err;
-  }
-}
-
-const rfqSchema = z.object({
-  fullName: z.string().trim().min(2, 'Full name is required.').max(120),
-  companyName: z.string().trim().max(160).optional().default(''),
-  email: z.string().trim().email('Please enter a valid email address.').max(180),
-  phone: z.string().trim().max(50).optional().default(''),
-  country: z.string().trim().max(100).optional().default(''),
-  additionalRequirements: z.string().trim().max(4000).optional().default(''),
-  idempotencyKey: z.string().trim().max(120).optional(),
-  attachments: z.array(incomingAttachmentSchema).max(ATTACHMENT_MAX_FILES).optional().default([]),
-  items: z
-    .array(
-      z.object({
-        productId: z.string().trim().min(1),
-        variantId: z.string().trim().optional(),
-        quantity: z
-          .number()
-          .int('Quantity must be a whole number.')
-          .min(1, 'Quantity must be at least 1.')
-          .max(100000),
-      })
-    )
-    .min(1, 'Please include at least one product in your quotation request.')
-    .max(100),
-});
-
-const enquirySchema = z
-  .object({
-    fullName: z.string().trim().min(2, 'Full name is required.').max(120),
-    companyName: z.string().trim().max(160).optional().default(''),
-    email: z.string().trim().email('Please enter a valid email address.').max(180),
-    phone: z.string().trim().max(50).optional().default(''),
-    country: z.string().trim().max(100).optional().default(''),
-    enquiryType: z.enum(['GENERAL', 'PRODUCT', 'SERVICE', 'QUOTATION']),
-    categoryId: z.string().trim().optional().default(''),
-    productId: z.string().trim().optional().default(''),
-    serviceId: z.string().trim().optional().default(''),
-    searchTerm: z.string().trim().max(120).optional().default(''),
-    message: z.string().trim().max(5000).optional().default(''),
-    idempotencyKey: z.string().trim().max(120).optional(),
-    attachments: z.array(incomingAttachmentSchema).max(ATTACHMENT_MAX_FILES).optional().default([]),
-  })
-  .superRefine((data, ctx) => {
-    if ((data.enquiryType === 'GENERAL' || data.enquiryType === 'SERVICE') && data.message.trim().length < 5) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['message'],
-        message: 'Please provide a brief message describing your requirements.',
-      });
-    }
-    if (data.enquiryType === 'SERVICE' && !data.serviceId) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['serviceId'],
-        message: 'Please select a service.',
-      });
-    }
-  });
-
-function resolveRuntimeEmailSettings(): EmailSettings {
-  const base = store.getState().emailSettings;
-  const envDefaultTo = (process.env.EMAIL_DEFAULT_TO || '').trim();
-  if (!envDefaultTo) return base;
-
-  const recipients = envDefaultTo
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (recipients.length === 0) return base;
-
-  return {
-    ...base,
-    routing: {
-      GENERAL: { ...base.routing.GENERAL, to: recipients },
-      PRODUCT: { ...base.routing.PRODUCT, to: recipients },
-      SERVICE: { ...base.routing.SERVICE, to: recipients },
-      QUOTATION: { ...base.routing.QUOTATION, to: recipients },
-    },
-  };
-}
 
 function buildPublicBootstrap() {
   const state = store.getState();
@@ -311,16 +90,6 @@ function buildPublicBootstrap() {
   };
 }
 
-function redactErrorText(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err ?? 'Unknown error');
-  let safe = raw.replace(/postgres(?:ql)?:\/\/[^\s'"]+/gi, 'postgresql://[redacted]');
-  const smtpPass = (process.env.SMTP_PASS || '').trim();
-  if (smtpPass.length >= 4) {
-    safe = safe.split(smtpPass).join('[redacted]');
-  }
-  return safe;
-}
-
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
@@ -346,13 +115,13 @@ const enquiryLimit = createBoundedRateLimiter({
 });
 
 app.get('/api/health', (_req, res) => {
-  const emailSettings = resolveRuntimeEmailSettings();
+  const emailSettings = resolveRuntimeEmailSettings(store.getState().emailSettings);
   const provider = resolveActiveProvider(emailSettings.provider);
   const smtp = resolveSmtpConfig();
   return res.json({
     ok: true,
     neonConfigured: isNeonConfigured(),
-    smtpConfigured: Boolean(smtp && smtp.user && smtp.pass),
+    smtpConfigured: Boolean(smtp && (!smtp.isGmail || (smtp.user && smtp.pass))),
     emailProviderActive: provider.provider !== 'none',
   });
 });
@@ -487,13 +256,16 @@ app.post('/api/public/rfq', rfqLimit, async (req, res) => {
     });
   }
   const input = parsed.data;
+  if (isSpamSubmission(input)) {
+    return res.status(400).json({ error: 'Unable to verify submission. Please reload the page and try again.' });
+  }
   let writtenPaths: string[] = [];
 
   try {
-    const attachmentResult = saveIncomingAttachments(input.attachments);
+    const attachmentResult = saveIncomingAttachments(input.attachments, ATTACHMENTS_DIR);
     writtenPaths = attachmentResult.writtenPaths;
 
-    const emailSettings = resolveRuntimeEmailSettings();
+    const emailSettings = resolveRuntimeEmailSettings(store.getState().emailSettings);
     const outcome = await processRfqSubmission({
       input: {
         fullName: input.fullName,
@@ -506,11 +278,12 @@ app.post('/api/public/rfq', rfqLimit, async (req, res) => {
         items: input.items,
       },
       attachments: attachmentResult.saved,
+      emailAttachments: attachmentResult.emailAttachments,
       emailSettings,
     });
 
     if (outcome.duplicate) {
-      cleanupFiles(writtenPaths);
+      cleanupAttachmentFiles(writtenPaths, ATTACHMENTS_DIR);
       return res.status(200).json({
         referenceNumber: outcome.quotation.referenceNumber,
         quotation: outcome.quotation,
@@ -527,7 +300,7 @@ app.post('/api/public/rfq', rfqLimit, async (req, res) => {
       ackEmailStatus: outcome.ackEmailStatus,
     });
   } catch (err) {
-    cleanupFiles(writtenPaths);
+    cleanupAttachmentFiles(writtenPaths, ATTACHMENTS_DIR);
     const message = redactErrorText(err);
     const isClientError =
       message.includes('no longer available') ||
@@ -552,13 +325,16 @@ app.post('/api/public/enquiries', enquiryLimit, async (req, res) => {
     });
   }
   const input = parsed.data;
+  if (isSpamSubmission(input)) {
+    return res.status(400).json({ error: 'Unable to verify submission. Please reload the page and try again.' });
+  }
   let writtenPaths: string[] = [];
 
   try {
-    const attachmentResult = saveIncomingAttachments(input.attachments);
+    const attachmentResult = saveIncomingAttachments(input.attachments, ATTACHMENTS_DIR);
     writtenPaths = attachmentResult.writtenPaths;
 
-    const emailSettings = resolveRuntimeEmailSettings();
+    const emailSettings = resolveRuntimeEmailSettings(store.getState().emailSettings);
     const outcome = await processEnquirySubmission({
       input: {
         enquiryType: input.enquiryType,
@@ -575,11 +351,12 @@ app.post('/api/public/enquiries', enquiryLimit, async (req, res) => {
         idempotencyKey: input.idempotencyKey,
       },
       attachments: attachmentResult.saved,
+      emailAttachments: attachmentResult.emailAttachments,
       emailSettings,
     });
 
     if (outcome.duplicate) {
-      cleanupFiles(writtenPaths);
+      cleanupAttachmentFiles(writtenPaths, ATTACHMENTS_DIR);
       return res.status(200).json({
         referenceNumber: outcome.enquiry.referenceNumber,
         enquiry: outcome.enquiry,
@@ -596,7 +373,7 @@ app.post('/api/public/enquiries', enquiryLimit, async (req, res) => {
       ackEmailStatus: outcome.ackEmailStatus,
     });
   } catch (err) {
-    cleanupFiles(writtenPaths);
+    cleanupAttachmentFiles(writtenPaths, ATTACHMENTS_DIR);
     const message = redactErrorText(err);
     const isClientError =
       message.includes('attach up to') ||

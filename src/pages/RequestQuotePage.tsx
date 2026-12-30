@@ -5,6 +5,10 @@ import { AttachmentUploader, type PendingAttachment } from '../components/Attach
 import { apiRequest } from '../lib/api.ts';
 import { useApp } from '../lib/appContext.tsx';
 
+type RfqFieldErrors = Partial<
+  Record<'fullName' | 'email' | 'phone' | 'privacyAccepted' | 'items', string>
+>;
+
 export const RequestQuotePage: React.FC = () => {
   const navigate = useNavigate();
   const { quoteItems, updateQuoteQuantity, removeFromQuote, clearQuote } = useApp();
@@ -17,44 +21,87 @@ export const RequestQuotePage: React.FC = () => {
   const [additionalRequirements, setAdditionalRequirements] = useState('');
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<RfqFieldErrors>({});
+  const errorRef = useRef<HTMLDivElement | null>(null);
   const idempotencyKeyRef = useRef<string>(`rfq-${crypto.randomUUID()}`);
+  const formStartedAtRef = useRef<number>(Date.now());
 
   useEffect(() => {
     document.title = 'Request a Quotation | MRC International';
   }, []);
 
+  useEffect(() => {
+    if (error && errorRef.current) {
+      errorRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      errorRef.current.focus();
+    }
+  }, [error]);
+
+  const clearFieldError = (field: keyof RfqFieldErrors) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+    if (error) setError(null);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
+    const trimmedName = fullName.trim();
+    const trimmedEmail = email.trim();
+    const trimmedPhone = phone.trim();
+    const nextFieldErrors: RfqFieldErrors = {};
+
     if (quoteItems.length === 0) {
-      setError('Please add at least one product before submitting your quotation request.');
-      return;
+      nextFieldErrors.items = 'Please add at least one product before submitting your quotation request.';
+    }
+    if (trimmedName.length < 2) {
+      nextFieldErrors.fullName = 'Please enter your full name (at least 2 characters).';
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      nextFieldErrors.email = 'Please enter a valid email address.';
+    }
+    if (trimmedPhone && !/^[0-9+\-()\s.]{5,40}$/.test(trimmedPhone)) {
+      nextFieldErrors.phone = 'Please enter a valid phone number.';
     }
     if (!privacyAccepted) {
-      setError('Please acknowledge the privacy notice to submit your request.');
+      nextFieldErrors.privacyAccepted = 'Please acknowledge the privacy notice to submit your request.';
+    }
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setError(Object.values(nextFieldErrors)[0] || 'Please review the highlighted fields.');
       return;
     }
 
+    setFieldErrors({});
     setSubmitting(true);
     try {
       const res = await apiRequest<{
         referenceNumber: string;
         emailStatus: string;
         ackEmailStatus?: string;
+        duplicate?: boolean;
       }>('/api/public/rfq', {
         method: 'POST',
         body: {
-          fullName: fullName.trim(),
+          fullName: trimmedName,
           companyName: companyName.trim(),
-          email: email.trim(),
-          phone: phone.trim(),
+          email: trimmedEmail,
+          phone: trimmedPhone,
           country: country.trim(),
           additionalRequirements: additionalRequirements.trim(),
           idempotencyKey: idempotencyKeyRef.current,
+          website: honeypot,
+          formElapsedMs: Math.max(0, Date.now() - formStartedAtRef.current),
           attachments: attachments.map((a) => ({
             fileName: a.fileName,
             mimeType: a.mimeType,
@@ -68,6 +115,7 @@ export const RequestQuotePage: React.FC = () => {
         },
       });
       idempotencyKeyRef.current = `rfq-${crypto.randomUUID()}`;
+      formStartedAtRef.current = Date.now();
       setAttachments([]);
       clearQuote();
       const params = new URLSearchParams({
@@ -77,6 +125,9 @@ export const RequestQuotePage: React.FC = () => {
       });
       if (res.ackEmailStatus) {
         params.set('ackEmailStatus', res.ackEmailStatus);
+      }
+      if (res.duplicate) {
+        params.set('duplicate', '1');
       }
       navigate(`/confirmation?${params.toString()}`);
     } catch (err) {
@@ -119,12 +170,32 @@ export const RequestQuotePage: React.FC = () => {
           {/* Left: Form */}
           <form
             onSubmit={handleSubmit}
-            className="order-2 lg:order-1 lg:col-span-7 bg-[#FFFFFF] border border-[#DCE3EC] rounded-[10px] p-6 sm:p-8 space-y-5"
+            noValidate
+            className="order-2 lg:order-1 lg:col-span-7 bg-[#FFFFFF] border border-[#DCE3EC] rounded-[10px] p-6 sm:p-8 space-y-5 relative"
           >
             <h2 className="font-display text-2xl text-[#182230]">Contact Information</h2>
 
+            {/* Honeypot anti-spam trap (hidden from real users and assistive tech) */}
+            <div className="absolute -left-[9999px] w-px h-px overflow-hidden" aria-hidden="true">
+              <label htmlFor="rfq-website">Website</label>
+              <input
+                id="rfq-website"
+                name="website"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                value={honeypot}
+                onChange={(e) => setHoneypot(e.target.value)}
+              />
+            </div>
+
             {error && (
-              <div role="alert" className="p-4 rounded-lg bg-[#EDF2F8] border border-[#C93E3C] text-sm text-[#182230]">
+              <div
+                ref={errorRef}
+                role="alert"
+                tabIndex={-1}
+                className="p-4 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-sm text-[#7D2321] focus:outline-none focus:ring-2 focus:ring-[#C93E3C]/30"
+              >
                 {error}
               </div>
             )}
@@ -136,12 +207,25 @@ export const RequestQuotePage: React.FC = () => {
                 </label>
                 <input
                   id="rfq-name"
+                  name="fullName"
+                  autoComplete="name"
                   required
+                  minLength={2}
                   value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  className="mrc-input"
+                  onChange={(e) => {
+                    setFullName(e.target.value);
+                    clearFieldError('fullName');
+                  }}
+                  aria-invalid={Boolean(fieldErrors.fullName)}
+                  aria-describedby={fieldErrors.fullName ? 'rfq-name-error' : undefined}
+                  className={`mrc-input ${fieldErrors.fullName ? '!border-[#C93E3C]' : ''}`}
                   placeholder="Your full name"
                 />
+                {fieldErrors.fullName && (
+                  <p id="rfq-name-error" className="mt-1 text-xs font-medium text-[#B2312F]">
+                    {fieldErrors.fullName}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -150,6 +234,8 @@ export const RequestQuotePage: React.FC = () => {
                 </label>
                 <input
                   id="rfq-company"
+                  name="companyName"
+                  autoComplete="organization"
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
                   className="mrc-input"
@@ -165,13 +251,25 @@ export const RequestQuotePage: React.FC = () => {
                 </label>
                 <input
                   id="rfq-email"
+                  name="email"
                   type="email"
+                  autoComplete="email"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="mrc-input"
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    clearFieldError('email');
+                  }}
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? 'rfq-email-error' : undefined}
+                  className={`mrc-input ${fieldErrors.email ? '!border-[#C93E3C]' : ''}`}
                   placeholder="name@company.com"
                 />
+                {fieldErrors.email && (
+                  <p id="rfq-email-error" className="mt-1 text-xs font-medium text-[#B2312F]">
+                    {fieldErrors.email}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -180,12 +278,24 @@ export const RequestQuotePage: React.FC = () => {
                 </label>
                 <input
                   id="rfq-phone"
+                  name="phone"
                   type="tel"
+                  autoComplete="tel"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="mrc-input"
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    clearFieldError('phone');
+                  }}
+                  aria-invalid={Boolean(fieldErrors.phone)}
+                  aria-describedby={fieldErrors.phone ? 'rfq-phone-error' : undefined}
+                  className={`mrc-input ${fieldErrors.phone ? '!border-[#C93E3C]' : ''}`}
                   placeholder="+971 ..."
                 />
+                {fieldErrors.phone && (
+                  <p id="rfq-phone-error" className="mt-1 text-xs font-medium text-[#B2312F]">
+                    {fieldErrors.phone}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -195,6 +305,8 @@ export const RequestQuotePage: React.FC = () => {
               </label>
               <input
                 id="rfq-country"
+                name="country"
+                autoComplete="country-name"
                 value={country}
                 onChange={(e) => setCountry(e.target.value)}
                 className="mrc-input"
@@ -223,21 +335,34 @@ export const RequestQuotePage: React.FC = () => {
               label="Attach BOQ, Specs, or Drawings (optional)"
             />
 
-            <label className="flex items-start gap-3 text-sm text-[#4B5868] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={privacyAccepted}
-                onChange={(e) => setPrivacyAccepted(e.target.checked)}
-                className="mt-1 w-4 h-4 accent-[#C93E3C]"
-              />
-              <span>
-                I acknowledge the{' '}
-                <Link to="/privacy-policy" className="underline decoration-[#1A4378] underline-offset-4 text-[#182230]">
-                  Privacy Policy
-                </Link>{' '}
-                and understand this request is for a non-binding commercial quotation.
-              </span>
-            </label>
+            <div>
+              <label className="flex items-start gap-3 text-sm text-[#4B5868] cursor-pointer">
+                <input
+                  id="rfq-privacy"
+                  type="checkbox"
+                  checked={privacyAccepted}
+                  onChange={(e) => {
+                    setPrivacyAccepted(e.target.checked);
+                    clearFieldError('privacyAccepted');
+                  }}
+                  aria-invalid={Boolean(fieldErrors.privacyAccepted)}
+                  aria-describedby={fieldErrors.privacyAccepted ? 'rfq-privacy-error' : undefined}
+                  className="mt-1 w-4 h-4 accent-[#C93E3C]"
+                />
+                <span>
+                  I acknowledge the{' '}
+                  <Link to="/privacy-policy" className="underline decoration-[#1A4378] underline-offset-4 text-[#182230]">
+                    Privacy Policy
+                  </Link>{' '}
+                  and understand this request is for a non-binding commercial quotation.
+                </span>
+              </label>
+              {fieldErrors.privacyAccepted && (
+                <p id="rfq-privacy-error" className="mt-1.5 text-xs font-medium text-[#B2312F]">
+                  {fieldErrors.privacyAccepted}
+                </p>
+              )}
+            </div>
 
             <div className="pt-2">
               <button
@@ -293,7 +418,7 @@ export const RequestQuotePage: React.FC = () => {
                           type="button"
                           onClick={() => updateQuoteQuantity(item.key, Math.max(1, item.quantity - 1))}
                           disabled={item.quantity <= 1}
-                          aria-label="Decrease quantity"
+                          aria-label={`Decrease quantity for ${item.productName}`}
                           className="w-7 h-7 rounded border border-[#C89028]/60 bg-[#FAFBFC] inline-flex items-center justify-center disabled:opacity-40 cursor-pointer"
                         >
                           <Minus className="w-3 h-3" />
@@ -304,7 +429,7 @@ export const RequestQuotePage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => updateQuoteQuantity(item.key, item.quantity + 1)}
-                          aria-label="Increase quantity"
+                          aria-label={`Increase quantity for ${item.productName}`}
                           className="w-7 h-7 rounded border border-[#C89028]/60 bg-[#FAFBFC] inline-flex items-center justify-center cursor-pointer"
                         >
                           <Plus className="w-3 h-3" />

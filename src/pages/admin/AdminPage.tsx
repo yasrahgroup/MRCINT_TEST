@@ -24,7 +24,7 @@ import {
 import { Link } from 'react-router-dom';
 import type { SafeAdminUser } from '../../../shared/types.ts';
 import { BrandMark } from '../../components/BrandMark.tsx';
-import { apiRequest } from '../../lib/api.ts';
+import { ApiError, apiRequest, isBackendUnavailable } from '../../lib/api.ts';
 import { useApp } from '../../lib/appContext.tsx';
 import { useAuth } from '../../lib/authContext.tsx';
 import { CatalogueManager } from './CatalogueManager.tsx';
@@ -68,6 +68,7 @@ export const AdminPage: React.FC = () => {
   } = useAuth();
 
   const [needsSetup, setNeedsSetup] = useState(false);
+  const [adminUnavailable, setAdminUnavailable] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -97,8 +98,13 @@ export const AdminPage: React.FC = () => {
           const res = await apiRequest<{ needsSetup: boolean }>('/api/auth/status');
           if (mounted) setNeedsSetup(res.needsSetup);
         }
-      } catch {
-        if (mounted) setNeedsSetup(false);
+      } catch (err) {
+        if (mounted) {
+          setNeedsSetup(false);
+          if ((err instanceof ApiError && err.status === 404) || isBackendUnavailable(err)) {
+            setAdminUnavailable(true);
+          }
+        }
       } finally {
         if (mounted) setCheckingAuth(false);
       }
@@ -162,6 +168,30 @@ export const AdminPage: React.FC = () => {
       <div className="min-h-screen bg-[var(--color-bg)] flex items-center justify-center">
         <p className="text-sm text-[var(--color-text-secondary)]">Loading administration portal...</p>
       </div>
+    );
+  }
+
+  if (adminUnavailable && (!token || !user)) {
+    return (
+      <main className="min-h-screen bg-[var(--color-bg)] blueprint-subtle flex flex-col items-center justify-center px-4 py-12">
+        <div className="w-full max-w-[500px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[12px] p-8 sm:p-10 space-y-5 text-center shadow-[0_20px_50px_-28px_rgba(24,34,48,0.22)]">
+          <Link to="/" className="inline-block">
+            <BrandMark />
+          </Link>
+          <h1 className="font-display text-3xl text-[var(--color-ink)] font-medium">
+            CMS Administration Unavailable
+          </h1>
+          <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">
+            This public deployment serves the website catalogue, enquiry, and quotation endpoints only. To manage content, enquiries, and email routing in the CMS, open the portal on the full application server.
+          </p>
+          <div className="pt-2 flex justify-center">
+            <Link to="/" className="btn-primary">
+              <ArrowLeft className="w-4 h-4" />
+              <span>Return to Website</span>
+            </Link>
+          </div>
+        </div>
+      </main>
     );
   }
 

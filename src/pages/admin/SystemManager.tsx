@@ -1036,6 +1036,107 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
           </div>
         </div>
 
+        <div className="p-6 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] space-y-4">
+          <div>
+            <h2 className="font-display text-xl text-[var(--color-ink)] font-medium">
+              Destination Routing
+            </h2>
+            <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+              Separate multiple recipient emails with commas. Changing these overrides the default server fallback.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {([
+              { key: 'GENERAL', label: 'General Enquiries' },
+              { key: 'PRODUCT', label: 'Product Enquiries' },
+              { key: 'SERVICE', label: 'Service Enquiries' },
+              { key: 'QUOTATION', label: 'Quotation Requests (RFQ)' },
+            ] as const).map(({ key, label }) => {
+              const rule = emailSettings.routing[key];
+              return (
+                <div
+                  key={key}
+                  className="p-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-[var(--color-ink)]">{label}</span>
+                    <label className="inline-flex items-center gap-1.5 text-xs text-[var(--color-text-secondary)] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        disabled={!isSuperAdmin}
+                        checked={rule.sendAcknowledgement}
+                        onChange={(e) =>
+                          setEmailSettings({
+                            ...emailSettings,
+                            routing: {
+                              ...emailSettings.routing,
+                              [key]: { ...rule, sendAcknowledgement: e.target.checked },
+                            },
+                          })
+                        }
+                        className="accent-[#C93E3C]"
+                      />
+                      <span>Send customer copy</span>
+                    </label>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--color-text-secondary)] mb-1">
+                      To
+                    </label>
+                    <input
+                      disabled={!isSuperAdmin}
+                      className="mrc-input !min-h-[38px] !text-sm"
+                      value={rule.to.join(', ')}
+                      onChange={(e) =>
+                        setEmailSettings({
+                          ...emailSettings,
+                          routing: {
+                            ...emailSettings.routing,
+                            [key]: {
+                              ...rule,
+                              to: e.target.value
+                                .split(',')
+                                .map((s) => s.trim())
+                                .filter(Boolean),
+                            },
+                          },
+                        })
+                      }
+                      placeholder="sales@mrcint.com"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--color-text-secondary)] mb-1">
+                      CC (optional)
+                    </label>
+                    <input
+                      disabled={!isSuperAdmin}
+                      className="mrc-input !min-h-[38px] !text-sm"
+                      value={rule.cc.join(', ')}
+                      onChange={(e) =>
+                        setEmailSettings({
+                          ...emailSettings,
+                          routing: {
+                            ...emailSettings.routing,
+                            [key]: {
+                              ...rule,
+                              cc: e.target.value
+                                .split(',')
+                                .map((s) => s.trim())
+                                .filter(Boolean),
+                            },
+                          },
+                        })
+                      }
+                      placeholder="manager@mrcint.com"
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
         {isSuperAdmin && (
           <div className="p-5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-alt)] flex flex-wrap items-end gap-3">
             <div className="flex-1 min-w-[220px]">
@@ -1110,32 +1211,36 @@ export const SystemManager: React.FC<SystemManagerProps> = ({
                       <td className="py-3 px-4 text-[var(--color-ink)] max-w-[260px] truncate">{log.subject}</td>
                       <td className="py-3 px-4 font-medium">{log.status}</td>
                       <td className="py-3 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            try {
-                              setError(null);
-                              const res = await apiRequest<{ log: EmailDeliveryLog }>(
-                                `/api/admin/email-logs/${log.id}/retry`,
-                                { method: 'POST', token }
-                              );
-                              onNotify(
-                                res.log.errorMessage
-                                  ? `Retry result: ${res.log.status} — ${res.log.errorMessage}`
-                                  : `Retry result: ${res.log.status}`
-                              );
-                              await load();
-                            } catch (err) {
-                              const msg = err instanceof Error ? err.message : 'Unable to retry email.';
-                              setError(msg);
-                              onNotify(msg);
-                            }
-                          }}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-ink)] hover:text-[var(--color-navy)] cursor-pointer"
-                        >
-                          <RefreshCw className="w-3.5 h-3.5" />
-                          <span>Retry</span>
-                        </button>
+                        {log.status === 'SENT' ? (
+                          <span className="text-xs text-[var(--color-text-secondary)]">Delivered</span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                setError(null);
+                                const res = await apiRequest<{ log: EmailDeliveryLog }>(
+                                  `/api/admin/email-logs/${log.id}/retry`,
+                                  { method: 'POST', token }
+                                );
+                                onNotify(
+                                  res.log.errorMessage
+                                    ? `Retry result: ${res.log.status} — ${res.log.errorMessage}`
+                                    : `Retry result: ${res.log.status}`
+                                );
+                                await load();
+                              } catch (err) {
+                                const msg = err instanceof Error ? err.message : 'Unable to retry email.';
+                                setError(msg);
+                                onNotify(msg);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-ink)] hover:text-[var(--color-navy)] cursor-pointer"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" />
+                            <span>Retry</span>
+                          </button>
+                        )}
                       </td>
                     </tr>
                     {log.errorMessage && (log.status === 'FAILED' || log.status === 'QUEUED') && (

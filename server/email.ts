@@ -259,6 +259,12 @@ function formatFromHeader(settings: EmailSettings, smtpConfig?: ResolvedSmtpConf
   return safeName ? `${safeName} <${sender}>` : sender;
 }
 
+export interface EmailAttachmentPayload {
+  filename: string;
+  content: Buffer;
+  contentType?: string;
+}
+
 export interface SmtpSenderLike {
   sendMail(options: {
     from: string;
@@ -267,6 +273,7 @@ export interface SmtpSenderLike {
     replyTo?: string;
     subject: string;
     html: string;
+    attachments?: Array<{ filename: string; content: Buffer; contentType?: string }>;
   }): Promise<{ messageId?: string }>;
   close?: () => void;
 }
@@ -299,6 +306,7 @@ export async function dispatchEmail(params: {
   replyTo?: string;
   subject: string;
   htmlBody: string;
+  attachments?: EmailAttachmentPayload[];
   maxAttempts?: number;
   baseRetryDelayMs?: number;
   _smtpTransportFactory?: (config: ResolvedSmtpConfig) => SmtpSenderLike;
@@ -319,6 +327,19 @@ export async function dispatchEmail(params: {
   const baseDelayMs = params.baseRetryDelayMs ?? BASE_RETRY_DELAY_MS;
   const sleep = params._sleep ?? defaultSleep;
   const safeSubject = stripCrLf(params.subject);
+  const safeTo = params.to.map((addr) => stripCrLf(addr)).filter(Boolean);
+  const safeCc = (params.cc || []).map((addr) => stripCrLf(addr)).filter(Boolean);
+  const safeReplyTo = params.replyTo ? stripCrLf(params.replyTo) : undefined;
+  const attachments = params.attachments && params.attachments.length > 0 ? params.attachments : undefined;
+
+  if (safeTo.length === 0) {
+    return {
+      status: 'FAILED',
+      providerUsed: resolution.providerUsed,
+      errorMessage: 'No recipient email address configured for this notification.',
+      attemptsUsed: 1,
+    };
+  }
 
   if (resolution.provider === 'resend') {
     const apiKey = (process.env.RESEND_API_KEY || '').trim();
@@ -343,11 +364,17 @@ export async function dispatchEmail(params: {
           },
           body: JSON.stringify({
             from: fromHeader,
-            to: params.to,
-            cc: params.cc && params.cc.length > 0 ? params.cc : undefined,
-            reply_to: params.replyTo,
+            to: safeTo,
+            cc: safeCc.length > 0 ? safeCc : undefined,
+            reply_to: safeReplyTo,
             subject: safeSubject,
             html: params.htmlBody,
+            attachments: attachments
+              ? attachments.map((a) => ({
+                  filename: stripCrLf(a.filename),
+                  content: a.content.toString('base64'),
+                }))
+              : undefined,
           }),
         });
         if (!res.ok) {
@@ -425,12 +452,13 @@ export async function dispatchEmail(params: {
       attemptsUsed: 1,
     };
   }
-  if (smtpConfig.isGmail && (!smtpConfig.user || !smtpConfig.pass)) {
+  if (smtpConfig.user && !smtpConfig.pass) {
     return {
       status: 'QUEUED',
-      providerUsed: 'gmail-smtp',
-      errorMessage:
-        'Gmail SMTP requires both SMTP_USER and SMTP_PASS (16-character Google App Password) in server environment variables.',
+      providerUsed: smtpConfig.isGmail ? 'gmail-smtp' : 'smtp',
+      errorMessage: smtpConfig.isGmail
+        ? 'Gmail SMTP requires both SMTP_USER and SMTP_PASS (16-character Google App Password) in server environment variables.'
+        : 'SMTP_USER is set, but SMTP_PASS is missing in server environment variables.',
       attemptsUsed: 1,
     };
   }
@@ -457,11 +485,18 @@ export async function dispatchEmail(params: {
     try {
       const info = await transporter.sendMail({
         from: fromHeader,
-        to: params.to.join(', '),
-        cc: params.cc && params.cc.length > 0 ? params.cc.join(', ') : undefined,
-        replyTo: params.replyTo,
+        to: safeTo.join(', '),
+        cc: safeCc.length > 0 ? safeCc.join(', ') : undefined,
+        replyTo: safeReplyTo,
         subject: safeSubject,
         html: params.htmlBody,
+        attachments: attachments
+          ? attachments.map((a) => ({
+              filename: stripCrLf(a.filename),
+              content: a.content,
+              contentType: a.contentType,
+            }))
+          : undefined,
       });
       return {
         status: 'SENT',
@@ -526,6 +561,13 @@ export function resolveActiveProvider(configured: EmailSettings['provider']): {
   }
 
   // When CMS provider is 'none', respect explicit EMAIL_PROVIDER env var first, then auto-detect
+  if (envProvider === 'none') {
+    return {
+      provider: 'none',
+      providerUsed: 'disabled',
+      reason: 'EMAIL_PROVIDER is explicitly set to "none". Notification stored in outbox for manual review or later delivery.',
+    };
+  }
   if (envProvider === 'smtp' && hasSmtp) {
     return { provider: 'smtp', providerUsed: smtpConfig!.isGmail ? 'gmail-smtp' : 'smtp' };
   }
@@ -542,6 +584,38 @@ export function resolveActiveProvider(configured: EmailSettings['provider']): {
     providerUsed: 'unconfigured',
     reason:
       'Email provider credentials are not configured in server environment variables. Notification stored in outbox for delivery once SMTP or Resend is configured.',
+  };
+}
+
+export function resolveRuntimeEmailSettings(
+  base: EmailSettings,
+  env: NodeJS.ProcessEnv = process.env
+): EmailSettings {
+  const envDefaultTo = (env.EMAIL_DEFAULT_TO || '').trim();
+  if (!envDefaultTo) return base;
+
+  const recipients = envDefaultTo
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.includes('@'));
+  if (recipients.length === 0) return base;
+
+  const resolveRuleTo = (current: string[]) => {
+    const normalized = current.map((s) => s.trim()).filter(Boolean);
+    if (normalized.length === 0) return recipients;
+    const isSeedDefaultOnly =
+      normalized.length === 1 && normalized[0].toLowerCase() === 'info@mrcint.com';
+    return isSeedDefaultOnly ? recipients : normalized;
+  };
+
+  return {
+    ...base,
+    routing: {
+      GENERAL: { ...base.routing.GENERAL, to: resolveRuleTo(base.routing.GENERAL.to) },
+      PRODUCT: { ...base.routing.PRODUCT, to: resolveRuleTo(base.routing.PRODUCT.to) },
+      SERVICE: { ...base.routing.SERVICE, to: resolveRuleTo(base.routing.SERVICE.to) },
+      QUOTATION: { ...base.routing.QUOTATION, to: resolveRuleTo(base.routing.QUOTATION.to) },
+    },
   };
 }
 
@@ -762,6 +836,8 @@ export function buildEnquiryAcknowledgementEmailLog(
       { label: 'Submitted By', value: enquiry.fullName },
       { label: 'Enquiry Type', value: enquiry.enquiryType },
       { label: 'Company', value: enquiry.companyName || '' },
+      { label: 'Phone Number', value: enquiry.phone || '' },
+      { label: 'Country', value: enquiry.country || '' },
       { label: 'Product Category', value: enquiry.categoryName || '' },
       { label: 'Selected Product', value: enquiry.productName || '' },
       { label: 'Selected Service', value: enquiry.serviceName || '' },

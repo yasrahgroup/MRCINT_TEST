@@ -14,6 +14,7 @@ import {
   buildQuotationEmailLog,
   dispatchEmail,
   type DispatchEmailResult,
+  type EmailAttachmentPayload,
 } from './email.ts';
 import {
   createEnquiryInNeon,
@@ -44,13 +45,15 @@ export interface SubmissionDeps {
     replyTo?: string;
     subject: string;
     htmlBody: string;
+    attachments?: EmailAttachmentPayload[];
   }) => Promise<DispatchEmailResult>;
 }
 
 async function dispatchAndRecordNeon(
   logDraft: EmailLogDraft,
   emailSettings: EmailSettings,
-  deps: SubmissionDeps
+  deps: SubmissionDeps,
+  attachments?: EmailAttachmentPayload[]
 ): Promise<{ status: DispatchEmailResult['status']; skippedDuplicate: boolean }> {
   const reservation = await reserveEmailLogInNeon(logDraft, deps.pool);
   if (!reservation.reserved || !reservation.log) {
@@ -70,6 +73,7 @@ async function dispatchAndRecordNeon(
       replyTo: logDraft.replyTo,
       subject: logDraft.subject,
       htmlBody: logDraft.htmlBody,
+      attachments: logDraft.recipientRole === 'INTERNAL' ? attachments : undefined,
     });
   } catch (err) {
     result = {
@@ -101,7 +105,8 @@ async function dispatchAndRecordNeon(
 async function dispatchAndRecordLocal(
   logDraft: EmailLogDraft,
   emailSettings: EmailSettings,
-  deps: SubmissionDeps
+  deps: SubmissionDeps,
+  attachments?: EmailAttachmentPayload[]
 ): Promise<{ status: DispatchEmailResult['status']; skippedDuplicate: boolean }> {
   const alreadyExists = logDraft.dedupeKey
     ? store.getState().emailLogs.find((l) => l.dedupeKey === logDraft.dedupeKey)
@@ -120,6 +125,7 @@ async function dispatchAndRecordLocal(
       replyTo: logDraft.replyTo,
       subject: logDraft.subject,
       htmlBody: logDraft.htmlBody,
+      attachments: logDraft.recipientRole === 'INTERNAL' ? attachments : undefined,
     });
   } catch (err) {
     result = {
@@ -177,6 +183,7 @@ export async function processRfqSubmission(params: {
     items: Array<{ productId: string; variantId?: string; quantity: number }>;
   };
   attachments: FormAttachment[];
+  emailAttachments?: EmailAttachmentPayload[];
   emailSettings: EmailSettings;
   deps?: SubmissionDeps;
 }): Promise<{
@@ -259,7 +266,12 @@ export async function processRfqSubmission(params: {
     const internalDraft = buildQuotationEmailLog(created.quotation, params.emailSettings);
     const ackDraft = buildQuotationAcknowledgementEmailLog(created.quotation, params.emailSettings);
 
-    const internalOutcome = await dispatchAndRecordNeon(internalDraft, params.emailSettings, deps);
+    const internalOutcome = await dispatchAndRecordNeon(
+      internalDraft,
+      params.emailSettings,
+      deps,
+      params.emailAttachments
+    );
     const ackOutcome = ackDraft
       ? await dispatchAndRecordNeon(ackDraft, params.emailSettings, deps)
       : null;
@@ -330,7 +342,12 @@ export async function processRfqSubmission(params: {
   const internalDraft = buildQuotationEmailLog(localResult.quotation, params.emailSettings);
   const ackDraft = buildQuotationAcknowledgementEmailLog(localResult.quotation, params.emailSettings);
 
-  const internalOutcome = await dispatchAndRecordLocal(internalDraft, params.emailSettings, deps);
+  const internalOutcome = await dispatchAndRecordLocal(
+    internalDraft,
+    params.emailSettings,
+    deps,
+    params.emailAttachments
+  );
   const ackOutcome = ackDraft
     ? await dispatchAndRecordLocal(ackDraft, params.emailSettings, deps)
     : null;
@@ -364,6 +381,7 @@ export async function processEnquirySubmission(params: {
     idempotencyKey?: string;
   };
   attachments: FormAttachment[];
+  emailAttachments?: EmailAttachmentPayload[];
   emailSettings: EmailSettings;
   deps?: SubmissionDeps;
 }): Promise<{
@@ -438,7 +456,12 @@ export async function processEnquirySubmission(params: {
     const internalDraft = buildEnquiryEmailLog(created.enquiry, params.emailSettings);
     const ackDraft = buildEnquiryAcknowledgementEmailLog(created.enquiry, params.emailSettings);
 
-    const internalOutcome = await dispatchAndRecordNeon(internalDraft, params.emailSettings, deps);
+    const internalOutcome = await dispatchAndRecordNeon(
+      internalDraft,
+      params.emailSettings,
+      deps,
+      params.emailAttachments
+    );
     const ackOutcome = ackDraft
       ? await dispatchAndRecordNeon(ackDraft, params.emailSettings, deps)
       : null;
@@ -516,7 +539,12 @@ export async function processEnquirySubmission(params: {
   const internalDraft = buildEnquiryEmailLog(localResult.enquiry, params.emailSettings);
   const ackDraft = buildEnquiryAcknowledgementEmailLog(localResult.enquiry, params.emailSettings);
 
-  const internalOutcome = await dispatchAndRecordLocal(internalDraft, params.emailSettings, deps);
+  const internalOutcome = await dispatchAndRecordLocal(
+    internalDraft,
+    params.emailSettings,
+    deps,
+    params.emailAttachments
+  );
   const ackOutcome = ackDraft
     ? await dispatchAndRecordLocal(ackDraft, params.emailSettings, deps)
     : null;
