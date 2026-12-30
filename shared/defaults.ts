@@ -1,6 +1,6 @@
 import type { QuickConnectSettings } from './types.ts';
 
-export const DEFAULT_LOGO_URL = '/assets/aistudio/Logo_cd10f2ea.png';
+export const DEFAULT_LOGO_URL = '/assets/aistudio/mrc-logo.png';
 
 export const DEFAULT_QUICK_CONNECT: QuickConnectSettings = {
   enabled: true,

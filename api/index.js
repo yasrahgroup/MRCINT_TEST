@@ -2975,7 +2975,7 @@ function createInitialSeed() {
       footerBg: "#F2F5F8",
       animationsEnabled: true,
       logoText: "MRC International FZE",
-      logoImageUrl: "/assets/aistudio/Logo_cd10f2ea.png",
+      logoImageUrl: "/assets/aistudio/mrc-logo.png",
       colorMode: "light",
       updatedAt: now
     },
@@ -3967,7 +3967,7 @@ async function processEnquirySubmission(params) {
 }
 
 // shared/defaults.ts
-var DEFAULT_LOGO_URL = "/assets/aistudio/Logo_cd10f2ea.png";
+var DEFAULT_LOGO_URL = "/assets/aistudio/mrc-logo.png";
 var DEFAULT_QUICK_CONNECT = {
   enabled: true,
   title: "Quick Connect",
