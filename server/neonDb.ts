@@ -1148,7 +1148,7 @@ export async function updateEmailLogResultInNeon(
              error_message = $5,
              attempts = attempts + $6,
              last_attempt_at = NOW(),
-             sent_at = CASE WHEN $2 = 'SENT' THEN NOW() ELSE sent_at END
+             sent_at = CASE WHEN $2::varchar = 'SENT' THEN NOW() ELSE sent_at END
          WHERE id = $1
          RETURNING *`,
         [
