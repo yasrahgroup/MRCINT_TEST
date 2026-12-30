@@ -16,7 +16,7 @@
       "passwordSalt": "3568d8903eac788964bab2bb4c3bbf52",
       "createdAt": "2026-12-30T07:18:00.990Z",
       "updatedAt": "2026-12-30T07:18:00.990Z",
-      "lastLoginAt": "2026-12-30T08:21:31.229Z"
+      "lastLoginAt": "2026-12-30T13:00:24.667Z"
     }
   ],
   "sessions": [
@@ -25,6 +25,13 @@
       "userId": "usr-9bc1bb7f-477",
       "createdAt": "2026-12-30T08:21:31.229Z",
       "expiresAt": "2026-12-30T20:21:31.230Z"
+    },
+    {
+      "tokenHash": "fbd230dd9e00fd300e08a55027effd7efe9ad237000b64162b4d7e73e405514e",
+      "userId": "usr-9bc1bb7f-477",
+      "createdAt": "2026-12-30T13:00:24.667Z",
+      "lastActivityAt": "2026-12-30T13:00:24.667Z",
+      "expiresAt": "2026-12-30T14:00:24.667Z"
     }
   ],
   "categories": [
@@ -1998,6 +2005,16 @@
     }
   ],
   "auditLogs": [
+    {
+      "id": "audit-74402d96-4a0",
+      "actorName": "Super Administrator",
+      "actorEmail": "admin@mrcint.com",
+      "actorRole": "SUPER_ADMIN",
+      "action": "LOGIN",
+      "entityType": "SESSION",
+      "summary": "User signed in to CMS.",
+      "createdAt": "2026-12-30T13:00:24.668Z"
+    },
     {
       "id": "audit-e25553f2-811",
       "actorName": "Super Administrator",

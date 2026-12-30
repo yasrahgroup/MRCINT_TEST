@@ -3,6 +3,8 @@ import {
   ArrowLeft,
   ClipboardList,
   Clock,
+  Eye,
+  EyeOff,
   FileText,
   FolderTree,
   History,
@@ -77,6 +79,7 @@ export const AdminPage: React.FC = () => {
   const [setupPassword, setSetupPassword] = useState('');
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [submittingAuth, setSubmittingAuth] = useState(false);
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -148,6 +151,7 @@ export const AdminPage: React.FC = () => {
       });
       setSession({ token: res.token, user: res.user, expiresAt: res.expiresAt });
       setLoginPassword('');
+      setShowLoginPassword(false);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Invalid credentials.');
     } finally {
@@ -276,10 +280,14 @@ export const AdminPage: React.FC = () => {
           ) : (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5">Email Address</label>
+                <label htmlFor="admin-login-email" className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5">
+                  Email Address
+                </label>
                 <input
+                  id="admin-login-email"
                   required
                   type="email"
+                  autoComplete="username"
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
                   className="mrc-input"
@@ -287,15 +295,29 @@ export const AdminPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5">Password</label>
-                <input
-                  required
-                  type="password"
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  className="mrc-input"
-                  placeholder="••••••••••"
-                />
+                <label htmlFor="admin-login-password" className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5">
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    id="admin-login-password"
+                    required
+                    type={showLoginPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    className="mrc-input pr-10"
+                    placeholder="Enter password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPassword((v) => !v)}
+                    aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--color-text-secondary)] hover:text-[var(--color-ink)] rounded focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
+                  >
+                    {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
               <button type="submit" disabled={submittingAuth} className="btn-primary w-full">
                 {submittingAuth ? 'Signing In...' : 'Sign In'}
