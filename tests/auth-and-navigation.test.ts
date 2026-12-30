@@ -6,7 +6,9 @@ import {
   createSessionExpiry,
   isSessionExpired,
   shouldTouchSession,
+  signStatelessSessionToken,
   touchSessionRecord,
+  verifyStatelessSessionToken,
 } from '../server/auth.ts';
 import { DEFAULT_QUICK_CONNECT, resolveQuickConnect } from '../shared/defaults.ts';
 import {
@@ -256,5 +258,34 @@ describe('Navbar CRUD operations and graceful fallback', () => {
     assert.equal(custom.whatsappNumber, '971547795472');
     assert.equal(custom.email, 'sales@mrcint.com');
     assert.deepEqual(custom.topics, []);
+  });
+});
+
+describe('Signed serverless session tokens', () => {
+  it('verifies valid tokens and rejects expired, tampered, or wrong-secret tokens', () => {
+    const nowMs = Date.parse('2026-12-30T10:00:00.000Z');
+    const token = signStatelessSessionToken(
+      {
+        uid: 'usr-1',
+        email: 'admin@mrcint.com',
+        name: 'Admin User',
+        role: 'SUPER_ADMIN',
+        iat: nowMs,
+        exp: nowMs + SESSION_INACTIVITY_MS,
+      },
+      'secret-material-a'
+    );
+
+    const valid = verifyStatelessSessionToken(token, 'secret-material-a', nowMs + 60_000);
+    assert.ok(valid);
+    assert.equal(valid.uid, 'usr-1');
+    assert.equal(valid.role, 'SUPER_ADMIN');
+
+    assert.equal(verifyStatelessSessionToken(token, 'secret-material-b', nowMs + 60_000), null);
+    assert.equal(verifyStatelessSessionToken(token, 'secret-material-a', nowMs + SESSION_INACTIVITY_MS + 1), null);
+
+    const parts = token.split('.');
+    const tampered = `${parts[0]}.${Buffer.from('{"uid":"usr-2","email":"x@y.z","name":"X","role":"SUPER_ADMIN","iat":1,"exp":9999999999999}').toString('base64url')}.${parts[2]}`;
+    assert.equal(verifyStatelessSessionToken(tampered, 'secret-material-a', nowMs + 60_000), null);
   });
 });
