@@ -94,7 +94,9 @@ function loadQuoteFromStorage(): QuoteCartItem[] {
 }
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [bootstrap, setBootstrap] = useState<PublicBootstrapPayload | null>(null);
+  const [bootstrap, setBootstrap] = useState<PublicBootstrapPayload | null>(() =>
+    getStaticBootstrapPayload()
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [quoteItems, setQuoteItems] = useState<QuoteCartItem[]>(() => loadQuoteFromStorage());
