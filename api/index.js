@@ -3642,7 +3642,7 @@ function createInitialSeed() {
       footerBg: "#F2F5F8",
       animationsEnabled: true,
       logoText: "MRC International FZE",
-      logoImageUrl: "/assets/aistudio/mrc-logo.png",
+      logoImageUrl: "/assets/brand/mrc-logo.png",
       colorMode: "light",
       updatedAt: now
     },
