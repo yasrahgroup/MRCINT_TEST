@@ -15,6 +15,7 @@ import {
   dispatchEmail,
   type DispatchEmailResult,
   type EmailAttachmentPayload,
+  type EmailBranding,
 } from './email.ts';
 import {
   createEnquiryInNeon,
@@ -209,6 +210,7 @@ export async function processRfqSubmission(params: {
   attachments: FormAttachment[];
   emailAttachments?: EmailAttachmentPayload[];
   emailSettings: EmailSettings;
+  branding?: EmailBranding;
   deps?: SubmissionDeps;
 }): Promise<{
   quotation: QuotationRequest;
@@ -287,8 +289,8 @@ export async function processRfqSubmission(params: {
       };
     }
 
-    const internalDraft = buildQuotationEmailLog(created.quotation, params.emailSettings);
-    const ackDraft = buildQuotationAcknowledgementEmailLog(created.quotation, params.emailSettings);
+    const internalDraft = buildQuotationEmailLog(created.quotation, params.emailSettings, params.branding);
+    const ackDraft = buildQuotationAcknowledgementEmailLog(created.quotation, params.emailSettings, params.branding);
 
     const internalOutcome = await dispatchAndRecordNeon(
       internalDraft,
@@ -363,8 +365,8 @@ export async function processRfqSubmission(params: {
     };
   }
 
-  const internalDraft = buildQuotationEmailLog(localResult.quotation, params.emailSettings);
-  const ackDraft = buildQuotationAcknowledgementEmailLog(localResult.quotation, params.emailSettings);
+  const internalDraft = buildQuotationEmailLog(localResult.quotation, params.emailSettings, params.branding);
+  const ackDraft = buildQuotationAcknowledgementEmailLog(localResult.quotation, params.emailSettings, params.branding);
 
   const internalOutcome = await dispatchAndRecordLocal(
     internalDraft,
@@ -407,6 +409,7 @@ export async function processEnquirySubmission(params: {
   attachments: FormAttachment[];
   emailAttachments?: EmailAttachmentPayload[];
   emailSettings: EmailSettings;
+  branding?: EmailBranding;
   deps?: SubmissionDeps;
 }): Promise<{
   enquiry: EnquiryRecord;
@@ -477,8 +480,8 @@ export async function processEnquirySubmission(params: {
       };
     }
 
-    const internalDraft = buildEnquiryEmailLog(created.enquiry, params.emailSettings);
-    const ackDraft = buildEnquiryAcknowledgementEmailLog(created.enquiry, params.emailSettings);
+    const internalDraft = buildEnquiryEmailLog(created.enquiry, params.emailSettings, params.branding);
+    const ackDraft = buildEnquiryAcknowledgementEmailLog(created.enquiry, params.emailSettings, params.branding);
 
     const internalOutcome = await dispatchAndRecordNeon(
       internalDraft,
@@ -560,8 +563,8 @@ export async function processEnquirySubmission(params: {
     };
   }
 
-  const internalDraft = buildEnquiryEmailLog(localResult.enquiry, params.emailSettings);
-  const ackDraft = buildEnquiryAcknowledgementEmailLog(localResult.enquiry, params.emailSettings);
+  const internalDraft = buildEnquiryEmailLog(localResult.enquiry, params.emailSettings, params.branding);
+  const ackDraft = buildEnquiryAcknowledgementEmailLog(localResult.enquiry, params.emailSettings, params.branding);
 
   const internalOutcome = await dispatchAndRecordLocal(
     internalDraft,
