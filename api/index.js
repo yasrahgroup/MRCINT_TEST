@@ -3616,6 +3616,7 @@ function createInitialSeed() {
     },
     users: [],
     sessions: [],
+    passwordResetTokens: [],
     categories,
     products,
     services,
