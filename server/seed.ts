@@ -1171,6 +1171,7 @@ export function createInitialSeed(): DatabaseState {
     },
     users: [],
     sessions: [],
+    passwordResetTokens: [],
     categories,
     products,
     services,

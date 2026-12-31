@@ -54,6 +54,16 @@ export interface SessionRecord {
   expiresAt: string;
 }
 
+export interface PasswordResetToken {
+  id: string;
+  userId: string;
+  email: string;
+  tokenHash: string;
+  createdAt: string;
+  expiresAt: string;
+  usedAt?: string;
+}
+
 export interface ProductSpecification {
   id: string;
   name: string;
@@ -648,10 +658,10 @@ export interface MediaAsset {
 
 export interface EmailDeliveryLog {
   id: string;
-  relatedType: 'ENQUIRY' | 'QUOTATION' | 'TEST';
+  relatedType: 'ENQUIRY' | 'QUOTATION' | 'TEST' | 'PASSWORD_RESET';
   relatedId: string;
   referenceNumber: string;
-  recipientRole?: 'INTERNAL' | 'CUSTOMER' | 'TEST';
+  recipientRole?: 'INTERNAL' | 'CUSTOMER' | 'TEST' | 'USER';
   dedupeKey?: string;
   to: string[];
   cc: string[];
@@ -689,6 +699,7 @@ export interface DatabaseState {
   };
   users: AdminUserRecord[];
   sessions: SessionRecord[];
+  passwordResetTokens: PasswordResetToken[];
   categories: ProductCategory[];
   products: Product[];
   services: ServiceItem[];

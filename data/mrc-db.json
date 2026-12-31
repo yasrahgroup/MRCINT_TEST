@@ -34,6 +34,7 @@
       "expiresAt": "2026-12-30T14:00:24.667Z"
     }
   ],
+  "passwordResetTokens": [],
   "categories": [
     {
       "id": "cat-fans-motors",
