@@ -6,7 +6,9 @@ import { Header } from './components/Header.tsx';
 import { InstantChatWidget } from './components/InstantChatWidget.tsx';
 import { PreviewReturnBar } from './components/PreviewReturnBar.tsx';
 import { QuoteDrawer } from './components/QuoteDrawer.tsx';
+import { SeoManager } from './components/SeoManager.tsx';
 import { AppProvider, useApp } from './lib/appContext.tsx';
+import { resolveSiteUiCopy } from '../shared/defaults.ts';
 import { AuthProvider, useAuth } from './lib/authContext.tsx';
 import { AdminPage } from './pages/admin/AdminPage.tsx';
 import { ConfirmationPage } from './pages/ConfirmationPage.tsx';
@@ -18,6 +20,7 @@ import { ProductDetailPage } from './pages/ProductDetailPage.tsx';
 import { ProductsPage } from './pages/ProductsPage.tsx';
 import { QuoteListPage } from './pages/QuoteListPage.tsx';
 import { RequestQuotePage } from './pages/RequestQuotePage.tsx';
+import { ResetPasswordPage } from './pages/ResetPasswordPage.tsx';
 import { ServicesPage } from './pages/ServicesPage.tsx';
 
 const ScrollManager: React.FC = () => {
@@ -40,7 +43,7 @@ const ToastBanner: React.FC = () => {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 12 }}
           transition={{ duration: 0.22 }}
-          className="fixed bottom-24 right-5 z-50 max-w-sm px-5 py-3.5 rounded-[4px] bg-[#182230] text-white text-sm font-medium shadow-[0_14px_34px_rgba(24,34,48,0.22)] border-t-2 border-[#C89028]"
+          className="fixed bottom-24 right-5 z-50 max-w-sm px-5 py-3.5 rounded-[4px] bg-[var(--color-ink-solid)] text-white text-sm font-medium shadow-[0_14px_34px_rgb(var(--color-ink-rgb) / 0.22)] border-t-2 border-[var(--color-gold)]"
         >
           {toastMessage}
         </motion.div>
@@ -51,6 +54,28 @@ const ToastBanner: React.FC = () => {
 
 const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { pathname } = useLocation();
+  const { bootstrap } = useApp();
+
+  if (bootstrap?.settings.maintenanceMode) {
+    const commonCopy = resolveSiteUiCopy(bootstrap.settings.uiCopy).common;
+    return (
+      <div className="min-h-screen flex flex-col bg-transparent">
+        <Header />
+        <main className="flex-1 flex items-center justify-center px-4 py-24">
+          <div className="max-w-[560px] mx-auto text-center">
+            <h1 className="font-display text-[clamp(2rem,4vw,3rem)] text-[var(--color-ink)] font-medium">
+              {commonCopy.maintenanceTitle}
+            </h1>
+            <p className="mt-4 text-[1rem] leading-relaxed text-[var(--color-text-secondary)]">
+              {commonCopy.maintenanceBody}
+            </p>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-transparent">
       <Header />
@@ -90,11 +115,14 @@ const AppShell: React.FC = () => {
     <MotionConfig reducedMotion={reducedMotion}>
       <BrowserRouter>
         <ScrollManager />
+        <SeoManager />
         <PreviewDataSync />
         <Routes>
           {/* Separate Administrative CMS Portal */}
+          <Route path="/admin/reset-password" element={<ResetPasswordPage />} />
           <Route path="/admin/*" element={<AdminPage />} />
           <Route path="/admin" element={<AdminPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
 
           {/* Public Corporate Website & B2B E-Commerce Routes */}
           <Route path="/" element={<PublicLayout><HomePage /></PublicLayout>} />
@@ -110,6 +138,7 @@ const AppShell: React.FC = () => {
           <Route path="/privacy-policy" element={<PublicLayout><LegalPage slug="privacy-policy" /></PublicLayout>} />
           <Route path="/terms-and-conditions" element={<PublicLayout><LegalPage slug="terms-and-conditions" /></PublicLayout>} />
           <Route path="/pages/:slug" element={<PublicLayout><LegalPage /></PublicLayout>} />
+          <Route path="/:slug" element={<PublicLayout><LegalPage /></PublicLayout>} />
           <Route path="*" element={<PublicLayout><NotFoundPage /></PublicLayout>} />
         </Routes>
         <ToastBanner />

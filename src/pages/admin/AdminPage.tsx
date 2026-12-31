@@ -9,10 +9,13 @@ import {
   FolderTree,
   History,
   Image as ImageIcon,
+  KeyRound,
+  Layers,
   LayoutDashboard,
   LogOut,
   Mail,
   Menu,
+  MessageCircle,
   MessageSquare,
   Navigation,
   Package,
@@ -23,7 +26,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import type { SafeAdminUser } from '../../../shared/types.ts';
 import { BrandMark } from '../../components/BrandMark.tsx';
 import { ApiError, apiRequest, isBackendUnavailable } from '../../lib/api.ts';
@@ -33,11 +36,13 @@ import { CatalogueManager } from './CatalogueManager.tsx';
 import { ContentManager } from './ContentManager.tsx';
 import { DashboardView } from './DashboardView.tsx';
 import { SalesManager } from './SalesManager.tsx';
+import { SiteContentManager } from './SiteContentManager.tsx';
 import { SystemManager } from './SystemManager.tsx';
 
 type AdminTab =
   | 'dashboard'
   | 'pages'
+  | 'site-content'
   | 'banners'
   | 'categories'
   | 'products'
@@ -46,6 +51,7 @@ type AdminTab =
   | 'quotations'
   | 'media'
   | 'navigation'
+  | 'quick-connect'
   | 'theme'
   | 'email'
   | 'users'
@@ -73,6 +79,8 @@ export const AdminPage: React.FC = () => {
   const [adminUnavailable, setAdminUnavailable] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [authMode, setAuthMode] = useState<'login' | 'forgot'>('login');
 
   const [setupName, setSetupName] = useState('');
   const [setupEmail, setSetupEmail] = useState('');
@@ -80,7 +88,18 @@ export const AdminPage: React.FC = () => {
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
   const [submittingAuth, setSubmittingAuth] = useState(false);
+
+  const [searchParams] = useSearchParams();
+  const resetToken = searchParams.get('token') || '';
+  const isResetRoute = Boolean(resetToken);
+
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [changeCurrentPassword, setChangeCurrentPassword] = useState('');
+  const [changeNewPassword, setChangeNewPassword] = useState('');
+  const [changeConfirmPassword, setChangeConfirmPassword] = useState('');
+  const [submittingPasswordChange, setSubmittingPasswordChange] = useState(false);
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
@@ -88,7 +107,7 @@ export const AdminPage: React.FC = () => {
   const setActiveTab = (tab: AdminTab) => setActiveAdminTab(tab);
 
   useEffect(() => {
-    document.title = 'CMS Administration | MRC International';
+    document.title = 'CMS Administration';
     setPreviewMode(false);
     let mounted = true;
 
@@ -159,6 +178,53 @@ export const AdminPage: React.FC = () => {
     }
   };
 
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthNotice(null);
+    clearSessionExpiredNotice();
+    setSubmittingAuth(true);
+    try {
+      const res = await apiRequest<{ ok: boolean; message?: string }>('/api/auth/forgot-password', {
+        method: 'POST',
+        body: { email: forgotEmail },
+      });
+      setAuthNotice(res.message || 'If an account exists for that email, a password reset link has been sent.');
+      setAuthMode('login');
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Unable to send password reset email.');
+    } finally {
+      setSubmittingAuth(false);
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    if (changeNewPassword !== changeConfirmPassword) {
+      setAuthError('New passwords do not match.');
+      return;
+    }
+    setSubmittingPasswordChange(true);
+    try {
+      const res = await apiRequest<{ token: string; user: SafeAdminUser; expiresAt?: string }>('/api/auth/change-password', {
+        method: 'POST',
+        token,
+        body: { currentPassword: changeCurrentPassword, newPassword: changeNewPassword },
+      });
+      setSession({ token: res.token, user: res.user, expiresAt: res.expiresAt });
+      setShowChangePassword(false);
+      setChangeCurrentPassword('');
+      setChangeNewPassword('');
+      setChangeConfirmPassword('');
+      showToast('Password updated successfully.');
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Unable to update password.');
+    } finally {
+      setSubmittingPasswordChange(false);
+    }
+  };
+
   const handleLogout = async () => {
     await logout();
   };
@@ -166,6 +232,10 @@ export const AdminPage: React.FC = () => {
   const notifyPublicChanged = () => {
     void refreshBootstrap(token, Boolean(token && includeDrafts));
   };
+
+  if (isResetRoute) {
+    return <Navigate to={`/reset-password?${searchParams.toString()}`} replace />;
+  }
 
   if (checkingAuth) {
     return (
@@ -178,7 +248,7 @@ export const AdminPage: React.FC = () => {
   if (adminUnavailable && (!token || !user)) {
     return (
       <main className="min-h-screen bg-[var(--color-bg)] blueprint-subtle flex flex-col items-center justify-center px-4 py-12">
-        <div className="w-full max-w-[500px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[12px] p-8 sm:p-10 space-y-5 text-center shadow-[0_20px_50px_-28px_rgba(24,34,48,0.22)]">
+        <div className="w-full max-w-[500px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[12px] p-8 sm:p-10 space-y-5 text-center shadow-[0_20px_50px_-28px_rgb(var(--color-ink-rgb)/0.22)]">
           <Link to="/" className="inline-block">
             <BrandMark />
           </Link>
@@ -202,17 +272,19 @@ export const AdminPage: React.FC = () => {
   if (!token || !user) {
     return (
       <main className="min-h-screen bg-[var(--color-bg)] blueprint-subtle flex flex-col items-center justify-center px-4 py-12">
-        <div className="w-full max-w-[460px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[12px] p-8 sm:p-10 space-y-6 shadow-[0_20px_50px_-28px_rgba(24,34,48,0.22)]">
+        <div className="w-full max-w-[460px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[12px] p-8 sm:p-10 space-y-6 shadow-[0_20px_50px_-28px_rgb(var(--color-ink-rgb)/0.22)]">
           <div className="text-center space-y-3">
             <Link to="/" className="inline-block">
               <BrandMark />
             </Link>
             <h1 className="font-display text-3xl text-[var(--color-ink)] font-medium">
-              {needsSetup ? 'Claim Admin Account' : 'CMS Sign In'}
+              {needsSetup ? 'Claim Admin Account' : authMode === 'forgot' ? 'Forgot Password' : 'CMS Sign In'}
             </h1>
             <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">
               {needsSetup
-                ? 'First-run setup: create the initial Super Admin account to lock and manage your MRC International CMS.'
+                ? 'First-run setup: create the initial Super Admin account to lock and manage this CMS.'
+                : authMode === 'forgot'
+                ? 'Enter your CMS email address and we will send a secure password reset link.'
                 : 'Sign in with your administrator credentials to manage website content, products, enquiries, and quotations.'}
             </p>
           </div>
@@ -220,23 +292,33 @@ export const AdminPage: React.FC = () => {
           {sessionExpiredNotice && !authError && (
             <div
               role="status"
-              className="p-3.5 rounded-lg bg-[#FCF5E7] border border-[var(--color-gold)] text-sm text-[#6B4A11] flex items-start gap-2"
+              className="p-3.5 rounded-lg bg-[var(--color-gold-tint)] border border-[var(--color-gold)] text-sm text-[var(--color-gold-ink)] flex items-start gap-2"
             >
               <Clock className="w-4 h-4 shrink-0 mt-0.5 text-[var(--color-gold)]" />
               <span>{sessionExpiredNotice}</span>
             </div>
           )}
 
+          {authNotice && (
+            <div
+              role="status"
+              className="p-3.5 rounded-lg bg-[var(--color-success-bg)] border border-[var(--color-success-border)] text-sm text-[var(--color-success-text)]"
+            >
+              {authNotice}
+            </div>
+          )}
+
           {authError && (
             <div
               role="alert"
-              className="p-3.5 rounded-lg bg-[#FBF1F0] border border-[#C93E3C] text-sm text-[#8F2826]"
+              className="p-3.5 rounded-lg bg-[var(--color-red-tint)] border border-[var(--color-red)] text-sm text-[var(--color-red-ink)]"
             >
               {authError}
             </div>
           )}
 
           {needsSetup ? (
+
             <form onSubmit={handleSetup} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5">Full Name</label>
@@ -275,6 +357,38 @@ export const AdminPage: React.FC = () => {
               </div>
               <button type="submit" disabled={submittingAuth} className="btn-primary w-full">
                 {submittingAuth ? 'Creating Account...' : 'Create Super Admin Account'}
+              </button>
+            </form>
+          ) : authMode === 'forgot' ? (
+            <form onSubmit={handleForgotPassword} className="space-y-4">
+              <div>
+                <label htmlFor="admin-forgot-email" className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5">
+                  Email Address
+                </label>
+                <input
+                  id="admin-forgot-email"
+                  required
+                  type="email"
+                  autoComplete="username"
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  className="mrc-input"
+                  placeholder="name@mrcint.com"
+                />
+              </div>
+              <button type="submit" disabled={submittingAuth} className="btn-primary w-full">
+                {submittingAuth ? 'Sending Reset Link...' : 'Send Reset Link'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('login');
+                  setAuthError(null);
+                  setAuthNotice(null);
+                }}
+                className="w-full text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-ink)]"
+              >
+                Back to sign in
               </button>
             </form>
           ) : (
@@ -322,6 +436,18 @@ export const AdminPage: React.FC = () => {
               <button type="submit" disabled={submittingAuth} className="btn-primary w-full">
                 {submittingAuth ? 'Signing In...' : 'Sign In'}
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotEmail(loginEmail);
+                  setAuthMode('forgot');
+                  setAuthError(null);
+                  setAuthNotice(null);
+                }}
+                className="w-full text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-ink)]"
+              >
+                Forgot password?
+              </button>
             </form>
           )}
 
@@ -355,9 +481,11 @@ export const AdminPage: React.FC = () => {
       title: 'Website & Content',
       items: [
         { id: 'pages', label: 'Pages & Sections', icon: FileText },
+        { id: 'site-content', label: 'Homepage & Site Copy', icon: Layers },
         { id: 'banners', label: 'Hero Banners', icon: Sparkles },
         { id: 'services', label: 'Services', icon: Wrench },
         { id: 'navigation', label: 'Navigation & Footer', icon: Navigation },
+        { id: 'quick-connect', label: 'Quick Connect', icon: MessageCircle },
         { id: 'media', label: 'Media Library', icon: ImageIcon },
       ],
     },
@@ -459,8 +587,19 @@ export const AdminPage: React.FC = () => {
         </Link>
         <button
           type="button"
+          onClick={() => {
+            setAuthError(null);
+            setShowChangePassword(true);
+          }}
+          className="w-full px-3 py-2 rounded-lg flex items-center gap-2 text-sm text-[var(--color-ink)] hover:bg-[var(--color-navy-tint)] hover:text-[var(--color-navy)] transition-colors cursor-pointer"
+        >
+          <KeyRound className="w-4 h-4" />
+          <span>Change Password</span>
+        </button>
+        <button
+          type="button"
           onClick={handleLogout}
-          className="w-full px-3 py-2 rounded-lg flex items-center gap-2 text-sm text-[var(--color-text-secondary)] hover:bg-[#FBF1F0] hover:text-[#8F2826] transition-colors cursor-pointer"
+          className="w-full px-3 py-2 rounded-lg flex items-center gap-2 text-sm text-[var(--color-text-secondary)] hover:bg-[var(--color-red-tint)] hover:text-[var(--color-red-ink)] transition-colors cursor-pointer"
         >
           <LogOut className="w-4 h-4" />
           <span>Sign Out</span>
@@ -501,6 +640,14 @@ export const AdminPage: React.FC = () => {
               onPublicChanged={notifyPublicChanged}
             />
           )}
+          {activeTab === 'site-content' && (
+            <SiteContentManager
+              token={token}
+              canEdit={canEditContent}
+              onNotify={showToast}
+              onPublicChanged={notifyPublicChanged}
+            />
+          )}
           {(activeTab === 'pages' ||
             activeTab === 'banners' ||
             activeTab === 'services' ||
@@ -519,6 +666,7 @@ export const AdminPage: React.FC = () => {
           {(activeTab === 'media' ||
             activeTab === 'theme' ||
             activeTab === 'settings' ||
+            activeTab === 'quick-connect' ||
             activeTab === 'email' ||
             activeTab === 'users' ||
             activeTab === 'audit') && (
@@ -536,7 +684,7 @@ export const AdminPage: React.FC = () => {
 
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div onClick={() => setMobileNavOpen(false)} className="absolute inset-0 bg-[#182230]/40" />
+          <div onClick={() => setMobileNavOpen(false)} className="absolute inset-0 bg-[var(--color-ink-solid)]/40" />
           <aside className="relative w-[280px] max-w-[85vw] h-full bg-[var(--color-surface-alt)] p-5 border-r border-[var(--color-border)]">
             <button
               type="button"
@@ -548,6 +696,86 @@ export const AdminPage: React.FC = () => {
             </button>
             {renderSidebarContent()}
           </aside>
+        </div>
+      )}
+
+      {showChangePassword && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center px-4">
+          <div onClick={() => setShowChangePassword(false)} className="absolute inset-0 bg-[var(--color-ink-solid)]/45" />
+          <div className="relative w-full max-w-[440px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[12px] p-6 sm:p-8 space-y-5 shadow-[0_24px_60px_-30px_rgb(var(--color-ink-rgb)/0.35)]">
+            <div className="space-y-2">
+              <h2 className="font-display text-2xl text-[var(--color-ink)] font-medium">Change Password</h2>
+              <p className="text-sm text-[var(--color-text-secondary)]">
+                Update the password for {user.email}. Other active sessions for this account will be signed out.
+              </p>
+            </div>
+            {authError && (
+              <div role="alert" className="p-3.5 rounded-lg bg-[var(--color-red-tint)] border border-[var(--color-red)] text-sm text-[var(--color-red-ink)]">
+                {authError}
+              </div>
+            )}
+            <form onSubmit={handleChangePassword} className="space-y-4">
+              <div>
+                <label htmlFor="change-current-password" className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5">
+                  Current Password
+                </label>
+                <input
+                  id="change-current-password"
+                  required
+                  type="password"
+                  autoComplete="current-password"
+                  value={changeCurrentPassword}
+                  onChange={(e) => setChangeCurrentPassword(e.target.value)}
+                  className="mrc-input"
+                  placeholder="Enter current password"
+                />
+              </div>
+              <div>
+                <label htmlFor="change-new-password" className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5">
+                  New Password
+                </label>
+                <input
+                  id="change-new-password"
+                  required
+                  type="password"
+                  minLength={10}
+                  autoComplete="new-password"
+                  value={changeNewPassword}
+                  onChange={(e) => setChangeNewPassword(e.target.value)}
+                  className="mrc-input"
+                  placeholder="At least 10 characters"
+                />
+              </div>
+              <div>
+                <label htmlFor="change-confirm-password" className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5">
+                  Confirm New Password
+                </label>
+                <input
+                  id="change-confirm-password"
+                  required
+                  type="password"
+                  minLength={10}
+                  autoComplete="new-password"
+                  value={changeConfirmPassword}
+                  onChange={(e) => setChangeConfirmPassword(e.target.value)}
+                  className="mrc-input"
+                  placeholder="Repeat new password"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowChangePassword(false)}
+                  className="btn-secondary"
+                >
+                  Cancel
+                </button>
+                <button type="submit" disabled={submittingPasswordChange} className="btn-primary">
+                  {submittingPasswordChange ? 'Updating...' : 'Update Password'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { z } from 'zod';
 import type {
+  EmailDeliveryLog,
   EnquiryStatus,
   FormAttachment,
   PublicationStatus,
@@ -14,10 +15,13 @@ import type {
 } from '../shared/types.ts';
 import {
   buildBrandedEmailHtml,
+  buildPasswordResetEmailHtml,
+  defaultMailboxAddress,
   dispatchEmail,
   resolveActiveProvider,
   resolveRuntimeEmailSettings,
   resolveSmtpConfig,
+  themeToEmailColors,
 } from './email.ts';
 import {
   describeDbErrorHint,
@@ -49,13 +53,17 @@ import {
   DEFAULT_FOOTER_CREDIT,
   DEFAULT_LOGO_URL,
   DEFAULT_PARTNERS_COPY,
+  DEFAULT_WEBSITE_SETTINGS,
   DEFAULT_WHY_CHOOSE_COPY,
   resolveCorePillars,
   resolveHomeMetrics,
+  resolveHomeModules,
   resolvePartnerBrands,
   resolvePartnerships,
   resolvePurposeCards,
   resolveQuickConnect,
+  resolveReferencePrefixes,
+  resolveSeoSettings,
   resolveSiteUiCopy,
 } from '../shared/defaults.ts';
 import {
@@ -207,7 +215,7 @@ function requireAuth(allowedRoles?: UserRole[]) {
         resolvedUser = {
           id: 'usr-env-admin',
           name: unverified.name || 'Super Administrator',
-          email: unverified.email || 'admin@mrcint.com',
+          email: unverified.email || defaultMailboxAddress('admin'),
           role: 'SUPER_ADMIN',
           active: true,
           createdAt: new Date(unverified.iat).toISOString(),
@@ -318,6 +326,22 @@ const loginSchema = z.object({
   password: z.string().min(1).max(200),
 });
 
+const forgotPasswordSchema = z.object({
+  email: z.string().trim().email().max(180),
+});
+
+const resetPasswordSchema = z.object({
+  token: z.string().trim().min(20).max(240),
+  password: z.string().min(10, 'Password must be at least 10 characters.').max(128),
+});
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(200),
+  newPassword: z.string().min(10, 'Password must be at least 10 characters.').max(128),
+});
+
+const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
+
 const ALLOWED_UPLOAD_MIMES: Record<string, { ext: string; kind: 'IMAGE' | 'VIDEO' | 'DOCUMENT'; maxBytes: number }> = {
   'image/jpeg': { ext: '.jpg', kind: 'IMAGE', maxBytes: 8 * 1024 * 1024 },
   'image/png': { ext: '.png', kind: 'IMAGE', maxBytes: 8 * 1024 * 1024 },
@@ -338,8 +362,20 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
-  // Baseline security & anti-indexing headers on all responses (keeping iframe preview compatible)
-  app.use(antiIndexMiddleware);
+  // Baseline security headers on all responses; public pages can opt into indexing via CMS SEO settings.
+  app.use((req, res, next) => {
+    const isPublicPage = req.method === 'GET' && !req.path.startsWith('/api') && !req.path.startsWith('/admin');
+    const indexingEnabled = isPublicPage && resolveSeoSettings(store.getState().settings.seo).searchIndexingEnabled;
+    if (!indexingEnabled) {
+      antiIndexMiddleware(req, res, next);
+      return;
+    }
+    res.removeHeader('X-Robots-Tag');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+  });
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -355,7 +391,10 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
     const p = (req.path || '').toLowerCase();
     if (DISCOVERY_PATHS.has(p)) {
       res.setHeader('Cache-Control', 'no-store');
-      if (p === '/sitemap.xml' && process.env.ALLOW_SITEMAP === 'true') {
+      const sitemapAllowed =
+        process.env.ALLOW_SITEMAP === 'true' ||
+        resolveSeoSettings(store.getState().settings.seo).allowSitemap;
+      if (p === '/sitemap.xml' && sitemapAllowed) {
         return next();
       }
       return res.status(410).type('text/plain').send('Not available.');
@@ -411,6 +450,92 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
       smtpConfigured: Boolean(smtp && (!smtp.isGmail || (smtp.user && smtp.pass))),
       emailProviderActive: provider.provider !== 'none',
     });
+  });
+
+  const SITEMAP_STATIC_PATHS = ['/', '/products', '/services', '/lets-talk', '/request-quote'];
+  const SITEMAP_RESERVED_SLUGS = new Set([
+    'admin',
+    'api',
+    'products',
+    'services',
+    'lets-talk',
+    'quote-list',
+    'request-quote',
+    'confirmation',
+    'pages',
+    'uploads',
+    'assets',
+  ]);
+
+  function escapeXmlText(value: string): string {
+    return value
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&apos;');
+  }
+
+  app.get('/sitemap.xml', async (req, res) => {
+    try {
+      await store.ensureFresh();
+    } catch {
+      // Fall back to the last known state if the CMS store is temporarily unavailable.
+    }
+    const state = store.getState();
+    const seo = resolveSeoSettings(state.settings.seo);
+    if (!seo.allowSitemap || !seo.searchIndexingEnabled) {
+      return res.status(410).type('text/plain').send('Not available.');
+    }
+    const base = (process.env.APP_URL || state.settings.canonicalBaseUrl || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+    const entries: Array<{ loc: string; lastmod?: string; priority: string }> = [];
+
+    for (const p of SITEMAP_STATIC_PATHS) {
+      entries.push({ loc: `${base}${p === '/' ? '/' : p}`, priority: p === '/' ? '1.0' : '0.8' });
+    }
+    for (const cat of state.categories.filter((c) => c.status === 'PUBLISHED')) {
+      entries.push({
+        loc: `${base}/products/category/${encodeURIComponent(cat.slug)}`,
+        lastmod: cat.updatedAt,
+        priority: '0.7',
+      });
+    }
+    for (const product of state.products.filter((p) => p.status === 'PUBLISHED')) {
+      entries.push({
+        loc: `${base}/products/${encodeURIComponent(product.slug)}`,
+        lastmod: product.updatedAt,
+        priority: '0.8',
+      });
+    }
+    for (const service of state.services.filter((s) => s.status === 'PUBLISHED')) {
+      entries.push({
+        loc: `${base}/services/${encodeURIComponent(service.slug)}`,
+        lastmod: service.updatedAt,
+        priority: '0.7',
+      });
+    }
+    for (const page of state.pages.filter((p) => p.status === 'PUBLISHED')) {
+      if (SITEMAP_RESERVED_SLUGS.has(page.slug)) continue;
+      entries.push({
+        loc: `${base}/${encodeURIComponent(page.slug)}`,
+        lastmod: page.updatedAt,
+        priority: '0.5',
+      });
+    }
+
+    const body = entries
+      .map(
+        (e) => `  <url>
+    <loc>${escapeXmlText(e.loc)}</loc>${e.lastmod ? `\n    <lastmod>${escapeXmlText(e.lastmod.slice(0, 10))}</lastmod>` : ''}
+    <changefreq>weekly</changefreq>
+    <priority>${e.priority}</priority>
+  </url>`
+      )
+      .join('\n');
+
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`);
   });
 
   function buildPublicBootstrap(includeDrafts: boolean) {
@@ -612,7 +737,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
       const attachmentResult = saveIncomingAttachments(input.attachments, ATTACHMENTS_DIR);
       writtenPaths = attachmentResult.writtenPaths;
 
-      const emailSettings = resolveRuntimeEmailSettings(store.getState().emailSettings);
+      const state = store.getState();
+      const emailSettings = resolveRuntimeEmailSettings(state.emailSettings);
       const outcome = await processRfqSubmission({
         input: {
           fullName: input.fullName,
@@ -627,6 +753,11 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
         attachments: attachmentResult.saved,
         emailAttachments: attachmentResult.emailAttachments,
         emailSettings,
+        branding: {
+          companyName: state.settings.companyName,
+          companyAddress: state.settings.address,
+          colors: themeToEmailColors(state.theme),
+        },
       });
 
       if (outcome.duplicate) {
@@ -681,7 +812,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
       const attachmentResult = saveIncomingAttachments(input.attachments, ATTACHMENTS_DIR);
       writtenPaths = attachmentResult.writtenPaths;
 
-      const emailSettings = resolveRuntimeEmailSettings(store.getState().emailSettings);
+      const state = store.getState();
+      const emailSettings = resolveRuntimeEmailSettings(state.emailSettings);
       const outcome = await processEnquirySubmission({
         input: {
           enquiryType: input.enquiryType,
@@ -700,6 +832,11 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
         attachments: attachmentResult.saved,
         emailAttachments: attachmentResult.emailAttachments,
         emailSettings,
+        branding: {
+          companyName: state.settings.companyName,
+          companyAddress: state.settings.address,
+          colors: themeToEmailColors(state.theme),
+        },
       });
 
       if (outcome.duplicate) {
@@ -829,7 +966,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
               user = {
                 id: 'usr-env-admin',
                 name: 'Super Administrator',
-                email: email.toLowerCase() || 'admin@mrcint.com',
+                email: email.toLowerCase() || defaultMailboxAddress('admin'),
                 role: 'SUPER_ADMIN',
                 active: true,
                 passwordHash: hash,
@@ -893,6 +1030,194 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
     }
   });
 
+  app.post('/api/auth/forgot-password', rateLimit('auth-forgot', 8, 15 * 60 * 1000), async (req, res) => {
+    const parsed = forgotPasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+
+    const email = parsed.data.email.toLowerCase();
+    const state = store.getState();
+    const user = state.users.find((u) => u.email.toLowerCase() === email && u.active);
+    if (!user) {
+      return res.json({
+        ok: true,
+        message: 'If an account exists for that email, a password reset link has been sent.',
+      });
+    }
+
+    const rawToken = crypto.randomBytes(32).toString('base64url');
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+    const expiresAt = new Date(nowMs + PASSWORD_RESET_TTL_MS).toISOString();
+    const tokenId = generateId('prt');
+
+    try {
+      await store.mutate((draft) => {
+        draft.passwordResetTokens = draft.passwordResetTokens.filter(
+          (t) => t.userId !== user.id || t.usedAt || new Date(t.expiresAt).getTime() <= nowMs
+        );
+        draft.passwordResetTokens.push({
+          id: tokenId,
+          userId: user.id,
+          email: user.email,
+          tokenHash: hashToken(rawToken),
+          createdAt: now,
+          expiresAt,
+        });
+        store.appendAudit(
+          draft,
+          { name: user.name, email: user.email, role: user.role },
+          'PASSWORD_RESET_REQUESTED',
+          'USER',
+          `Password reset requested for ${user.email}.`,
+          user.id
+        );
+      });
+
+      const settings = store.getState().settings;
+      const baseUrl = (process.env.APP_URL || settings.canonicalBaseUrl || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+      const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
+      const emailSettings = resolveRuntimeEmailSettings(store.getState().emailSettings);
+      const subject = `${settings.companyName || DEFAULT_WEBSITE_SETTINGS.companyName} | CMS Password Reset`;
+      const htmlBody = buildPasswordResetEmailHtml({
+        resetUrl,
+        expiresAt: new Date(expiresAt).toUTCString(),
+        userName: user.name,
+        companyName: settings.companyName,
+        companyAddress: settings.address,
+        colors: themeToEmailColors(store.getState().theme),
+      });
+      const result = await dispatchEmail({
+        settings: emailSettings,
+        to: [user.email],
+        subject,
+        htmlBody,
+      });
+      if (result.status !== 'SENT') {
+        console.warn('[api/auth/forgot-password] Reset email not sent:', result.errorMessage || result.status);
+      }
+
+      try {
+        const logBase = {
+          relatedType: 'PASSWORD_RESET' as const,
+          relatedId: tokenId,
+          referenceNumber: `PWD-${tokenId.slice(-8).toUpperCase()}`,
+          recipientRole: 'USER' as const,
+          dedupeKey: `PASSWORD_RESET:${tokenId}:USER`,
+          to: [user.email],
+          cc: [] as string[],
+          subject,
+          htmlBody,
+        };
+        if (isNeonConfigured()) {
+          const reserved = await reserveEmailLogInNeon(logBase);
+          if (reserved.log) {
+            await updateEmailLogResultInNeon({
+              logId: reserved.log.id,
+              relatedType: 'PASSWORD_RESET',
+              relatedId: tokenId,
+              recipientRole: 'USER',
+              status: result.status,
+              providerUsed: result.providerUsed,
+              providerMessageId: result.providerMessageId,
+              errorMessage: result.errorMessage,
+              attemptsUsed: result.attemptsUsed,
+            });
+          }
+        } else {
+          const logTime = new Date().toISOString();
+          await store.mutate((draft) => {
+            draft.emailLogs.unshift({
+              id: generateId('eml'),
+              ...logBase,
+              status: result.status,
+              providerUsed: result.providerUsed,
+              providerMessageId: result.providerMessageId,
+              errorMessage: result.errorMessage,
+              attempts: result.attemptsUsed,
+              createdAt: logTime,
+              lastAttemptAt: logTime,
+              sentAt: result.status === 'SENT' ? logTime : undefined,
+            });
+          });
+        }
+      } catch (logErr) {
+        console.error('[api/auth/forgot-password] Failed to record email log:', redactErrorText(logErr));
+      }
+    } catch (err) {
+      console.error('[api/auth/forgot-password] failed:', redactErrorText(err));
+      return res.status(500).json({ error: `Unable to process password reset request. ${describeDbErrorHint(err)}` });
+    }
+
+    return res.json({
+      ok: true,
+      message: 'If an account exists for that email, a password reset link has been sent.',
+    });
+  });
+
+  app.post('/api/auth/reset-password', rateLimit('auth-reset', 10, 15 * 60 * 1000), async (req, res) => {
+    const parsed = resetPasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid reset request.' });
+    }
+
+    const tokenHash = hashToken(parsed.data.token);
+    const nowMs = Date.now();
+    const record = store
+      .getState()
+      .passwordResetTokens.find((t) => t.tokenHash === tokenHash && !t.usedAt && new Date(t.expiresAt).getTime() > nowMs);
+    if (!record) {
+      return res.status(400).json({ error: 'This password reset link is invalid or has expired.' });
+    }
+
+    try {
+      const session = await store.mutate((draft) => {
+        const idx = draft.passwordResetTokens.findIndex((t) => t.id === record.id && !t.usedAt);
+        if (idx === -1 || new Date(draft.passwordResetTokens[idx].expiresAt).getTime() <= Date.now()) {
+          throw new Error('INVALID_TOKEN');
+        }
+        const user = draft.users.find((u) => u.id === record.userId && u.active);
+        if (!user) throw new Error('USER_NOT_FOUND');
+        const { hash, salt } = hashPassword(parsed.data.password);
+        user.passwordHash = hash;
+        user.passwordSalt = salt;
+        user.updatedAt = new Date().toISOString();
+        draft.passwordResetTokens[idx].usedAt = new Date().toISOString();
+        draft.sessions = draft.sessions.filter((s) => s.userId !== user.id);
+        const sessionNowMs = Date.now();
+        const sessionNow = new Date(sessionNowMs).toISOString();
+        const sessionExpiresAtMs = sessionNowMs + SESSION_TTL_MS;
+        const sessionToken = issueSessionToken(user, sessionNowMs, sessionExpiresAtMs);
+        const sessionExpiresAt = new Date(sessionExpiresAtMs).toISOString();
+        draft.sessions.push({
+          tokenHash: hashToken(sessionToken),
+          userId: user.id,
+          createdAt: sessionNow,
+          lastActivityAt: sessionNow,
+          expiresAt: sessionExpiresAt,
+        });
+        store.appendAudit(
+          draft,
+          { name: user.name, email: user.email, role: user.role },
+          'PASSWORD_RESET',
+          'USER',
+          `Password reset completed for ${user.email}.`,
+          user.id
+        );
+        store.appendAudit(draft, sanitizeUser(user), 'LOGIN', 'SESSION', 'User signed in after password reset.');
+        return { token: sessionToken, user: sanitizeUser(user), expiresAt: sessionExpiresAt, inactivityTimeoutMs: SESSION_TTL_MS };
+      });
+      return res.json({ ok: true, message: 'Password updated. Signing you in…', ...session });
+    } catch (err) {
+      if (err instanceof Error && (err.message === 'INVALID_TOKEN' || err.message === 'USER_NOT_FOUND')) {
+        return res.status(400).json({ error: 'This password reset link is invalid or has expired.' });
+      }
+      console.error('[api/auth/reset-password] failed:', redactErrorText(err));
+      return res.status(500).json({ error: `Unable to reset password. ${describeDbErrorHint(err)}` });
+    }
+  });
+
   app.post('/api/auth/logout', requireAuth(CAN_VIEW_ADMIN), async (req: AuthedRequest, res) => {
     try {
       await store.mutate((draft) => {
@@ -914,6 +1239,67 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
       expiresAt: req.sessionExpiresAt,
       inactivityTimeoutMs: SESSION_TTL_MS,
     });
+  });
+
+  app.post('/api/auth/change-password', rateLimit('auth-change-password', 10, 15 * 60 * 1000), requireAuth(CAN_VIEW_ADMIN), async (req: AuthedRequest, res) => {
+    const parsed = changePasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid password update request.' });
+    }
+
+    const state = store.getState();
+    const user = state.users.find((u) => u.id === req.adminUser?.id);
+    if (!user) {
+      return res.status(404).json({ error: 'User account not found.' });
+    }
+
+    const envPasscode = (process.env.ADMIN_BOOTSTRAP_PASSCODE || '').trim();
+    let currentPasswordValid = Boolean(user.passwordHash && verifyPassword(parsed.data.currentPassword, user.passwordHash, user.passwordSalt));
+    if (!currentPasswordValid && envPasscode && user.role === 'SUPER_ADMIN' && parsed.data.currentPassword.length === envPasscode.length) {
+      const a = Buffer.from(parsed.data.currentPassword, 'utf8');
+      const b = Buffer.from(envPasscode, 'utf8');
+      currentPasswordValid = crypto.timingSafeEqual(a, b);
+    }
+    if (!currentPasswordValid) {
+      return res.status(400).json({ error: 'Current password is incorrect.' });
+    }
+
+    try {
+      const result = await store.mutate((draft) => {
+        const target = draft.users.find((u) => u.id === user.id);
+        if (!target) throw new Error('USER_NOT_FOUND');
+        const { hash, salt } = hashPassword(parsed.data.newPassword);
+        target.passwordHash = hash;
+        target.passwordSalt = salt;
+        target.updatedAt = new Date().toISOString();
+        draft.sessions = draft.sessions.filter((s) => s.userId !== target.id);
+        const nowMs = Date.now();
+        const expiresAtMs = nowMs + SESSION_TTL_MS;
+        const token = issueSessionToken(target, nowMs, expiresAtMs);
+        const expiresAt = new Date(expiresAtMs).toISOString();
+        const now = new Date(nowMs).toISOString();
+        draft.sessions.push({
+          tokenHash: hashToken(token),
+          userId: target.id,
+          createdAt: now,
+          lastActivityAt: now,
+          expiresAt,
+        });
+        store.appendAudit(
+          draft,
+          req.adminUser!,
+          'PASSWORD_CHANGE',
+          'USER',
+          `Password changed for ${target.email}.`,
+          target.id
+        );
+        return { token, user: sanitizeUser(target), expiresAt, inactivityTimeoutMs: SESSION_TTL_MS };
+      });
+      return res.json({ ok: true, message: 'Password updated successfully.', ...result });
+    } catch (err) {
+      console.error('[api/auth/change-password] failed:', redactErrorText(err));
+      return res.status(500).json({ error: `Unable to update password. ${describeDbErrorHint(err)}` });
+    }
   });
 
   // ==========================================================
@@ -1048,11 +1434,18 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
   });
 
   app.post('/api/admin/categories', requireAuth(CAN_EDIT_CONTENT), async (req: AuthedRequest, res) => {
+    const hexColorSchema = z
+      .string()
+      .trim()
+      .regex(/^#[0-9a-fA-F]{6}$/, 'Accent color must be a valid 6-digit hex color (e.g. #RRGGBB).')
+      .optional();
     const schema = z.object({
       name: z.string().trim().min(2).max(100),
       slug: z.string().trim().optional(),
       shortDescription: z.string().trim().max(500).default(''),
       imageUrl: safeUrlSchema.default(''),
+      accentHex: hexColorSchema,
+      accentTextHex: hexColorSchema,
       displayOrder: z.number().int().min(0).default(1),
       status: z.enum(['PUBLISHED', 'DRAFT', 'ARCHIVED']).default('PUBLISHED'),
       seoTitle: z.string().trim().max(160).optional(),
@@ -1073,6 +1466,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
         name: parsed.data.name,
         shortDescription: parsed.data.shortDescription,
         imageUrl: parsed.data.imageUrl,
+        accentHex: parsed.data.accentHex,
+        accentTextHex: parsed.data.accentTextHex,
         displayOrder: parsed.data.displayOrder,
         status: parsed.data.status as PublicationStatus,
         seoTitle: parsed.data.seoTitle,
@@ -1088,11 +1483,18 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
   });
 
   app.put('/api/admin/categories/:id', requireAuth(CAN_EDIT_CONTENT), async (req: AuthedRequest, res) => {
+    const hexColorSchema = z
+      .string()
+      .trim()
+      .regex(/^#[0-9a-fA-F]{6}$/, 'Accent color must be a valid 6-digit hex color (e.g. #RRGGBB).')
+      .optional();
     const schema = z.object({
       name: z.string().trim().min(2).max(100),
       slug: z.string().trim().optional(),
       shortDescription: z.string().trim().max(500).default(''),
       imageUrl: safeUrlSchema.default(''),
+      accentHex: hexColorSchema,
+      accentTextHex: hexColorSchema,
       displayOrder: z.number().int().min(0).default(1),
       status: z.enum(['PUBLISHED', 'DRAFT', 'ARCHIVED']).default('PUBLISHED'),
       seoTitle: z.string().trim().max(160).optional(),
@@ -1109,6 +1511,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
         if (parsed.data.slug) cat.slug = slugify(parsed.data.slug) || cat.slug;
         cat.shortDescription = parsed.data.shortDescription;
         cat.imageUrl = parsed.data.imageUrl;
+        cat.accentHex = parsed.data.accentHex;
+        cat.accentTextHex = parsed.data.accentTextHex;
         cat.displayOrder = parsed.data.displayOrder;
         cat.status = parsed.data.status as PublicationStatus;
         cat.seoTitle = parsed.data.seoTitle;
@@ -1159,6 +1563,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
     applications: z.array(z.string().trim().max(200)).optional().default([]),
     imageUrl: safeUrlSchema.default(''),
     gallery: z.array(safeUrlSchema).optional().default([]),
+    imageFocalPosition: z.string().trim().max(40).optional(),
+    imageStyleKey: z.string().trim().max(60).optional(),
     variants: z
       .array(
         z.object({
@@ -1522,7 +1928,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
           slug: cleanSlug,
           name: parsed.data.name,
           title: parsed.data.title,
-          seoTitle: parsed.data.seoTitle || `${parsed.data.title} | MRC International`,
+          seoTitle: parsed.data.seoTitle || `${parsed.data.title} | ${draft.settings.companyName || DEFAULT_WEBSITE_SETTINGS.companyName}`,
           seoDescription: parsed.data.seoDescription,
           status: parsed.data.status,
           sections: [
@@ -1587,9 +1993,10 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
         z.object({
           id: z.string().trim().min(1),
           key: z.string().trim().min(1),
-          label: z.string().trim().max(100).optional(),
+          type: z.enum(['text', 'hero', 'media_text', 'cards', 'gallery', 'cta_band', 'stats']).optional(),
           title: z.string().trim().max(200).default(''),
           subtitle: z.string().trim().max(400).optional(),
+          label: z.string().trim().max(100).optional(),
           body: z.string().trim().max(5000).optional(),
           secondaryBody: z.string().trim().max(5000).optional(),
           imageUrl: safeUrlSchema.optional(),
@@ -1597,6 +2004,23 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
           ctaLink: safeUrlSchema.optional(),
           secondaryCtaLabel: z.string().trim().max(80).optional(),
           secondaryCtaLink: safeUrlSchema.optional(),
+          items: z.array(z.object({
+            id: z.string().trim().min(1),
+            title: z.string().trim().max(200).default(''),
+            body: z.string().trim().max(2000).optional(),
+            detail: z.string().trim().max(500).optional(),
+            value: z.string().trim().max(120).optional(),
+            suffix: z.string().trim().max(40).optional(),
+            imageUrl: safeUrlSchema.optional(),
+            iconName: z.string().trim().max(80).optional(),
+            accentHex: z.string().trim().max(20).optional(),
+            ctaLabel: z.string().trim().max(80).optional(),
+            ctaLink: safeUrlSchema.optional(),
+            visible: z.boolean().optional(),
+          })).max(50).optional(),
+          columns: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional(),
+          align: z.enum(['left', 'center']).optional(),
+          background: z.enum(['default', 'surface', 'dark']).optional(),
           visible: z.boolean().default(true),
           displayOrder: z.number().int().min(0).default(1),
         })
@@ -2338,6 +2762,14 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
       primaryRed: hexSchema,
       primaryRedHover: hexSchema,
       primaryRedPressed: hexSchema,
+      accentRed: hexSchema.optional(),
+      accentRedHover: hexSchema.optional(),
+      accentRedPressed: hexSchema.optional(),
+      accentRedTint: hexSchema.optional(),
+      inkColor: hexSchema.optional(),
+      textSecondaryColor: hexSchema.optional(),
+      textMutedColor: hexSchema.optional(),
+      borderColor: hexSchema.optional(),
       buttonRadiusPx: z.number().int().min(0).max(24),
       headingFont: z.string().trim().min(2).max(80),
       bodyFont: z.string().trim().min(2).max(80),
@@ -2351,7 +2783,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid theme.' });
     const theme = await store.mutate((draft) => {
-      draft.theme = { ...parsed.data, updatedAt: new Date().toISOString() };
+      draft.theme = { ...draft.theme, ...parsed.data, updatedAt: new Date().toISOString() };
       store.appendAudit(draft, req.adminUser!, 'UPDATE', 'THEME', 'Updated site theme and appearance.');
       return draft.theme;
     });
@@ -2378,6 +2810,9 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
       partnerships: resolvePartnerships(s.partnerships),
       uiCopy: resolveSiteUiCopy(s.uiCopy),
       quickConnect: resolveQuickConnect(s.quickConnect),
+      seo: resolveSeoSettings(s.seo),
+      homeModules: resolveHomeModules(s.homeModules),
+      referencePrefixes: resolveReferencePrefixes(s.referencePrefixes),
     };
   }
 
@@ -2391,7 +2826,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
     const hexColorSchema = z
       .string()
       .trim()
-      .regex(/^#[0-9a-fA-F]{6}$/, 'Accent color must be a valid 6-digit hex color (e.g. #1A4378).');
+      .regex(/^#[0-9a-fA-F]{6}$/, 'Accent color must be a valid 6-digit hex color (e.g. #RRGGBB).');
     const optionalHttpUrlSchema = z
       .string()
       .trim()
@@ -2461,6 +2896,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
         quoteDrawer: z.record(z.string(), z.string().trim().max(400)).optional(),
         confirmation: z.record(z.string(), z.string().trim().max(500)).optional(),
         notFound: z.record(z.string(), z.string().trim().max(400)).optional(),
+        common: z.record(z.string(), z.string().trim().max(300)).optional(),
       })
       .optional();
     const quickConnectTopicSchema = z.object({
@@ -2481,6 +2917,27 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
       defaultMessage: z.string().trim().max(400),
       topics: z.array(quickConnectTopicSchema).max(10),
     });
+    const seoSchema = z.object({
+      siteName: z.string().trim().min(2).max(120),
+      defaultOgTitle: z.string().trim().min(2).max(200),
+      defaultOgDescription: z.string().trim().max(400),
+      defaultOgImage: safeUrlSchema,
+      faviconUrl: safeUrlSchema,
+      twitterCard: z.enum(['summary', 'summary_large_image']),
+      twitterHandle: z.string().trim().max(80),
+      searchIndexingEnabled: z.boolean(),
+      allowSitemap: z.boolean(),
+    }).optional();
+    const homeModuleSchema = z.object({
+      id: z.string().trim().min(1).max(80),
+      type: z.enum(['hero', 'metrics', 'who_we_are', 'categories', 'services', 'why_choose_us', 'partners', 'contact_cta', 'custom_sections']),
+      visible: z.boolean(),
+      displayOrder: z.number().int().min(0).max(999),
+    });
+    const referencePrefixesSchema = z.object({
+      rfq: z.string().trim().min(2).max(30),
+      enquiry: z.string().trim().min(2).max(30),
+    }).optional();
     const schema = z.object({
       companyName: z.string().trim().min(2).max(120),
       companyIntro: z.string().trim().max(600),
@@ -2512,6 +2969,9 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
       defaultSeoTitle: z.string().trim().max(200),
       defaultSeoDescription: z.string().trim().max(400),
       canonicalBaseUrl: safeUrlSchema,
+      seo: seoSchema,
+      homeModules: z.array(homeModuleSchema).max(20).optional(),
+      referencePrefixes: referencePrefixesSchema,
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid settings.' });
@@ -2542,6 +3002,15 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
         quickConnect: parsed.data.quickConnect
           ? resolveQuickConnect(parsed.data.quickConnect)
           : resolveQuickConnect(draft.settings.quickConnect),
+        seo: parsed.data.seo
+          ? resolveSeoSettings({ ...draft.settings.seo, ...parsed.data.seo })
+          : resolveSeoSettings(draft.settings.seo),
+        homeModules: parsed.data.homeModules
+          ? resolveHomeModules(parsed.data.homeModules)
+          : resolveHomeModules(draft.settings.homeModules),
+        referencePrefixes: parsed.data.referencePrefixes
+          ? resolveReferencePrefixes({ ...draft.settings.referencePrefixes, ...parsed.data.referencePrefixes })
+          : resolveReferencePrefixes(draft.settings.referencePrefixes),
         updatedAt: new Date().toISOString(),
       };
       store.appendAudit(draft, req.adminUser!, 'UPDATE', 'SETTINGS', 'Updated global company, homepage modules, Quick Connect, UI copy, and SEO settings.');
@@ -2618,7 +3087,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
           return res.json({ log, alreadySent: true });
         }
         const relatedAttachments =
-          log.recipientRole === 'INTERNAL'
+          log.recipientRole === 'INTERNAL' &&
+          (log.relatedType === 'ENQUIRY' || log.relatedType === 'QUOTATION')
             ? await getSubmissionAttachmentsFromNeon(log.relatedType, log.relatedId)
             : undefined;
         const result = await dispatchEmail({
@@ -2716,19 +3186,23 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
     const schema = z.object({ toEmail: z.string().trim().email() });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Please enter a valid recipient email address.' });
+    const companyName = store.getState().settings.companyName || DEFAULT_WEBSITE_SETTINGS.companyName;
+    const testSubject = `${companyName} | Email Configuration Test`;
     const htmlBody = buildBrandedEmailHtml({
       eyebrow: 'Verification Check',
       heading: 'Email Configuration Test',
       referenceNumber: 'TEST-CHECK',
       submittedAt: new Date().toUTCString(),
-      intro: 'This is a verification message sent from the MRC International CMS.',
+      intro: `This is a verification message sent from the ${companyName} CMS.`,
+      companyName,
+      colors: themeToEmailColors(store.getState().theme),
       rows: [{ label: 'Initiated By', value: req.adminUser!.name }],
       nextSteps: 'If you received this email, outbound delivery is properly configured.',
     });
     const result = await dispatchEmail({
       settings: resolveRuntimeEmailSettings(store.getState().emailSettings),
       to: [parsed.data.toEmail],
-      subject: 'MRC International | Email Configuration Test',
+      subject: testSubject,
       htmlBody,
     });
     if (isNeonConfigured()) {
@@ -2740,7 +3214,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
           recipientRole: 'TEST',
           to: [parsed.data.toEmail],
           cc: [],
-          subject: 'MRC International | Email Configuration Test',
+          subject: testSubject,
           htmlBody,
         });
         if (reserved.log) {
@@ -2770,7 +3244,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
           recipientRole: 'TEST',
           to: [parsed.data.toEmail],
           cc: [],
-          subject: 'MRC International | Email Configuration Test',
+          subject: testSubject,
           htmlBody,
           status: result.status,
           providerUsed: result.providerUsed,
@@ -2834,6 +3308,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
   app.put('/api/admin/users/:id', requireAuth(ONLY_SUPER_ADMIN), async (req: AuthedRequest, res) => {
     const schema = z.object({
       name: z.string().trim().min(2).max(100),
+      email: z.string().trim().email().max(180).optional(),
       role: z.enum(['SUPER_ADMIN', 'CONTENT_ADMIN', 'SALES_USER', 'READ_ONLY']),
       active: z.boolean(),
       newPassword: z.string().min(10).max(128).optional().or(z.literal('')),
@@ -2855,6 +3330,14 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
           activeSuperAdmins.length <= 1
         ) {
           throw new Error('LAST_SUPER_ADMIN');
+        }
+        if (parsed.data.email) {
+          const nextEmail = parsed.data.email.toLowerCase();
+          const emailTaken = draft.users.some(
+            (u) => u.id !== record.id && u.email.toLowerCase() === nextEmail
+          );
+          if (emailTaken) throw new Error('EMAIL_TAKEN');
+          record.email = nextEmail;
         }
         record.name = parsed.data.name;
         record.role = parsed.data.role;
@@ -2878,6 +3361,9 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
       }
       if (err instanceof Error && err.message === 'SELF_PROTECT') {
         return res.status(409).json({ error: 'You cannot deactivate or demote your own account.' });
+      }
+      if (err instanceof Error && err.message === 'EMAIL_TAKEN') {
+        return res.status(409).json({ error: 'That email address is already used by another account.' });
       }
       if (err instanceof Error && err.message === 'LAST_SUPER_ADMIN') {
         return res.status(409).json({ error: 'At least one active Super Admin account must remain.' });

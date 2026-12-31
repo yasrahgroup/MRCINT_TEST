@@ -1,15 +1,22 @@
 import type {
+  BannerConfig,
   CorePillarItem,
   HomeMetricItem,
+  HomeModuleItem,
   LiveMetricSource,
   PartnerBrandItem,
   PartnershipItem,
+  ProductCategory,
   PurposeCardItem,
   QuickConnectSettings,
+  ReferencePrefixes,
+  SeoSettings,
   SiteUiCopy,
+  ThemeSettings,
+  WebsiteSettings,
 } from './types.ts';
 
-export const DEFAULT_LOGO_URL = '/assets/aistudio/mrc-logo.png';
+export const DEFAULT_LOGO_URL = '/assets/brand/mrc-logo.png';
 
 export const DEFAULT_QUICK_CONNECT: QuickConnectSettings = {
   enabled: true,
@@ -325,6 +332,18 @@ export const DEFAULT_SITE_UI_COPY: SiteUiCopy = {
     keyAreasLabel: 'Key Areas Covered',
     fullDetailsLabel: 'Full Details',
     corePillarPrefix: 'Core Pillar',
+    metricsAriaLabel: 'Company Overview Metrics',
+    selectServiceAriaLabel: 'Select a Service',
+    heroCarouselAriaLabel: 'Featured Industrial Categories',
+    carouselNavAriaLabel: 'Banner slide navigation',
+    carouselTabsAriaLabel: 'Slides',
+    goToSlideLabel: 'Go to slide {index}: {title}',
+    whyChooseUsAriaLabel: 'Why Choose {company}',
+    coreStrengthsAriaLabel: 'Core Strengths',
+    viewPillarLabel: 'View {label}',
+    partnerBrandsAriaLabel: 'Global Industrial Partner Brands',
+    viewAllProductsLabel: 'View All Products',
+    viewAllServicesLabel: 'View All Services',
   },
   footer: {
     backToTop: 'Back to top',
@@ -342,6 +361,9 @@ export const DEFAULT_SITE_UI_COPY: SiteUiCopy = {
     whatsappButton: 'Send on WhatsApp',
     emailButton: 'Email Us',
     callMobileFallback: 'Call Mobile',
+    messageLabel: 'Your message',
+    openLabel: 'Open {title}',
+    closeLabel: 'Close {title}',
   },
   services: {
     breadcrumbLabel: 'Our Services',
@@ -352,6 +374,7 @@ export const DEFAULT_SITE_UI_COPY: SiteUiCopy = {
     defaultHeroTitle: 'Engineering Support Across Every Stage.',
     defaultHeroBody:
       'Practical technical support covering consultation, installation, maintenance, equipment upgrades, and operational optimization.',
+    tablistAriaLabel: 'Services',
   },
   catalogue: {
     title: 'Industrial & Technical Catalogue',
@@ -373,6 +396,10 @@ export const DEFAULT_SITE_UI_COPY: SiteUiCopy = {
     emptyFallbackBody: 'No products match the current filters.',
     enquireItemLabel: 'Enquire About This Item',
     clearFiltersLabel: 'Clear Filters',
+    clearSearchAriaLabel: 'Clear search',
+    closeFiltersAriaLabel: 'Close filters',
+    loadErrorLabel: 'Unable to load products.',
+    noProductsSearchTemplate: 'No catalogue items matched "{query}". Send your requirement directly to our team.',
   },
   productDetail: {
     manufacturerLabel: 'Manufacturer',
@@ -393,6 +420,8 @@ export const DEFAULT_SITE_UI_COPY: SiteUiCopy = {
     documentsHeading: 'Technical Documents',
     relatedHeading: 'Related Products',
     viewCategoryLabel: 'View category',
+    itemAddedNotice: 'Item added.',
+    galleryImageAlt: '{name} view {index}',
   },
   forms: {
     defaultCountry: 'United Arab Emirates',
@@ -410,8 +439,10 @@ export const DEFAULT_SITE_UI_COPY: SiteUiCopy = {
     enquiryMessagePlaceholder: 'Share your requirements, operating conditions, or questions...',
     enquiryAttachmentLabel: 'Attach Documents or Specs (optional)',
     enquirySubmitLabel: 'Submit Enquiry',
+    enquirySubmittingLabel: 'Submitting...',
     rfqBreadcrumbLabel: 'Request a Quote',
     rfqHeading: 'Request for Quotation',
+    rfqPageTitle: 'Request a Quotation | MRC International',
     rfqSubtitle:
       'Complete your contact details below. Submitting a quotation request does not create any payment obligation.',
     rfqContactHeading: 'Contact Information',
@@ -422,10 +453,108 @@ export const DEFAULT_SITE_UI_COPY: SiteUiCopy = {
     rfqPrivacyLinkLabel: 'Privacy Policy',
     rfqPrivacySuffix: 'and understand this request is for a non-binding commercial quotation.',
     rfqSubmitLabel: 'Submit Quotation Request',
+    rfqSubmittingLabel: 'Submitting Request...',
     rfqSelectedHeading: 'Selected Products',
     rfqAddMoreLabel: 'Add more',
     rfqEmptyText: 'Your quote list is currently empty.',
     rfqBrowseProductsLabel: 'Browse Products',
+    labelFullName: 'Full Name',
+    labelCompany: 'Company Name',
+    labelEmail: 'Email Address',
+    labelPhone: 'Phone Number',
+    labelCountry: 'Country',
+    labelAdditionalRequirements: 'Additional Requirements',
+    labelCountryPlaceholder: 'United Arab Emirates',
+    labelEmailPlaceholder: 'name@company.com',
+    labelPhonePlaceholder: '+971 ...',
+    labelProductCategory: 'Product Category',
+    labelAllCategories: 'All Categories',
+    labelProduct: 'Product',
+    labelSelectProduct: 'Select a product (optional)',
+    labelSelectedService: 'Selected Service',
+    labelSelectService: 'Select a service',
+    labelMessage: 'Message',
+    labelQuantity: 'Quantity',
+    labelModelSku: 'Model / SKU',
+    labelRemove: 'Remove',
+    labelTotalUnits: 'Total units:',
+    labelRequestQuote: 'Request a Quote',
+    labelContinueBrowsing: 'Continue Browsing',
+    labelClearQuoteList: 'Clear quote list',
+    labelConfirmClear: 'Confirm clear list',
+    labelCancel: 'Cancel',
+    labelValue: 'Value',
+    labelUnit: 'Unit',
+    labelParameter: 'Parameter',
+    labelExploreCategory: 'Explore Category',
+    labelFullDetails: 'Full Details',
+    labelStandardFamily: 'Standard family',
+    labelFullNamePlaceholder: 'Your full name',
+    labelCompanyPlaceholder: 'Company or organization',
+    rfqCompanyPlaceholder: 'Organization or business name',
+    errorFullName: 'Please enter your full name (at least 2 characters).',
+    errorEmail: 'Please enter a valid email address.',
+    errorPhone: 'Please enter a valid phone number.',
+    errorService: 'Please select a service.',
+    errorMessageGeneral: 'Please enter a brief message describing your requirements (at least 5 characters).',
+    errorMessageProduct: 'Please select a product or briefly describe the item you need.',
+    errorPrivacy: 'Please acknowledge the privacy notice to submit your request.',
+    errorItems: 'Please add at least one product before submitting your quotation request.',
+    errorReviewFields: 'Please review the highlighted fields.',
+    errorSubmitEnquiry: 'Unable to submit enquiry. Your details have been preserved.',
+    errorSubmitRfq: 'Your quotation could not be submitted. Your selected products have been preserved.',
+    errorProductNotFound: 'Product not found.',
+    enquirySearchPrefix: 'I am enquiring about: ',
+    letsTalkHeroTitle: "Let's Talk.",
+    letsTalkHeroBody: 'Tell us what you need, and our team will help you explore the available options.',
+    ariaDecreaseQuantity: 'Decrease quantity',
+    ariaIncreaseQuantity: 'Increase quantity',
+    ariaRemoveItem: 'Remove',
+    ariaRemoveItemFor: 'Remove {name}',
+    ariaQuantityFor: 'Quantity for {name}',
+    ariaDecreaseQuantityFor: 'Decrease quantity for {name}',
+    ariaIncreaseQuantityFor: 'Increase quantity for {name}',
+    ariaOpenImageViewer: 'Open full-screen image viewer',
+    ariaViewImage: 'View image {index}',
+    ariaCloseImageViewer: 'Close image viewer',
+    breadcrumbHome: 'Home',
+    breadcrumbQuoteList: 'Quote List',
+    breadcrumbProducts: 'Products',
+    breadcrumbLetsTalk: "Let's Talk",
+    breadcrumbServices: 'Our Services',
+    labelNoProducts: 'No products match the current filters.',
+    labelNoProductsSearch: 'No catalogue items matched "{query}". Send your requirement directly to our team.',
+    labelProductNotFound: 'Product Not Found',
+    labelProductNotFoundBody: 'The requested product could not be located in our catalogue.',
+    labelBrowseAllProducts: 'Browse All Products',
+    labelLoadProductsError: 'Unable to load products.',
+    labelSortProducts: 'Sort products',
+    rfqFlowMessage: 'You currently have {count} product{plural} in your quote list. Multi-product quotation requests are submitted via our dedicated RFQ workflow.',
+    rfqFlowContinue: 'Continue to Request Quote',
+    rfqFlowBrowse: 'Browse Products First',
+    acknowledgementEmailSent: 'A copy of your {type} has been emailed to you.',
+    acknowledgementEmailFailed: 'We could not send your confirmation copy right now. Please save the reference number above for your records.',
+    ackTypeQuotation: 'quotation request',
+    ackTypeEnquiry: 'enquiry',
+    statusInternalNotified: 'Our commercial team at {email} has been notified.',
+    statusInternalFailed: 'Your request is saved with the reference number above, but our automated email notification could not be delivered right now.',
+    statusInternalQueued: 'Your request is saved and queued for our commercial team at {email}. Email confirmation is temporarily pending.',
+    statusUrgentAssist: 'Need urgent assistance? Contact us directly:',
+    confirmationRfqTitle: 'Quotation Request Received',
+    confirmationEnquiryTitle: 'Enquiry Received',
+    serviceFallbackCta: 'Enquire Now',
+    attachmentLabel: 'Attachments (optional)',
+    attachmentHelper: 'PDF, Word, Excel, CSV, TXT, or images (JPG, PNG, WebP) · Up to 5 files, 3 MB total.',
+    attachmentErrorMaxFiles: 'Maximum {max} files allowed.',
+    attachmentErrorType: '"{name}" is not a supported file type.',
+    attachmentErrorEmpty: '"{name}" is empty.',
+    attachmentErrorSize: '"{name}" exceeds the {max} MB limit.',
+    attachmentErrorTotal: 'Combined attachments cannot exceed {max} MB.',
+    attachmentErrorRead: 'Could not read "{name}".',
+    attachmentDragDrop: 'Drag & drop files here, or',
+    attachmentBrowse: 'browse',
+    attachmentAddFiles: 'Add Files',
+    attachmentAttached: 'attached',
   },
   quoteList: {
     breadcrumbLabel: 'My Quote List',
@@ -437,6 +566,14 @@ export const DEFAULT_SITE_UI_COPY: SiteUiCopy = {
     exploreProductsLabel: 'Explore Products',
     continueBrowsingLabel: 'Continue Browsing',
     requestQuoteLabel: 'Request a Quote',
+    labelProduct: 'Product',
+    labelModelSku: 'Model / SKU',
+    labelQuantity: 'Quantity',
+    labelRemove: 'Remove',
+    labelConfirmClear: 'Confirm clear list',
+    labelCancel: 'Cancel',
+    labelClearQuoteList: 'Clear quote list',
+    labelTotalUnits: 'Total units:',
   },
   quoteDrawer: {
     heading: 'Quote List',
@@ -447,6 +584,15 @@ export const DEFAULT_SITE_UI_COPY: SiteUiCopy = {
     proceedLabel: 'Proceed to Request Quote',
     reviewFullListLabel: 'Review full list',
     clearListLabel: 'Clear list',
+    labelConfirmClear: 'Confirm clear',
+    labelCancel: 'Cancel',
+    ariaLabel: 'Quotation list drawer',
+    closeLabel: 'Close quote list',
+    summaryTemplate: '{items} {itemNoun} · {units} {unitNoun}',
+    itemNoun: 'product',
+    itemNounPlural: 'products',
+    unitNoun: 'total unit',
+    unitNounPlural: 'total units',
   },
   confirmation: {
     rfqBadge: 'Quotation Request Recorded',
@@ -461,6 +607,7 @@ export const DEFAULT_SITE_UI_COPY: SiteUiCopy = {
       'We detected a duplicate submission and kept your original request without creating a second copy.',
     referenceLabel: 'Reference Number',
     urgentAssistLabel: 'Need urgent assistance? Contact us directly:',
+    followUpSubjectTemplate: 'Follow-up: {ref}',
     browseProductsLabel: 'Browse Products',
     returnHomeLabel: 'Return Home',
   },
@@ -470,6 +617,30 @@ export const DEFAULT_SITE_UI_COPY: SiteUiCopy = {
     body: 'The page you are looking for may have been moved or is no longer available.',
     returnHomeLabel: 'Return Home',
     exploreProductsLabel: 'Explore Products',
+  },
+  common: {
+    loadErrorMessage: 'Unable to load website content.',
+    addedToQuoteMessage: 'Added {productName} to your quote list.',
+    legalPrivacyTitle: 'Privacy Policy',
+    legalTermsTitle: 'Terms and Conditions',
+    legalGenericTitle: 'Page',
+    lastUpdatedPrefix: 'Last updated:',
+    brandHomeLabel: '{brand} Home',
+    breadcrumbAriaLabel: 'Breadcrumb',
+    navOpenMenuLabel: 'Open menu',
+    navCloseMenuLabel: 'Close menu',
+    navPrimaryAriaLabel: 'Primary Navigation',
+    navMobileAriaLabel: 'Mobile Navigation',
+    navMobileLinksAriaLabel: 'Mobile Links',
+    footerCompanyNavAriaLabel: 'Footer company navigation',
+    footerLegalNavAriaLabel: 'Footer legal navigation',
+    ariaDecreaseQuantity: 'Decrease quantity',
+    ariaIncreaseQuantity: 'Increase quantity',
+    ariaRemoveItemTemplate: 'Remove {name}',
+    ariaQuantityForTemplate: 'Quantity for {name}',
+    maintenanceTitle: 'Under Maintenance',
+    maintenanceBody:
+      'Our website is temporarily unavailable while we perform scheduled maintenance. Please check back soon or contact us directly for assistance.',
   },
 };
 
@@ -683,11 +854,12 @@ export function resolvePartnerBrands(input?: PartnerBrandItem[] | null): Partner
   return valid.length > 0 ? valid : DEFAULT_PARTNER_BRANDS;
 }
 
-function mergeGroup<T extends Record<string, string>>(defaults: T, input?: Partial<T> | null): T {
+function mergeGroup<T extends Record<string, string>>(defaults: T, input?: Partial<T> | Record<string, unknown> | null): T {
   const result = { ...defaults };
   if (!input || typeof input !== 'object') return result;
   for (const key of Object.keys(defaults) as Array<keyof T>) {
-    result[key] = cleanStr(input[key], defaults[key]) as T[keyof T];
+    const candidate = (input as Record<string, unknown>)[key as string];
+    result[key] = cleanStr(candidate, defaults[key]) as T[keyof T];
   }
   return result;
 }
@@ -695,16 +867,343 @@ function mergeGroup<T extends Record<string, string>>(defaults: T, input?: Parti
 export function resolveSiteUiCopy(input?: Partial<Record<keyof SiteUiCopy, Partial<Record<string, string>>>> | null): SiteUiCopy {
   const src = input && typeof input === 'object' ? input : {};
   return {
-    home: mergeGroup(DEFAULT_SITE_UI_COPY.home, src.home),
-    footer: mergeGroup(DEFAULT_SITE_UI_COPY.footer, src.footer),
-    quickConnectUi: mergeGroup(DEFAULT_SITE_UI_COPY.quickConnectUi, src.quickConnectUi),
-    services: mergeGroup(DEFAULT_SITE_UI_COPY.services, src.services),
-    catalogue: mergeGroup(DEFAULT_SITE_UI_COPY.catalogue, src.catalogue),
-    productDetail: mergeGroup(DEFAULT_SITE_UI_COPY.productDetail, src.productDetail),
-    forms: mergeGroup(DEFAULT_SITE_UI_COPY.forms, src.forms),
-    quoteList: mergeGroup(DEFAULT_SITE_UI_COPY.quoteList, src.quoteList),
-    quoteDrawer: mergeGroup(DEFAULT_SITE_UI_COPY.quoteDrawer, src.quoteDrawer),
-    confirmation: mergeGroup(DEFAULT_SITE_UI_COPY.confirmation, src.confirmation),
-    notFound: mergeGroup(DEFAULT_SITE_UI_COPY.notFound, src.notFound),
+    home: mergeGroup<SiteUiCopy['home']>(DEFAULT_SITE_UI_COPY.home, src.home),
+    footer: mergeGroup<SiteUiCopy['footer']>(DEFAULT_SITE_UI_COPY.footer, src.footer),
+    quickConnectUi: mergeGroup<SiteUiCopy['quickConnectUi']>(DEFAULT_SITE_UI_COPY.quickConnectUi, src.quickConnectUi),
+    services: mergeGroup<SiteUiCopy['services']>(DEFAULT_SITE_UI_COPY.services, src.services),
+    catalogue: mergeGroup<SiteUiCopy['catalogue']>(DEFAULT_SITE_UI_COPY.catalogue, src.catalogue),
+    productDetail: mergeGroup<SiteUiCopy['productDetail']>(DEFAULT_SITE_UI_COPY.productDetail, src.productDetail),
+    forms: mergeGroup<SiteUiCopy['forms']>(DEFAULT_SITE_UI_COPY.forms, src.forms),
+    quoteList: mergeGroup<SiteUiCopy['quoteList']>(DEFAULT_SITE_UI_COPY.quoteList, src.quoteList),
+    quoteDrawer: mergeGroup<SiteUiCopy['quoteDrawer']>(DEFAULT_SITE_UI_COPY.quoteDrawer, src.quoteDrawer),
+    confirmation: mergeGroup<SiteUiCopy['confirmation']>(DEFAULT_SITE_UI_COPY.confirmation, src.confirmation),
+    notFound: mergeGroup<SiteUiCopy['notFound']>(DEFAULT_SITE_UI_COPY.notFound, src.notFound),
+    common: mergeGroup<SiteUiCopy['common']>(DEFAULT_SITE_UI_COPY.common, src.common),
   };
+}
+
+export function fillCopy(template: string, vars: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) =>
+    Object.prototype.hasOwnProperty.call(vars, key) ? String(vars[key]) : match
+  );
+}
+
+export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
+  ivoryBg: '#FAFBFC',
+  ivoryWarmBg: '#FFFFFF',
+  sandBg: '#F2F5F8',
+  champagneGold: '#C89028',
+  primaryRed: '#1A4378',
+  primaryRedHover: '#143560',
+  primaryRedPressed: '#102B4F',
+  accentRed: '#C93E3C',
+  accentRedHover: '#B2312F',
+  accentRedPressed: '#992624',
+  accentRedTint: '#FBF1F0',
+  inkColor: '#182230',
+  textSecondaryColor: '#4B5868',
+  textMutedColor: '#657283',
+  borderColor: '#DCE3EC',
+  buttonRadiusPx: 4,
+  headingFont: 'Playfair Display',
+  bodyFont: 'Manrope',
+  headerStyle: 'solid_ivory',
+  footerBg: '#F2F5F8',
+  animationsEnabled: true,
+  logoText: 'MRC International FZE',
+  logoImageUrl: DEFAULT_LOGO_URL,
+  colorMode: 'light',
+  updatedAt: '',
+};
+
+export const DEFAULT_SEO_SETTINGS: SeoSettings = {
+  siteName: 'MRC International',
+  defaultOgTitle: 'MRC International — Industrial Engineering & Safety Equipment',
+  defaultOgDescription:
+    'MRC International, based in Ajman, United Arab Emirates, supplies industrial fans and motors, semiconductor components, and personal safety equipment.',
+  defaultOgImage: DEFAULT_LOGO_URL,
+  faviconUrl: DEFAULT_LOGO_URL,
+  twitterCard: 'summary_large_image',
+  twitterHandle: '',
+  searchIndexingEnabled: false,
+  allowSitemap: false,
+  updatedAt: '',
+};
+
+export const DEFAULT_HOME_MODULES: HomeModuleItem[] = [
+  { id: 'module-hero', type: 'hero', visible: true, displayOrder: 1 },
+  { id: 'module-metrics', type: 'metrics', visible: true, displayOrder: 2 },
+  { id: 'module-who-we-are', type: 'who_we_are', visible: true, displayOrder: 3 },
+  { id: 'module-categories', type: 'categories', visible: true, displayOrder: 4 },
+  { id: 'module-services', type: 'services', visible: true, displayOrder: 5 },
+  { id: 'module-why-choose-us', type: 'why_choose_us', visible: true, displayOrder: 6 },
+  { id: 'module-partners', type: 'partners', visible: true, displayOrder: 7 },
+  { id: 'module-contact-cta', type: 'contact_cta', visible: true, displayOrder: 8 },
+  { id: 'module-custom-sections', type: 'custom_sections', visible: true, displayOrder: 9 },
+];
+
+export const DEFAULT_REFERENCE_PREFIXES: ReferencePrefixes = {
+  rfq: 'MRC-RFQ',
+  enquiry: 'MRC-ENQ',
+};
+
+export const DEFAULT_BANNER_CONFIG: BannerConfig = {
+  autoplay: true,
+  intervalMs: 7000,
+  pauseOnHover: true,
+};
+
+export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
+  companyName: 'MRC International',
+  companyIntro:
+    'Supplying industrial fans and motors, semiconductor components, and personal safety equipment from Ajman, United Arab Emirates.',
+  address: 'Suite 208, Ajman Freezone, Ajman – UAE',
+  directionsUrl: 'https://www.google.com/maps/search/?api=1&query=Suite+208+Ajman+Freezone+Ajman+UAE',
+  email: 'info@mrcint.com',
+  mobile: '+971 50 550 8798',
+  mobileHref: 'tel:+971505508798',
+  landline: '+971 (04) 254 6217',
+  landlineHref: 'tel:+97142546217',
+  copyrightText: 'All rights reserved © {year} MRC International FZE',
+  footerCreditText: DEFAULT_FOOTER_CREDIT,
+  partnersEyebrow: DEFAULT_PARTNERS_COPY.eyebrow,
+  partnersHeadline: DEFAULT_PARTNERS_COPY.headline,
+  partnersDescription: DEFAULT_PARTNERS_COPY.description,
+  partnersEnabled: true,
+  partnerBrands: DEFAULT_PARTNER_BRANDS,
+  whyChooseUsEyebrow: DEFAULT_WHY_CHOOSE_COPY.eyebrow,
+  whyChooseUsHeadline: DEFAULT_WHY_CHOOSE_COPY.headline,
+  whyChooseUsDescription: DEFAULT_WHY_CHOOSE_COPY.description,
+  whyChooseUsEnabled: true,
+  purposeCards: DEFAULT_PURPOSE_CARDS,
+  corePillars: DEFAULT_CORE_PILLARS,
+  homeMetrics: DEFAULT_HOME_METRICS,
+  partnerships: DEFAULT_PARTNERSHIPS,
+  uiCopy: DEFAULT_SITE_UI_COPY,
+  quickConnect: DEFAULT_QUICK_CONNECT,
+  maintenanceMode: false,
+  defaultSeoTitle: 'MRC International — Industrial Engineering & Safety Equipment',
+  defaultSeoDescription:
+    'MRC International, based in Ajman, United Arab Emirates, supplies industrial fans and motors, semiconductor components, and personal safety equipment.',
+  canonicalBaseUrl: '',
+  seo: DEFAULT_SEO_SETTINGS,
+  homeModules: DEFAULT_HOME_MODULES,
+  referencePrefixes: DEFAULT_REFERENCE_PREFIXES,
+  updatedAt: '',
+};
+
+function cleanHexOpt(value: unknown): string | undefined {
+  if (typeof value === 'string' && HEX_COLOR_RE.test(value.trim())) {
+    return value.trim().toUpperCase();
+  }
+  return undefined;
+}
+
+function cleanBool(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+function cleanNumber(value: unknown, fallback: number, min: number, max: number): number {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+const HOME_MODULE_TYPES = new Set([
+  'hero',
+  'metrics',
+  'who_we_are',
+  'categories',
+  'services',
+  'why_choose_us',
+  'partners',
+  'contact_cta',
+  'custom_sections',
+]);
+
+export function resolveSeoSettings(input?: Partial<SeoSettings> | null): SeoSettings {
+  const d = DEFAULT_SEO_SETTINGS;
+  if (!input || typeof input !== 'object') return { ...d };
+  return {
+    siteName: cleanStr(input.siteName, d.siteName),
+    defaultOgTitle: cleanStr(input.defaultOgTitle, d.defaultOgTitle),
+    defaultOgDescription: cleanStr(input.defaultOgDescription, d.defaultOgDescription),
+    defaultOgImage: cleanOptionalUrl(input.defaultOgImage) || d.defaultOgImage,
+    faviconUrl: cleanOptionalUrl(input.faviconUrl) || d.faviconUrl,
+    twitterCard: input.twitterCard === 'summary' ? 'summary' : 'summary_large_image',
+    twitterHandle: cleanStr(input.twitterHandle, d.twitterHandle).replace(/^@+/, ''),
+    searchIndexingEnabled: cleanBool(input.searchIndexingEnabled, d.searchIndexingEnabled),
+    allowSitemap: cleanBool(input.allowSitemap, d.allowSitemap),
+    updatedAt: typeof input.updatedAt === 'string' ? input.updatedAt : '',
+  };
+}
+
+export function resolveHomeModules(input?: Partial<HomeModuleItem>[] | null): HomeModuleItem[] {
+  if (!Array.isArray(input) || input.length === 0) return DEFAULT_HOME_MODULES.map((m) => ({ ...m }));
+  const seen = new Set<string>();
+  const valid = input
+    .map((raw, index) => {
+      if (!raw || typeof raw !== 'object') return null;
+      const type = String((raw as HomeModuleItem).type || '');
+      if (!HOME_MODULE_TYPES.has(type)) return null;
+      const id = cleanStr((raw as HomeModuleItem).id, `module-${type}-${index + 1}`);
+      if (seen.has(id)) return null;
+      seen.add(id);
+      return {
+        id,
+        type: type as HomeModuleItem['type'],
+        visible: cleanBool((raw as HomeModuleItem).visible, true),
+        displayOrder: cleanNumber((raw as HomeModuleItem).displayOrder, index + 1, 0, 999),
+      };
+    })
+    .filter((m): m is HomeModuleItem => Boolean(m))
+    .sort((a, b) => a.displayOrder - b.displayOrder);
+  return valid.length > 0 ? valid : DEFAULT_HOME_MODULES.map((m) => ({ ...m }));
+}
+
+export function resolveReferencePrefixes(input?: Partial<ReferencePrefixes> | null): ReferencePrefixes {
+  const d = DEFAULT_REFERENCE_PREFIXES;
+  if (!input || typeof input !== 'object') return { ...d };
+  const clean = (v: unknown, fallback: string) => {
+    const s = cleanStr(v, fallback).toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    return s || fallback;
+  };
+  return {
+    rfq: clean(input.rfq, d.rfq),
+    enquiry: clean(input.enquiry, d.enquiry),
+  };
+}
+
+export function resolveThemeSettings(input?: Partial<ThemeSettings> | null): ThemeSettings {
+  if (!input || typeof input !== 'object') {
+    return DEFAULT_THEME_SETTINGS;
+  }
+  return {
+    ivoryBg: cleanHex(input.ivoryBg, DEFAULT_THEME_SETTINGS.ivoryBg),
+    ivoryWarmBg: cleanHex(input.ivoryWarmBg, DEFAULT_THEME_SETTINGS.ivoryWarmBg),
+    sandBg: cleanHex(input.sandBg, DEFAULT_THEME_SETTINGS.sandBg),
+    champagneGold: cleanHex(input.champagneGold, DEFAULT_THEME_SETTINGS.champagneGold),
+    primaryRed: cleanHex(input.primaryRed, DEFAULT_THEME_SETTINGS.primaryRed),
+    primaryRedHover: cleanHex(input.primaryRedHover, DEFAULT_THEME_SETTINGS.primaryRedHover),
+    primaryRedPressed: cleanHex(input.primaryRedPressed, DEFAULT_THEME_SETTINGS.primaryRedPressed),
+    accentRed: cleanHex(input.accentRed, DEFAULT_THEME_SETTINGS.accentRed),
+    accentRedHover: cleanHex(input.accentRedHover, DEFAULT_THEME_SETTINGS.accentRedHover),
+    accentRedPressed: cleanHex(input.accentRedPressed, DEFAULT_THEME_SETTINGS.accentRedPressed),
+    accentRedTint: cleanHex(input.accentRedTint, DEFAULT_THEME_SETTINGS.accentRedTint),
+    inkColor: cleanHex(input.inkColor, DEFAULT_THEME_SETTINGS.inkColor),
+    textSecondaryColor: cleanHex(input.textSecondaryColor, DEFAULT_THEME_SETTINGS.textSecondaryColor),
+    textMutedColor: cleanHex(input.textMutedColor, DEFAULT_THEME_SETTINGS.textMutedColor),
+    borderColor: cleanHex(input.borderColor, DEFAULT_THEME_SETTINGS.borderColor),
+    buttonRadiusPx: cleanNumber(input.buttonRadiusPx, DEFAULT_THEME_SETTINGS.buttonRadiusPx, 0, 64),
+    headingFont: cleanStr(input.headingFont, DEFAULT_THEME_SETTINGS.headingFont),
+    bodyFont: cleanStr(input.bodyFont, DEFAULT_THEME_SETTINGS.bodyFont),
+    headerStyle:
+      input.headerStyle === 'transparent_hero' || input.headerStyle === 'solid_ivory'
+        ? input.headerStyle
+        : DEFAULT_THEME_SETTINGS.headerStyle,
+    footerBg: cleanHex(input.footerBg, DEFAULT_THEME_SETTINGS.footerBg),
+    animationsEnabled: cleanBool(input.animationsEnabled, DEFAULT_THEME_SETTINGS.animationsEnabled),
+    logoText: cleanStr(input.logoText, DEFAULT_THEME_SETTINGS.logoText),
+    logoImageUrl: cleanOptionalUrl(input.logoImageUrl) || DEFAULT_THEME_SETTINGS.logoImageUrl,
+    colorMode: input.colorMode === 'dark' || input.colorMode === 'light' ? input.colorMode : 'light',
+    updatedAt: typeof input.updatedAt === 'string' ? input.updatedAt : '',
+  };
+}
+
+export function resolveBannerConfig(input?: Partial<BannerConfig> | null): BannerConfig {
+  if (!input || typeof input !== 'object') {
+    return DEFAULT_BANNER_CONFIG;
+  }
+  return {
+    autoplay: cleanBool(input.autoplay, DEFAULT_BANNER_CONFIG.autoplay),
+    intervalMs: cleanNumber(input.intervalMs, DEFAULT_BANNER_CONFIG.intervalMs, 2000, 60000),
+    pauseOnHover: cleanBool(input.pauseOnHover, DEFAULT_BANNER_CONFIG.pauseOnHover),
+  };
+}
+
+export function resolveWebsiteSettings(input?: Partial<WebsiteSettings> | null): WebsiteSettings {
+  if (!input || typeof input !== 'object') {
+    return DEFAULT_WEBSITE_SETTINGS;
+  }
+  const d = DEFAULT_WEBSITE_SETTINGS;
+  return {
+    companyName: cleanStr(input.companyName, d.companyName),
+    companyIntro: cleanStr(input.companyIntro, d.companyIntro),
+    address: cleanStr(input.address, d.address),
+    directionsUrl: typeof input.directionsUrl === 'string' ? input.directionsUrl.trim() : d.directionsUrl,
+    email: cleanStr(input.email, d.email),
+    mobile: cleanStr(input.mobile, d.mobile),
+    mobileHref: cleanStr(input.mobileHref, d.mobileHref),
+    landline: cleanStr(input.landline, d.landline),
+    landlineHref: cleanStr(input.landlineHref, d.landlineHref),
+    copyrightText: cleanStr(input.copyrightText, d.copyrightText),
+    footerCreditText:
+      typeof input.footerCreditText === 'string' && input.footerCreditText.trim()
+        ? input.footerCreditText.trim()
+        : d.footerCreditText,
+    partnersEyebrow: cleanStr(input.partnersEyebrow, d.partnersEyebrow || DEFAULT_PARTNERS_COPY.eyebrow),
+    partnersHeadline: cleanStr(input.partnersHeadline, d.partnersHeadline || DEFAULT_PARTNERS_COPY.headline),
+    partnersDescription: cleanStr(
+      input.partnersDescription,
+      d.partnersDescription || DEFAULT_PARTNERS_COPY.description
+    ),
+    partnersEnabled: cleanBool(input.partnersEnabled, d.partnersEnabled !== false),
+    partnerBrands: resolvePartnerBrands(input.partnerBrands),
+    whyChooseUsEyebrow: cleanStr(input.whyChooseUsEyebrow, d.whyChooseUsEyebrow || DEFAULT_WHY_CHOOSE_COPY.eyebrow),
+    whyChooseUsHeadline: cleanStr(
+      input.whyChooseUsHeadline,
+      d.whyChooseUsHeadline || DEFAULT_WHY_CHOOSE_COPY.headline
+    ),
+    whyChooseUsDescription: cleanStr(
+      input.whyChooseUsDescription,
+      d.whyChooseUsDescription || DEFAULT_WHY_CHOOSE_COPY.description
+    ),
+    whyChooseUsEnabled: cleanBool(input.whyChooseUsEnabled, d.whyChooseUsEnabled !== false),
+    purposeCards: resolvePurposeCards(input.purposeCards),
+    corePillars: resolveCorePillars(input.corePillars),
+    homeMetrics: resolveHomeMetrics(input.homeMetrics),
+    partnerships: resolvePartnerships(input.partnerships),
+    uiCopy: resolveSiteUiCopy(input.uiCopy),
+    quickConnect: resolveQuickConnect(input.quickConnect),
+    maintenanceMode: cleanBool(input.maintenanceMode, d.maintenanceMode),
+    defaultSeoTitle: cleanStr(input.defaultSeoTitle, d.defaultSeoTitle),
+    defaultSeoDescription: cleanStr(input.defaultSeoDescription, d.defaultSeoDescription),
+    canonicalBaseUrl: typeof input.canonicalBaseUrl === 'string' ? input.canonicalBaseUrl.trim() : '',
+    seo: resolveSeoSettings(input.seo),
+    homeModules: resolveHomeModules(input.homeModules),
+    referencePrefixes: resolveReferencePrefixes(input.referencePrefixes),
+    updatedAt: typeof input.updatedAt === 'string' ? input.updatedAt : '',
+  };
+}
+
+export interface CategoryAccent {
+  bar: string;
+  text: string;
+}
+
+export const DEFAULT_CATEGORY_ACCENTS: Record<string, CategoryAccent> = {
+  'fans-and-motors': { bar: '#1A4378', text: '#1A4378' },
+  semiconductors: { bar: '#C89028', text: '#9A6D1B' },
+  'personal-safety-equipment': { bar: '#C93E3C', text: '#B2312F' },
+};
+
+const CATEGORY_ACCENT_CYCLE: CategoryAccent[] = [
+  { bar: '#1A4378', text: '#1A4378' },
+  { bar: '#C89028', text: '#9A6D1B' },
+  { bar: '#C93E3C', text: '#B2312F' },
+];
+
+export function resolveCategoryAccent(
+  category?: Pick<ProductCategory, 'slug'> & Partial<Pick<ProductCategory, 'accentHex' | 'accentTextHex'>> | null,
+  index = 0
+): CategoryAccent {
+  const bar = cleanHexOpt(category?.accentHex);
+  if (bar) {
+    return { bar, text: cleanHexOpt(category?.accentTextHex) || bar };
+  }
+  const slug = typeof category?.slug === 'string' ? category.slug : '';
+  if (slug && DEFAULT_CATEGORY_ACCENTS[slug]) {
+    return DEFAULT_CATEGORY_ACCENTS[slug];
+  }
+  return CATEGORY_ACCENT_CYCLE[Math.abs(index) % CATEGORY_ACCENT_CYCLE.length];
 }
